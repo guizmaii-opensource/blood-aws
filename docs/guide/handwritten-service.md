@@ -62,6 +62,35 @@ names only what it sets.
 In a JSON service, as above, a member is renamed to its name in the model, and `omit_empty: true`
 keeps an unset member out of the request.
 
+### A timestamp {#timestamps}
+
+A timestamp is a `std.time.Timestamp`. In a header, a query parameter, a path, an XML body, a form
+and a CBOR body the derivers write and read it, in the form of its place. Where the service wants
+another form, the member says which, with the key `time` of its attribute: `"date-time"`,
+`"http-date"` or `"epoch-seconds"`.
+
+```blood
+@aws.Http(header: "x-expires", time: "date-time")
+pub expires: Option<std.time.Timestamp> = .None
+```
+
+A JSON body is the exception. `std.Json` has no form for a `std.time.Timestamp`, so
+`@derive(std.Json)` is refused for a structure that holds one, and the structure needs its
+`impl std.Json` written by hand. That is what the generator does for every such structure, and
+the quickest way to write one is to copy one: `ScheduleGroupSummary` in
+<SourceLink path="aws/scheduler/types.blood" />, or `TtJson` in
+<SourceLink path="aws/time_tests.blood" />, which has a member of each form. The functions such
+an `impl` calls are in `aws.internal`, which is
+[outside the compatibility promise](/project/compatibility#not-covered): a structure written this
+way may need a change with a minor version. A structure that keeps its timestamps out of the
+JSON body, or declares them as `i64` or `str` and converts, is not exposed to that.
+
+A structure with a timestamp that is not an `Option` cannot derive `Default` either: give the
+field an initializer, `= std.time.Timestamp { ns: 0 }`.
+
+Both go away if Blood takes
+[anomalyco/blood#7262](https://github.com/anomalyco/blood/issues/7262).
+
 For the other protocols, the quickest way to see what a declaration looks like is a generated one. This
 is a REST input, where each member says where it travels:
 

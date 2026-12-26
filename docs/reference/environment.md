@@ -109,6 +109,13 @@ library.
 | `MODELS_COMMIT` | `fetch-models.sh` | Another commit of AWS's models than the pinned one | the pinned commit |
 | `AWS_EMULATOR_BIN` | `integration.sh` | The `aws-emulator` command to run | the one on `PATH` |
 | `AWS_EMULATOR_PORT` | `integration.sh` | The port the emulator listens on | `9297` |
+| `AWS_EMULATOR_CREDENTIALS_PORT` | `integration.sh` | The local port on which it serves credentials the way a container agent does, for the step that follows `session`. New in 1.0.0 | `9298` |
+| `AWS_FUZZ_SEED`, `AWS_FUZZ_FROM`, `AWS_FUZZ_CASES` | `fuzz.sh`, and the fuzz tests it runs | The seed, the first case and the number of cases, to run a failure again. New in 1.0.0 | what the arguments say |
+| `AWS_FUZZ_INPUT` | `fuzz.sh` | One input, in hexadecimal, given to the target in place of generated cases | none |
+| `AWS_FUZZ_SLOW_MS` | `fuzz.sh` | How long one case may take, in milliseconds | 2 seconds |
+| `AWS_FUZZ_DUMP`, `AWS_FUZZ_TRACE` | `fuzz.sh` | Print every input and what the reader made of it, for `fuzz-diff.py`; print every input before it is read, to find the case of a trap | off |
+| `FUZZ_DB` | `fuzz.sh` | A database directory of Blood for this run alone, so that two runs do not wait for each other | the workspace's |
+| `FUZZ_MEMORY_KB` | `fuzz.sh` | The address space of the test, in KiB, 0 for no bound | 4 GiB |
 
 `scripts/integration.sh` sets `AWS_REGION`, `AWS_ENDPOINT_URL`, `AWS_CA_BUNDLE`,
 `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE` for the examples it runs. See

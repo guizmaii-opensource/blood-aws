@@ -47,6 +47,15 @@ For a JSON service:
 
 <<< @/.vitepress/excerpts/generated-service-json.blood
 
+Every operation has a body, and the body fails: `aws.internal.not_provided` gives an `aws.Error`
+of the kind `Config` with the code `NotProvided` (`aws.error.NOT_PROVIDED`), whose message names
+the operation. The layer `Live` of the service replaces every one of them. The body is there for
+a layer of your own that stands in for the service in a test: it writes the operations the test
+uses and no other, and a call of one it did not write fails with that error.
+[Testing](/guide/testing) shows it. It is also what lets a patch release add an operation: a layer
+written before the operation existed still compiles. New in 1.0.0: up to 0.7.0 an operation had no
+body, and such a layer had to name every operation or wrap another layer and end in `..`.
+
 For a REST service, each operation has its method and its path:
 
 <<< @/.vitepress/excerpts/generated-service-rest.blood
@@ -198,6 +207,12 @@ In all of them:
   the zero value has that default as its initializer, `pub port: i32 = 3128`. A literal may leave it
   out. New in 0.5.0: see [Limits](/project/limits#defaults);
 - a list is a `Vec`, a map a `Map<str, V>`;
+- a timestamp is a `std.time.Timestamp`, whatever form it travels in. Where that form is not the
+  one its place gives, the attribute of the member says it, `time: "date-time"`. A structure of a
+  JSON body with a timestamp has its [`impl std.Json` written out](#wide-json). A structure
+  whose timestamp is required has its `impl std.Default` written out as well, with the epoch for
+  that member, since the type has no `Default` to derive from. New
+  in 1.0.0: see [Limits](/project/limits#timestamps);
 - a union is an `enum`: see [Unions](#unions);
 - a member that would make a structure hold itself is behind `aws.Boxed<T>`, and so is the value of
   a variant that would make a union hold itself.
@@ -215,9 +230,10 @@ carries the member's value, and `Unknown`.
   `S3Location`, and `NULL` stays `NULL`.
 - A member that carries no data (`smithy.api#Unit`) is a variant that holds the empty structure
   `Unit` of the package: `.Idle(Unit {})`.
-- `Unknown(str)` is what a member this client does not know is read as, with the name of the member.
-  Its content is not kept. `Unknown("")` is a union of which no member is set, and what `Default`
-  gives.
+- `Unknown(aws.UnknownMember)` is what a member this client does not know is read as, with the
+  name of the member in `name`. Its content is not kept. `Unknown(aws.UnknownMember {})` is a union
+  of which no member is set, and what `Default` gives. Up to 0.7.0 the variant held a `str`. The
+  structure may gain fields with defaults, which a `str` could not.
 - An `Unknown` cannot be sent. A call whose input holds one fails before anything goes out, with
   `aws.Error { kind: .Config, code: "InvalidRequest" }`.
 
@@ -246,7 +262,7 @@ What reads one is written out under the `enum`, an `impl` of
 
 <<< @/.vitepress/excerpts/generated-event-union.blood
 
-`of_event` is given the name the message carries and its payload, and answers `.None` for a name it
+`from_event` is given the name the message carries and its payload, and answers `.None` for a name it
 does not know, which `aws.Events` passes over: an event this client does not know is not handed over
 as `Unknown`. A member that is a blob or a text is the payload as it is; a structure is read from it
 in the protocol of the service. A member that the model marks as a header of the message is read
@@ -460,7 +476,7 @@ wider structure it writes `impl std.Json` out, one line for a member each way, w
 Structures written out for their width on today's models: {{ $n($t.wide_json_structures) }}, in
 {{ $list($facts.coverage.written_out.json.map((s) => s.title)) }}.
 
-Since 0.5.0 width is not the only reason. `std.Json` writes a float that
+Since 0.5.0 width is not the only reason, and since 1.0.0 it is the rarest of three. `std.Json` writes a float that
 is NaN or infinite as `null`, and its impl for `f32` and `f64` cannot be replaced from a package. So
 a structure of a JSON body with a float among its members, or a list or a map of floats, has its
 `impl std.Json` written out the same way, under the comment
@@ -474,6 +490,23 @@ too. The input or the output of a REST operation derives no
 `std.Json`: a float among the members of its JSON body is marked `@aws.Http(float: true)` instead,
 {{ $n($t.float_body_members) }} members in {{ $t.services_with_float_body_members }} services.
 [Limits](/project/limits#floats) says what a caller sees.
+
+Since 1.0.0 a timestamp is the third reason, and by far the most common. A timestamp is a
+`std.time.Timestamp`, and `std.Json` has no `impl` for that type, which a package cannot add. So a
+structure of a JSON body with a timestamp among its members, or an `Option`, a list or a map of
+them, has its `impl std.Json` written out, under the comment
+``// Written out, not derived: `std.Json` has no form for a `std.time.Timestamp`.`` A timestamp
+member goes through one of the forms of `aws.internal`, `WireTime` for the default form of a JSON
+body, which is where the bytes that travel are decided. The other members are written and read as
+before. That is {{ $n($t.time_json_structures) }} structures in
+{{ $t.services_with_time_json }} services, and most of the difference between the
+1,883,709 generated lines of 0.7.0 and the {{ $n($t.generated_lines) }} of today.
+[anomalyco/blood#7262](https://github.com/anomalyco/blood/issues/7262) asks Blood for an `impl` of
+`std.Json` for the type and a way to say the form of one field, which would give these structures
+back to the deriver.
+
+A structure that is written out reads [a member given twice](/project/limits#json-twice) as the
+last of the two, where a derived one refuses it.
 
 Blood 0.0.19 stopped sooner, near a hundred members, on the deriver's budget of steps. The generator
 wrote five structures out then, in three services.

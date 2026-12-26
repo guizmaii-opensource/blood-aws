@@ -18,15 +18,19 @@ Written innermost first. Each layer may use what the layers before it provide.
 |---|---|---|---|
 | `aws.crt.Native` | `aws.crt.Native` | | The C functions of the shim. It must stand next to a layer of `aws.crt` |
 | `aws.crt.Live(options)` | `aws.Transport`, `aws.Signer`, `aws.CredentialsProvider` | `Native`, `std.sys.Clock`, `std.sys.Poll` | HTTP over TLS, Signature Version 4 and the default credential chain, all from the AWS Common Runtime |
-| `aws.Call.Live(config)` | `aws.Call` | `aws.Signer`, `aws.Transport`, `std.sys.Random` | Sends one call: works out the URL, adds `host` and `user-agent`, signs, sends, and turns an error response into an `aws.Error` |
-| `aws.Call.Retry(policy)` | `aws.Call` | `aws.Call`, `std.sys.Clock` | Sends a failed call again when its error says a retry can succeed |
+| `aws.Call.Live(config)` | `aws.Call` | `aws.Signer`, `aws.Transport`, `std.sys.Random`, `std.sys.Clock` | Sends one call: works out the URL, adds `host` and `user-agent`, signs, sends, and turns an error response into an `aws.Error` |
+| `aws.Call.Retry(policy)` | `aws.Call` | `aws.Call`, `std.sys.Clock`, `std.sys.Random` | Sends a failed call again when its error says a retry can succeed, the way the AWS SDKs do: a pause with full jitter, the pause a service asks for, a retry quota |
 | `aws.Call.Logged` | `aws.Call` | `aws.Call`, `std.Log`, `std.sys.Clock` | Logs every call: service, operation, status, duration |
 | `aws.Call.Bearer(signing_name, token)` | `aws.Call` | `aws.Call` | Gives the calls of one service their [bearer token](/guide/credentials#bearer) |
 | `aws.s3.S3.Live`, `aws.sqs.Sqs.Live`, ... | the client | `aws.Call` | Encodes each operation for the service's protocol and decodes the answer. Written by `@derive(aws.Client)` |
 
-`aws.Call.Retry.Standard(strategy)` and
-`aws.Call.Retry.Adaptive(strategy)`, new in 0.5.0, can stand where `aws.Call.Retry(policy)` does. They need
-`std.sys.Random` as well: [The retry strategies of the SDKs](/guide/retries-logging#sdk-strategies).
+`aws.Call.Retry.Adaptive(policy)` and `aws.Call.Retry.Simple(policy)` can stand where
+`aws.Call.Retry(policy)` does. The first needs what `aws.Call.Retry` needs, and the second
+`aws.Call` and `std.sys.Clock` alone: [Retries](/guide/retries-logging) says which to take.
+
+`std.sys.Clock`, `std.sys.Random` and `std.sys.Poll` come with `std.sys.Host`, which a `main`
+needs. A test provides `std.sys.Clock.Test` and `std.sys.Random.Fixed`. `aws.Call.Live` needs the
+clock since 1.0.0: a test that provides it without one no longer compiles.
 
 There is one more layer, new in 0.5.0, for the two Amazon Timestream
 services and no other:

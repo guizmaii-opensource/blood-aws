@@ -41,6 +41,10 @@ once, where the program starts:
   declarations. See [Generating a service](/guide/generating).
 - **{{ $facts.examples.length }} example programs** that run end to end against AWS's own local
   emulator in CI. See [The example programs](/guide/examples).
+- **A promise, from 1.0.0 on**: a program written against one release keeps compiling with the
+  later ones of the same major version. [Compatibility](/project/compatibility) says what that
+  covers and what it cannot. Code written for 0.7.0 changes first:
+  [Upgrading from 0.7 to 1.0](/guide/upgrading).
 
 ## What the research found
 
@@ -67,14 +71,19 @@ The full write-up is on the [Research](/research) page. In brief:
 It is young, and the language under it is early pre-alpha:
 
 - Blood makes no compatibility promise before 1.0. This was written against Blood
-  {{ $facts.blood_version }}, and a later Blood may not compile it.
+  {{ $facts.blood_version }}, and a later Blood may not compile it. The promise of blood-aws holds
+  for the Blood a release names, and [a minor version follows Blood](/project/compatibility#blood)
+  when it moves.
 - Streaming is not proven. An answer can be [read as it arrives](/guide/streams), and a request
   body that is a stream of bytes [written piece by piece](/guide/streams#uploads): both have met
   AWS Emulator. An operation that sends a stream of events while it is answered is generated, and
   goes over HTTP/2: [such calls](/guide/streams#duplex) have met scripted peers only, without TLS,
   and no service.
-- No request accepted by AWS itself has been verified with real credentials. The signatures rest on
-  AWS's published test vectors and on AWS Emulator, which verifies every request it is sent.
+- No request accepted by AWS itself has been verified with real credentials. AWS Emulator stands in
+  for AWS: the signatures rest on AWS's published test vectors and on the emulator, which verifies
+  every request it is sent, and what it [cannot serve](/project/testing#emulator-cannot) has met
+  scripted peers alone.
+- Only the latest release gets fixes.
 - It runs on Linux and macOS. On Windows it builds and passes its tests inside a clone of this
   repository, and a program of your own cannot depend on it yet. The CRT is built from source by a
   script, or since 0.7.0 taken from [the archive of a release](/guide/your-project#crt-archive).
@@ -92,6 +101,8 @@ uses AWS's public API models and AWS's open-source C libraries.
 | If you want to | Read |
 |---|---|
 | Run something | [Getting started](/guide/getting-started) |
+| Move code written for 0.7.0 | [Upgrading from 0.7 to 1.0](/guide/upgrading) |
+| Know what a release may change | [Compatibility](/project/compatibility) |
 | Understand the code above without knowing Blood | [Blood in ten minutes](/guide/blood-concepts) |
 | Know what each layer of `provide` does | [Wiring a program](/guide/wiring) |
 | Build requests and read answers | [Calling services](/guide/calling-services) |

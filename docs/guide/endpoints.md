@@ -384,7 +384,7 @@ Neither Timestream client is checked in: [generate](/guide/generating) the one y
   must be discovered and operations that can be, and both kinds are called at that moment, there
   is one lookup for each kind.
 - **Without the layer** `aws.Call.Live` refuses such an operation before anything is sent, with an
-  error of the kind `Config`, code `NoEndpointDiscovery` (`aws.NO_DISCOVERY`). The other operations of
+  error of the kind `Config`, code `NoEndpointDiscovery` (`aws.error.NO_ENDPOINT_DISCOVERY`). The other operations of
   the service are sent as before.
 - **With `endpoint_url`** nothing is discovered and nothing is refused, with the layer or without:
   every call goes to that URL.
@@ -453,7 +453,7 @@ with one difference, which is botocore's:
   `ConnectionError`, no connection or one that was lost, and one with the code `Timeout`.
 - **Every other failure of the discovery fails the call, and is not remembered**: a discovery
   that was cancelled (`Cancelled`), an answer too large to keep (`ResponseTooLarge`), a failure
-  of the CRT (`CrtFailure`), and any code a transport of your own gives. The next call asks
+  of the CRT (`TransportFailed`), and any code a transport of your own gives. The next call asks
   again.
 - **The service is then not asked again for 60 seconds** on behalf of such calls. An operation
   that must be discovered still fails when its discovery gets no answer, and asks again at once.
@@ -496,16 +496,22 @@ A call the rules have no endpoint for fails before anything is sent, with an `aw
 
 | Code | When |
 |---|---|
-| `NoEndpoint` | The rules end in an error. The message is the rule set's own: `Invalid Configuration: Missing Region`, or that a service has no FIPS endpoint in a partition. Or a service [declared without rules](#by-hand) is asked for a FIPS or a dual-stack endpoint. Also a call that [must go to the endpoint of an account](#account) and has none. The constant is `aws.rules.NO_ENDPOINT` |
-| `NoEndpointDiscovery` | The operation goes to a [discovered endpoint](#discovery), and no `aws.Call.Discovery` stands in the stack. The constant is `aws.NO_DISCOVERY` |
-| `EndpointDiscoveryRequired` | The operation goes to a [discovered endpoint](#discovery) and nowhere else, and `endpoint_discovery` is `.Disabled`. With the layer or without, and with an address on the request or without. The constant is `aws.DISCOVERY_REQUIRED`. New in 0.6.0 |
+| `NoEndpoint` | The rules end in an error. The message is the rule set's own: `Invalid Configuration: Missing Region`, or that a service has no FIPS endpoint in a partition. Or a service [declared without rules](#by-hand) is asked for a FIPS or a dual-stack endpoint. Also a call that [must go to the endpoint of an account](#account) and has none. |
+| `NoEndpointDiscovery` | The operation goes to a [discovered endpoint](#discovery), and no `aws.Call.Discovery` stands in the stack. |
+| `EndpointDiscoveryRequired` | The operation goes to a [discovered endpoint](#discovery) and nowhere else, and `endpoint_discovery` is `.Disabled`. With the layer or without, and with an address on the request or without. New in 0.6.0 |
 | `InvalidEndpoint` | The `address` of the request is not `https://` and a host name: see [Endpoint discovery](#discovery). Since 0.6.0 also a request whose `address` was discovered for another service, or whose operation has no discovered endpoint, or can have one while `endpoint_discovery` is not `.Enabled`. A [bearer token](/guide/credentials#bearer) for an address that is not HTTPS fails with this code too |
 | `UnsupportedAuth` | The endpoint exists, and can only be signed in a way this client does not know. In 0.5.0 that was SigV4A and the session of S3 Express. Since 0.6.0 both are known, and what is left is a scheme of another name, and a stream of events or a presigned URL for an endpoint that is not signed with `sigv4` |
 | `NoSigV4A` | The endpoint takes SigV4A alone, and the signer in the stack does not sign it: [How an endpoint is signed](#sigv4a). New in 0.6.0 |
-| `NoS3ExpressSession` | The call goes to a directory bucket, and no `aws.Call.S3Express` stands in the stack. Or the `Api` of the call gives the endpoint rules a `Bucket` of its own beside the bucket of the request, and the call would be signed with a session: [Directory buckets](/guide/s3#directory-buckets). The constant is `aws.NO_S3EXPRESS_SESSION`. New in 0.6.0 |
-| `InvalidBucketRegion` | The request carries a region for its bucket and is not a call of S3 to that bucket by its name, or the region is not one of the partition of the settings, or the `Api` of the call gives the endpoint rules a `Bucket` of its own, or `endpoint_url` is set: [A bucket in another region](/guide/s3#region-redirect). The constant is `aws.BUCKET_REGION_REFUSED`. New in 0.6.0 |
+| `NoS3ExpressSession` | The call goes to a directory bucket, and no `aws.Call.S3Express` stands in the stack. Or the `Api` of the call gives the endpoint rules a `Bucket` of its own beside the bucket of the request, and the call would be signed with a session: [Directory buckets](/guide/s3#directory-buckets). New in 0.6.0 |
+| `InvalidBucketRegion` | The request carries a region for its bucket and is not a call of S3 to that bucket by its name, or the region is not one of the partition of the settings, or the `Api` of the call gives the endpoint rules a `Bucket` of its own, or `endpoint_url` is set: [A bucket in another region](/guide/s3#region-redirect). New in 0.6.0 |
 | `InvalidRegion` | `region_name` is not made of lower-case letters, digits and dashes, and no `endpoint_url` is set. Since 0.6.0 also when `sigv4a_signing_region_set` is not `*` or region names with commas, or the source region of a [copy from another region](/guide/calling-services#presigned-copies) is not a region name |
-| `InvalidEndpointRules` | The rule set cannot be evaluated: it is not the rules language this interpreter knows. The constant is `aws.rules.INVALID_RULES` |
+| `InvalidEndpointRules` | The rule set cannot be evaluated: it is not the rules language this interpreter knows. |
+
+Each code has a constant of its name in `aws.error`: `aws.error.NO_ENDPOINT`,
+`aws.error.NO_S3_EXPRESS_SESSION`. Up to 0.7.0 some had constants in `aws` and `aws.rules`, under
+other names: [Upgrading](/guide/upgrading#errors). Of these codes none is one of the
+[stable ones](/guide/errors#codes-made-on-this-side): they tell a person what to set up, and a
+minor version may rename one.
 
 <<< @/../examples/guide_tests.blood#test-no-endpoint{blood}
 

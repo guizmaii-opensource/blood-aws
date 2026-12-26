@@ -161,6 +161,15 @@ body the members share (`body`), when the member is an `f32` or an `f64`, or a l
 travel as the strings `"NaN"`, `"Infinity"` and `"-Infinity"`. It does nothing on a member that
 travels anywhere else, or in an XML body. See [Limits](/project/limits#floats).
 
+<a id="time"></a>`time` is new in 1.0.0, here and on `@aws.Xml` and `@aws.Query`. A timestamp is a
+`std.time.Timestamp` whatever form it travels in, and travels in the form of its place: an HTTP
+date in a header, RFC 3339 in a query parameter, a label and an XML body, epoch seconds in a JSON
+body. Where the model fixes another form, the generator writes `time: "date-time"`,
+`time: "http-date"` or `time: "epoch-seconds"` on the member:
+`@aws.Http(header: "x-amz-object-lock-retain-until-date", time: "date-time")`. The derivers refuse
+the key on a member that holds no timestamp, and any other value. CBOR has one form and no such
+key. Up to 0.7.0 the form was the type of the member, `aws.DateTime` here.
+
 A generated input, and the service operation that uses it:
 
 <<< @/.vitepress/excerpts/generated-rest.blood
@@ -220,8 +229,12 @@ name in the model, and `omit_empty: true`, which keeps an unset member out of th
 
 <<< @/.vitepress/excerpts/generated-json.blood
 
-The runtime adds the types JSON has no word for: `aws.Blob` travels as base64 text, and the timestamp
-types as [the form their name says](/guide/calling-services#timestamps).
+The runtime adds a type JSON has no word for: `aws.Blob` travels as base64 text. A timestamp is
+not among them. It is a `std.time.Timestamp`, for which `std.Json` has no `impl` and takes none
+from a package, so `@derive(std.Json)` is refused for a structure that holds one. The generator
+writes the `impl` of such a structure out, and so does a structure you declare by hand:
+[Generated packages](/reference/generated-packages#wide-json) and
+[A service by hand](/guide/handwritten-service).
 
 ## Why derivers, and where they stop
 
@@ -230,5 +243,6 @@ Smithy model; that is the generator's job. And Blood bounds the work of one deri
 {{ $word($t.written_out_clients) }} services have their client written out, and why a structure too
 wide for `@derive(std.Json)` has its JSON written out as well: see
 [Generated packages](/reference/generated-packages#written-out). The JSON of a structure with a float among its members is written out too, for another
-reason: `std.Json` cannot write a float that is no number.
+reason: `std.Json` cannot write a float that is no number. And so is the JSON of a structure with
+a timestamp, for a third: `std.Json` has no form for a `std.time.Timestamp`.
 [Research](/research#what-blood-made-easy-and-what-it-made-hard) has the longer account.

@@ -98,10 +98,34 @@ The kind says which stage failed, and so who has to act:
 
 ### Codes made on this side
 
-An error whose kind is not `Service` was made by the runtime or the binding. These are all of them,
-read from the sources when this site is built:
+An error whose kind is not `Service` was made by the runtime or the binding. Each of its codes is
+a constant of the namespace `aws.error`, named after its value: `aws.error.TIMEOUT` is
+`"Timeout"`. Compare with the constant:
+
+```blood
+let quiet = e.kind == .Transport && e.code == aws.error.TIMEOUT
+```
+
+Each code has one of two promises, which its constant says in its comment
+(<SourceLink path="aws/error_codes.blood" />):
+
+- **Stable.** A program may react to it. For the whole of a major version the code keeps its value
+  and its meaning, and the failure it names keeps this code.
+- **Diagnostic.** It tells a person what went wrong, and a test what it provoked. A minor version
+  may rename it, split it or make the failure another code. Do not branch on one in a program
+  that has to keep working across a minor version: go by the kind.
+
+A new code may appear in a minor version. So handle the codes you know and treat every other one
+by its kind. [Compatibility](/project/compatibility#errors) has the rule.
+
+These are all of them, read from the sources when this site is built:
 
 <!--@include: @/.vitepress/excerpts/error-codes.md-->
+
+Up to 0.7.0 the codes were texts written where they were made, and a few had constants in `aws`
+and in `aws.rules`. Two codes have another value in 1.0.0: `CrtFailure` is `TransportFailed`, and
+`CrtStartFailed` is `RuntimeStartFailed`. `NoUploads` was split in three, with `UploadClosed` and
+`NoEventStreams`. And `NotProvided` is new. [Upgrading](/guide/upgrading#errors) has the list.
 
 These codes are new in 0.6.0: `ConcurrentWrite`,
 `EndpointDiscoveryRequired`, `InvalidBucketRegion`, `InvalidCredentials`,
@@ -154,6 +178,20 @@ Some of them, in more words:
 - `InvalidRegion`: also `AWS_SIGV4A_SIGNING_REGION_SET` or `sigv4a_signing_region_set` that is
   not `*` or region names with commas between them, and a `source_region` of a
   [copy from another region](/guide/calling-services#presigned-copies) that is not a region name.
+- `NotProvided`: an operation of a generated service was called on a layer that does not give it.
+  The message names the operation. A layer that stands in for a service in a test gives the
+  operations it writes, and every other one fails this way. A program that provides the `Live`
+  layer of the service never sees it. New in 1.0.0: see [Testing](/guide/testing#streams).
+- `NoUploads`, `UploadClosed` and `NoEventStreams`: the `aws.Call` or the transport in place takes
+  a body whole. `NoUploads` is what `begin` fails with, `UploadClosed` what `write`, `finish`,
+  `end` and `answer` fail with for an upload it does not have, and `NoEventStreams` what a call
+  that [goes both ways](/guide/streams#duplex-layers) fails with. Up to 0.7.0 all three were
+  `NoUploads`.
+- `TransportFailed`: a failure of the CRT that is none of the other transport errors. The message
+  has the CRT's own name for it. Up to 0.7.0 the code was `CrtFailure`.
+- `RuntimeStartFailed`: the CRT could not be started, or
+  [a proxy setting was refused](/guide/configuration#proxies). Up to 0.7.0 the code was
+  `CrtStartFailed`.
 - `NoToken`: also what `aws.crt.Live` answers as an `aws.TokenProvider` when the IAM Identity
   Center session of the profile has no token that holds: the message says to run `aws sso login`.
   See [A token that is asked for](/guide/credentials#token-provider).
@@ -166,8 +204,7 @@ Some of them, in more words:
 - `NoEndpointDiscovery` and `EndpointDiscoveryFailed`: see
   [Where a call goes](/guide/endpoints#errors).
 - `EndpointDiscoveryRequired`: the operation goes to a discovered endpoint and nowhere
-  else, and `aws.Config.endpoint_discovery` is `.Disabled`. Nothing is sent. The constant is
-  `aws.DISCOVERY_REQUIRED`. See [Endpoint discovery](/guide/endpoints#discovery-settings).
+  else, and `aws.Config.endpoint_discovery` is `.Disabled`. Nothing is sent. See [Endpoint discovery](/guide/endpoints#discovery-settings).
 - `InvalidEndpointDiscovery`: `AWS_ENDPOINT_DISCOVERY_ENABLED` holds a word that is not
   `true`, `false` or `auto`. `aws.Config.from_env()` fails with it, and the message names the
   variable.
@@ -177,11 +214,12 @@ Some of them, in more words:
   own, or the settings have an `endpoint_url`. Nothing is sent. Only `aws.Call.S3Redirect` makes
   such a value, and a program can put one it took from a request onto another call. A program
   sees this where that layer and `aws.Call.Live` were given different settings, or where it
-  handed the value on to a call that does not take it. The constant is
-  `aws.BUCKET_REGION_REFUSED`. See [A bucket in another region](/guide/s3#region-redirect).
+  handed the value on to a call that does not take it. See
+  [A bucket in another region](/guide/s3#region-redirect).
 
 The [transfer manager](/guide/s3#transfer-manager), `aws.s3transfer`, makes codes of its own,
-which the table above does not list: it is another package. `InvalidOptions`, `InvalidRequest`,
+which the table above does not list: it is another package. Their constants are in `aws.error`
+with the others, and all but `Cancelled` and `ChecksumMismatch` are diagnostic. `InvalidOptions`, `InvalidRequest`,
 `NotARegularFile` and `ObjectTooLarge` are `Config` errors, made before anything is sent or, for
 the last, once the length is known. `IncompleteBody` and `TooManyParts` are `Serialization`
 errors for a body that cannot be sent as it turned out to be, and so are `NoUploadId`, `NoETag`
@@ -229,7 +267,8 @@ is [read as it arrives](#in-a-stream) the same code is not retryable: the bytes 
 before the end could be checked.
 
 Nothing is retried unless a retry layer is in the stack: [`aws.Call.Retry`](/guide/retries-logging),
-or one of the [two SDK retry layers](/guide/retries-logging#sdk-strategies). All three go by this
+[`aws.Call.Retry.Adaptive`](/guide/retries-logging#adaptive) or
+[`aws.Call.Retry.Simple`](/guide/retries-logging#simple). All three go by this
 field, and also read it in
 [an error S3 sends after answering 200](/guide/retries-logging#late-errors).
 

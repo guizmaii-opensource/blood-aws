@@ -1,13 +1,13 @@
 ---
 title: Scripts
-description: The shell scripts of the repository - building the CRT, fetching models, generating clients, checking the shim, running the examples against AWS Emulator.
+description: The scripts of the repository - building the CRT, fetching models, generating clients, checking the shim, running the examples against AWS Emulator, fuzzing the readers, and the three checks behind the compatibility promise.
 ---
 
 # Scripts
 
-Everything a contributor or CI runs is a POSIX shell script in <SourceLink path="scripts" />. Each one
-says what it does and what it needs in the comment at its top. Run them from the root of the
-repository.
+Everything a contributor or CI runs is a POSIX shell script in <SourceLink path="scripts" />, but for
+one Python program, `fuzz-diff.py`. Each one says what it does and what it needs in the comment at
+its top. Run them from the root of the repository.
 
 | Script | What it does |
 |---|---|
@@ -26,6 +26,14 @@ repository.
 | [`add-client.sh`](#add-client) | Generates the client of one service into a project of your own, without a clone. New in 0.7.0 |
 | [`check-add-client.sh`](#check-add-client) | Makes such a project, generates a client into it, and checks, builds and runs it. New in 0.7.0 |
 | [`index-models.sh`](#index-models) | Writes the catalog of the services the generator's `add` reads. New in 0.7.0 |
+| [`fuzz.sh`](#fuzz) | Runs one fuzz target, or all of them, for as long as asked, and says how to get a failure again |
+| [`fuzz-diff.py`](#fuzz-diff) | Holds the CBOR, JSON and event-stream readers against decoders written apart from the library |
+| [`check-surface.sh`](#check-surface) | Compares the public declarations the compatibility promise covers with `api/surface.txt` |
+| [`check-models-update.sh`](#check-models-update) | Says whether a models update only adds to the generated clients, or changes or removes |
+| [`check-generator-compat.sh`](#check-generator-compat) | Builds clients written by the generators of earlier releases against this runtime |
+
+[Compatibility](/project/compatibility#covered) says which of these scripts keep their names,
+options and exit statuses from one release to the next. What a script prints is not kept.
 
 ## `build-crt.sh` {#build-crt}
 
@@ -529,21 +537,66 @@ aws-emulator` takes it away again.
 scripts/integration.sh [EXAMPLE...]
 ```
 
-Runs the examples end to end against AWS Emulator on localhost. Without arguments it runs all of them:
-{{ $facts.examples.map((e) => e.name).join(', ') }}.
+Runs the examples end to end against AWS Emulator on localhost. Without arguments it runs these, in
+this order: `handwritten`, `sqs`, `dynamodb`, `list`, `scheduler`, `s3`, `iam`, `sns`, `ec2`,
+`bedrock`, `eventbridgev2`, `signatures`, `waits`, `s3checks`, `lambda`, `session` and `kinesis`.
+That is every program of the `examples` package, and one that is not in it.
+[The example programs](/guide/examples) says what each does.
 
 The examples reach the emulator the way they reach AWS: over TLS, trusting the certificate it
 publishes, with the access key it makes for the run. The emulator verifies the Signature Version 4 of
-every request with the signer of the AWS SDK for Rust. To show that it looks, the script ends with a
-request signed with another secret, which has to be refused.
+every request with the signer of the AWS SDK for Rust. `signatures` shows that it looks, with
+requests that are signed wrongly, changed after they were signed or past their time. And whatever
+names it was given, the script ends with one more: a whole example run with another secret, which
+has to be refused as `SignatureDoesNotMatch`.
 
 It also enforces what the services enforce: a schedule needs an IAM role that exists, and the script
 makes that role with the AWS CLI.
 
-It needs the `aws-emulator` command, `curl`, the AWS CLI for the scheduler example, `blood` on `PATH`
-or in `~/.blood/bin`, and the CRT built by `build-crt.sh`: what is missing is said before anything
-starts. The emulator runs for the duration of the script, on `AWS_EMULATOR_PORT`, with its telemetry
-off, and is stopped however the script ends.
+Four of the names stand for more than `blood run`:
+
+- **`kinesis`** is no checked-in example, since its client is not checked in. The script generates
+  the client into `aws/kinesis` with `blood run aws.codegen.main -- add kinesis`, which downloads
+  one model from GitHub. It copies <SourceLink path="scripts/emulator/kinesis.blood" /> among the
+  examples, adds the client to the dependencies of `examples/package.blood`, and runs the program.
+  Then it takes all of it away again, however the run ends. It refuses to start where
+  `aws/kinesis` or `examples/kinesis.blood` is there already.
+- **`s3checks`** is followed by curl. The example writes presigned URLs as files of curl options
+  (`examples.s3checks.main -- urls DIR`). curl puts an object with one and reads it back with
+  another, and the script compares what came back with what was put. A URL that was good for one
+  second has to be refused with status 403 and `AccessDenied`. Then
+  `examples.s3checks.main -- clean` deletes the object and the bucket.
+- **`lambda`** is followed by a look at the bytes of one answer. The emulator answers
+  `DeleteFunction` in a way the HTTP client of the examples refuses as a protocol error. So the
+  script makes a second function with the AWS CLI, deletes it with `curl --http1.1`, which signs
+  the request itself, and prints the head of the answer and what curl received. A 204 that
+  announces a body is the emulator's doing, and the script says so. An answer with nothing wrong
+  in it would make the refusal the client's, and fails the run. See
+  [What is tested](/project/testing#emulator-bug).
+- **`session`** is followed by the container credentials of the default chain. The script asks the
+  emulator's STS for session credentials with the AWS CLI, serves them on a local port the way a
+  container agent does, and runs `examples.list.main` with no other credentials than that address
+  (`AWS_CONTAINER_CREDENTIALS_FULL_URI`). The run fails unless the chain fetched them.
+
+Before the examples it asks the emulator, with `curl --http2`, which HTTP version it answers with,
+and prints the answer. Nothing depends on it: the calls that need HTTP/2 are not run here.
+
+What it needs is said before anything starts:
+
+| What | For |
+|---|---|
+| The `aws-emulator` command | Everything. `AWS_EMULATOR_BIN` names another one |
+| `curl` | Everything: the script asks the emulator with it whether it is ready |
+| `blood` on `PATH` or in `~/.blood/bin` | Everything |
+| The CRT built by `build-crt.sh`, or installed by `install-crt.sh` | Everything |
+| The AWS CLI, `aws` | `scheduler`, `lambda` and `session` |
+| `python3` | `lambda` and `session` |
+| A network that reaches GitHub | `kinesis` |
+
+The emulator runs for the duration of the script, on `AWS_EMULATOR_PORT` (9297 unless set), with
+its telemetry off, and is stopped however the script ends. The server of container credentials
+listens on `AWS_EMULATOR_CREDENTIALS_PORT` (9298 unless set). A run that fails prints the emulator's
+log.
 
 Nothing of the caller's own AWS configuration reaches the examples. The script unsets the keys, the
 profile and the switches for FIPS and dual-stack endpoints, and adds `127.0.0.1` to `NO_PROXY`, so
@@ -664,6 +717,170 @@ SHA-256 of its model file. Run it when
 of another commit, one narrowed to some services, and one with changed files. `MODELS_COMMIT` names
 another commit, as it does for `fetch-models.sh`. It builds the generator from a copy of its sources,
 as `generate.sh` does, and says whether the file was written or was up to date.
+
+## `fuzz.sh` {#fuzz}
+
+```sh
+scripts/fuzz.sh                          # lists the targets
+scripts/fuzz.sh TARGET [LENGTH] [SEED]   # one target
+scripts/fuzz.sh all 20m                  # each target in turn
+```
+
+Runs one of the fuzz targets for longer than `blood test` does, or from another seed. A target is a
+test named `fuzz <target>: ...` in the files `aws/fuzz_*_tests.blood` and in
+<SourceLink path="aws/crt/fuzz_tests.blood" />. `blood test` runs each for a fixed number of cases
+from a fixed seed. [What is tested](/project/testing#fuzzing) says what the targets cover and what
+they assert.
+
+`LENGTH` is a time, `90s`, `20m` or `2h`, or a number of cases, `500000`. It is 60 seconds when
+left out. `SEED` is a number. One is drawn and printed when it is left out. The same target, the
+same length in cases and the same seed run the same cases on any machine.
+
+A case depends on the seed and on its own number alone, so a failure is run again by itself:
+
+```sh
+AWS_FUZZ_SEED=7 AWS_FUZZ_FROM=38425 AWS_FUZZ_CASES=1 scripts/fuzz.sh json.decode
+AWS_FUZZ_INPUT=7b2261223a317d scripts/fuzz.sh json.decode     # these bytes, hexadecimal
+```
+
+- A rule that fails prints the rule, the seed, the case and the input in hexadecimal, and the
+  script exits with status 1.
+- A trap, a hang or memory that ran out kills the test before it can say which case it was in. The
+  script then runs the cases from the last checkpoint again with every input printed first
+  (`AWS_FUZZ_TRACE`), and the last one printed is the one.
+- An unknown target, and a length it cannot read, exit with status 2.
+
+The bounds of a run:
+
+| Bound | Default | Set with |
+|---|---|---|
+| One case | 2 seconds | `AWS_FUZZ_SLOW_MS` |
+| The address space of the test | 4 GiB | `FUZZ_MEMORY_KB`, 0 for no bound |
+| The whole run, for a time | the time asked for and two minutes | |
+| The whole run, for a number of cases | an hour | `FUZZ_TIMEOUT`, in seconds |
+| An input | 16 KiB | the constant `MAX_INPUT` of <SourceLink path="aws/fuzz_tests.blood" /> |
+
+`blood test` holds the database of the workspace for as long as a test runs, so two runs at once
+wait for each other. `FUZZ_DB` names a database directory for one run alone:
+
+```sh
+FUZZ_DB=/tmp/fuzz-1 scripts/fuzz.sh cbor.decode 20m & FUZZ_DB=/tmp/fuzz-2 scripts/fuzz.sh xml.parse 20m
+```
+
+`AWS_FUZZ_DUMP=1` prints every input and what the reader made of it, for `fuzz-diff.py`.
+
+CI does not run this script. It runs the same targets in `blood test`, with their fixed seeds.
+
+## `fuzz-diff.py` {#fuzz-diff}
+
+```sh
+AWS_FUZZ_DUMP=1 scripts/fuzz.sh cbor.decode 200000 | scripts/fuzz-diff.py check
+scripts/fuzz-diff.py vectors > aws/fuzz_vectors_tests.blood
+```
+
+Holds three readers of the library against implementations written apart from it.
+
+`check` reads the lines a target prints with `AWS_FUZZ_DUMP`: an input, and what the reader of
+blood-aws made of it. It reads the same input with the implementation it has and says where the
+two part. It knows three targets:
+
+| Target | Compared with |
+|---|---|
+| `cbor.decode` | A decoder of RFC 8949 written in the script, from the RFC and not from `aws/cbor.blood`, with the limits the SDK documents: a map key is a text, an integer fits an `i64`, nesting stops at 128, and the simple values other than false, true, null and undefined are refused |
+| `json.decode` | The `json` module of Python, told to keep the text of a number and every key of an object, and to refuse NaN and Infinity |
+| `eventstream.decode` | A decoder written in the script from the description of the format, with the CRC-32 of zlib |
+
+`vectors` writes <SourceLink path="aws/fuzz_vectors_tests.blood" />: inputs made by the script,
+with a generator of its own and a fixed seed, and what the script reads them as. `blood test` holds
+the readers against that file every time. The script writes the same file every time it is run.
+
+It needs Python 3.8 or later, and nothing outside its standard library.
+
+## `check-surface.sh` {#check-surface}
+
+```sh
+scripts/check-surface.sh            # compares, and fails with the difference
+scripts/check-surface.sh --update   # writes api/surface.txt from the sources
+scripts/check-surface.sh --print    # prints the surface, and changes nothing
+```
+
+Checks that the public declarations [the compatibility promise covers](/project/compatibility#covered)
+are those written down in <SourceLink path="api/surface.txt" />. CI runs it on every push.
+
+The surface is every `pub` declaration of the hand-written packages, `aws`, `aws.crt` and
+`aws.s3transfer`, one line each, sorted. Left out is what is support:
+
+- a declaration whose doc comment starts with `Support.`;
+- a function `Type.name` of a type whose doc comment starts with `Support.`;
+- everything in a namespace whose `namespace` line has a doc comment that starts with `Support.`:
+  `aws.cbor`, `aws.checksum`, `aws.eventstream`, `aws.jmespath`, `aws.query`, `aws.rules`,
+  `aws.sigv4` and `aws.xml`;
+- everything in `aws.internal`.
+
+A line is the declaration as a caller meets it: a constant with its type, and in `aws.error` its
+value and `stable` or `diagnostic`; a function or a layer with its signature, what it needs and how
+it fails; a structure and each public field, with `= ..` where the field has a default; an enum and
+each variant; a service or a trait and each function, with `{ .. }` where it has a body.
+
+When it fails, a declaration that programs may use was added, changed or removed. Adding is
+allowed: run it with `--update` and commit the file with the change. Changing or removing one is
+kept for a major version. A declaration that is not meant for programs starts its doc comment with
+`Support.` instead.
+
+The generated packages are not in the file. What a models update does to them is what the next
+script says. It needs `python3`, and reads the sources without building them.
+
+## `check-models-update.sh` {#check-models-update}
+
+```sh
+scripts/generate.sh --all --no-check OLD_MODELS OLD_OUT
+scripts/generate.sh --all --no-check NEW_MODELS NEW_OUT
+scripts/check-models-update.sh OLD_OUT NEW_OUT
+scripts/check-models-update.sh --adds OLD_OUT NEW_OUT    # names what was added, too
+scripts/check-models-update.sh --self-test
+```
+
+Says what an update of AWS's models does to programs written against the generated clients, and so
+[which kind of release may carry it](/project/compatibility#generated). `OLD_OUT` and `NEW_OUT` are
+directories with generated packages under `aws/`: what `generate.sh --all` writes, or two checkouts
+of this repository. Both have to be written by the same generator.
+
+It compares the public declarations: structures and their members, enums and their variants,
+constants, the operations of the service, and functions. The exit status is the answer:
+
+| Status | Meaning |
+|---|---|
+| 0 | Nothing changed, or the update only adds: a package, a type, a constant, a function, an operation, a member with a default, a variant. A patch release may carry it |
+| 1 | The update changes or removes something a program may name: something that went, a member whose type changed (required to optional included), a member that lost its default or came without one, an operation or a function whose signature changed. It needs a minor release, and the notes of that release list every line the script prints under "Changes or removes" |
+| 2 | It could not compare: a directory is missing or holds no generated package |
+
+CI does not run it. It is run by hand when the pinned models move, before the release is cut. It
+needs `python3`, and builds nothing.
+
+## `check-generator-compat.sh` {#check-generator-compat}
+
+```sh
+scripts/check-generator-compat.sh           # every tag in api/generator-compat.txt
+scripts/check-generator-compat.sh REF...    # these tags or commits instead
+```
+
+Checks that the runtime of the checkout still compiles what the generators of earlier releases
+wrote. `add-client.sh` writes generated code into a project, and that code stays as it was written
+when the project moves to a newer release:
+[A client in your project](/project/compatibility#generated-yours).
+
+For each tag it takes the sources of the tag, builds the tag's generator with the Blood the tag
+pins, fetches the models of two services at the commit the tag pins, generates their clients, and
+type-checks them together with the runtime of the checkout. The two are Amazon SQS, an awsJson
+client, and Amazon S3, the client with the most kinds of code in it. `MODELS_DIR` names a `models`
+directory to generate from in place of the fetch.
+
+<SourceLink path="api/generator-compat.txt" /> lists the tags, one a line. It holds none today: the
+list starts with the tag of 1.0.0, which is added in the change that follows that release. A list
+without a tag passes, and the script says that nothing was checked. CI runs it on every push.
+
+When it fails, a change to the runtime broke generated code that users have. The fix is to bring
+back what that code calls, or to keep the change for the next major version.
 
 ## The website's scripts
 

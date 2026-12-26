@@ -99,6 +99,7 @@ const guide = [
       { text: 'Getting started', link: '/guide/getting-started' },
       { text: 'In a project of your own', link: '/guide/your-project' },
       { text: 'Blood in ten minutes', link: '/guide/blood-concepts' },
+      { text: 'Upgrading from 0.7 to 1.0', link: '/guide/upgrading' },
     ],
   },
   {
@@ -168,6 +169,7 @@ const project = [
       { text: 'Research', link: '/research' },
       { text: 'What is tested', link: '/project/testing' },
       { text: 'Limits', link: '/project/limits' },
+      { text: 'Compatibility', link: '/project/compatibility' },
       { text: 'Roadmap', link: '/project/roadmap' },
       { text: 'Contributing and CI', link: '/project/contributing' },
       { text: 'FAQ', link: '/project/faq' },

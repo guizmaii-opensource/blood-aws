@@ -29,7 +29,7 @@ Both read what a service **sends**. The same holds the other way, for what a pro
 
 ::: warning Not yet met by a service
 The calls that go both ways, and HTTP/2 under them, came with 0.4.0. They have been run against peers the tests play, on the loopback address and without
-TLS, and against no AWS service and no emulator: see [what has run](#duplex-tested).
+TLS, and against no AWS service and no emulator: AWS Emulator has no HTTP/2. See [what has run](#duplex-tested).
 :::
 
 ## A body, piece by piece {#bytes}
@@ -96,8 +96,8 @@ computes:
 
 <<< @/.vitepress/excerpts/test-checksum-get.blood
 
-`aws.Body.checked(response, stated)` builds such a body, and `aws.Body.of` one that is not checked.
-A fake of a generated client answers with `aws.Body.of_bytes`, which checks nothing.
+`aws.Body.checked(response, stated)` builds such a body, and `aws.Body.new` one that is not checked.
+A fake of a generated client answers with `aws.Body.from_bytes`, which checks nothing.
 
 ### Stopping early
 
@@ -142,7 +142,8 @@ The same with a model on Amazon Bedrock, which answers `ConverseStream` a few wo
 <<< @/../examples/guide.blood#events-converse{blood}
 
 [`examples.bedrock.main`](/guide/examples#bedrock) is a whole program around this call, and CI runs
-it against AWS Emulator.
+it against AWS Emulator. [`examples.lambda.main`](/guide/examples#lambda) reads Lambda's
+`InvokeWithResponseStream` there.
 
 ### What can come down a stream
 
@@ -154,6 +155,7 @@ it against AWS Emulator.
 | An error the model does not have | Fails with `kind: .Service` and the code the service gave. The stream is over |
 | An event whose payload cannot be read | Fails as `MalformedEvent`. The events after it can still be asked for |
 | Bytes that are no event stream, or a damaged frame | Fails as `MalformedEvent`, and so does every `next` after it |
+| A message longer than 25,296,912 bytes: 24 MiB of payload, 128 KiB of headers and 16 bytes | Fails as `MalformedEvent` from the first twelve bytes of the message, and so does every `next` after it. Up to 0.7.0 the bound was {{ $size(1073741824) }}: see [Limits](/project/limits#streaming) |
 | Nothing more: the body ended as it should | `.None` |
 
 Every failure of `next()` carries the request id of the response it came in, as `request_id`: an
@@ -348,7 +350,7 @@ from the first event.
 | The credentials change while the call is open | The next `send` fails as `CredentialsChanged`: the events are checked with the key of the request. The call is begun again |
 | The service sends an error in the stream of its answer | `next()` of the answer fails with it, as [for any stream of events](#events) |
 | The endpoint, or a proxy on the way, speaks HTTP/1.1 only | A `Transport` error, and the request is not sent: no other version is settled for |
-| The `aws.Call` in place takes a body whole | The call fails as `NoUploads`, a `Config` error: see [the layers](#duplex-layers) |
+| The `aws.Call` in place takes a body whole | The call fails as `NoEventStreams`, a `Config` error: see [the layers](#duplex-layers). Up to 0.7.0 the code was `NoUploads` |
 
 ### How the events are signed {#event-signing}
 
@@ -392,7 +394,7 @@ pub struct RequestPayloadPart {
 
 pub enum RequestStreamEvent {
     PayloadPart(RequestPayloadPart),
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 ```
 
@@ -461,7 +463,7 @@ and `answer` are the two halves of `finish`, and `aws.Transport` has them too.
 | [`aws.Call.Logged`](/guide/retries-logging#logging) | Passes it on, and logs its beginning: `aws call begun`, or `aws call failed` |
 | `aws.Call.Bearer` | Puts its token on the request that is begun. The events then go out unsigned |
 | A layer of your own that wraps `aws.Call` or `aws.Transport` and ends in `..` | Does not see the call: the `..` passes `begin_events`, `frame`, `write`, `end`, `answer`, `read` and `close` on |
-| A layer of your own that does not end in `..` | The call fails as `NoUploads`, before anything is sent |
+| A layer of your own that does not end in `..` | The call fails as `NoEventStreams`, before anything is sent |
 
 The last row is where this differs from an upload. An upload through a layer that takes a body
 whole keeps its pieces and sends them at the end. A call that goes both ways has no such form: its
@@ -473,7 +475,7 @@ answer comes while it is being sent. So a layer has to pass these operations on,
 
 ### Testing code that makes such a call {#duplex-testing}
 
-A fake of the client answers with `aws.Duplex.of_events`: the output, and the events the program
+A fake of the client answers with `aws.Duplex.from_events`: the output, and the events the program
 is to read. Such a call is on no wire. It takes the events it is sent and drops them, counting them
 in `sent()`, and its `answer` gives the output and the events from memory.
 
@@ -486,8 +488,11 @@ in such a call, since it takes a body whole: fake the client, or play a transpor
 
 ### What has run, and what has not {#duplex-tested}
 
-- **Against no AWS service, and no emulator.** No call that goes both ways, and no request over
-  HTTP/2, has met a real service or AWS Emulator. No example program makes one.
+- **Against no AWS service, and no emulator.** No call that goes both ways has met a real service
+  or AWS Emulator, and no request over HTTP/2 has been answered by either. No example program
+  makes a call that goes both ways. The emulator has no HTTP/2: the Kinesis program that CI runs
+  there asks for `SubscribeToShard`, says what came of it, and
+  [proves nothing by it](/project/testing#emulator-cannot).
 - **Against peers the tests play, without TLS.** The transport's HTTP/2 is checked against a peer
   on the loopback address that speaks HTTP/2 from its first byte, by the
   [shim's own checks](/reference/shim#http2) and by the tests of `aws.crt`: an exchange read while
@@ -564,14 +569,14 @@ them can be open to one endpoint at once.
 ## Testing code that reads a stream {#testing}
 
 Nothing about a fake changes. A fake `aws.Call` answers whole, and the client reads that answer from
-memory; a fake of the client answers with `aws.Streamed.of` or `aws.Events.of_events`.
+memory; a fake of the client answers with `aws.Streamed.new` or `aws.Events.from_events`.
 [Testing your code](/guide/testing#streams) shows each.
 
 Nor does it for code that writes a body piece by piece: a fake that gives `send` alone is sent the
 body whole, in one request. See [Testing your code](/guide/testing#uploads).
 
 A call that goes both ways is the exception: a fake of the client answers it with
-`aws.Duplex.of_events`, and a fake `aws.Call` that gives `send` alone cannot carry it. See
+`aws.Duplex.from_events`, and a fake `aws.Call` that gives `send` alone cannot carry it. See
 [above](#duplex-testing).
 
 ## What is not there {#not-there}

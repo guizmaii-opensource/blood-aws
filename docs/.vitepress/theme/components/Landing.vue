@@ -343,12 +343,13 @@ const mapping = [
         <div class="honest">
           <div>
             <p class="kicker">Read this first</p>
-            <h2>Early days, on a pre-alpha language.</h2>
+            <h2>On a pre-alpha language, and never yet against AWS itself.</h2>
           </div>
           <ul>
             <li>
               <b>Blood is early pre-alpha</b> and makes no compatibility promise. This was written against {{ facts.blood_version }},
-              and a later Blood may not compile it.
+              and a later Blood may not compile it. From 1.0.0 on blood-aws promises that a program keeps compiling
+              within a major version, for the Blood a release names: a minor version follows Blood when it moves.
             </li>
             <li>
               <b>Calls that go both ways have met no service.</b> The {{ n(twoWay) }} operations that are sent events while
@@ -360,13 +361,15 @@ const mapping = [
               {{ missing.map((p: any) => p.name).join(', ') }}.
             </li>
             <li>
-              <b>No request accepted by AWS itself has been verified</b> with real credentials: the signatures rest on AWS's
-              published test vectors and on AWS Emulator checking every request.
+              <b>No request accepted by AWS itself has been verified</b> with real credentials. AWS Emulator stands in for
+              AWS: the signatures rest on AWS's published test vectors and on the emulator checking every request.
             </li>
+            <li><b>Only the latest release gets fixes.</b></li>
             <li><b>Linux and macOS.</b> On Windows it builds inside a clone of the repository only. The AWS Common Runtime is built from source by a script, or taken from the archive of a release.</li>
           </ul>
           <p class="honest-links">
             <a class="text-link" :href="withBase('/project/limits')">Every limit <span aria-hidden="true">→</span></a>
+            <a class="text-link" :href="withBase('/project/compatibility')">What a release may change <span aria-hidden="true">→</span></a>
             <a class="text-link" :href="withBase('/project/roadmap')">What comes next <span aria-hidden="true">→</span></a>
           </p>
         </div>

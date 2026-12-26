@@ -166,7 +166,7 @@ small letters wins.
   is the endpoint's, behind it.
 - **`AWS_PROXY_NO_VERIFY_PEER` stops the layer from starting.** With that variable set, to any value,
   the CRT does not verify the certificate of an `https://` proxy. So that nothing here talks to a peer
-  it has not verified, the layer fails with a `Config` error, code `CrtStartFailed`, until the variable
+  it has not verified, the layer fails with a `Config` error, code `RuntimeStartFailed`, until the variable
   is unset or `proxy_from_env` is `false`. That is looked at when the layer starts. The CRT reads the
   variable each time it connects through such a proxy, so a program that sets it later, in its own
   process, switches the verification off from then on.
@@ -178,13 +178,15 @@ small letters wins.
 
 ## Retries
 
-The retry policy is a value too, given to `aws.Call.Retry`:
+The retry policy is a value too, given to `aws.Call.Retry`, the standard retry strategy of the AWS
+SDKs:
 
 <!--@include: @/.vitepress/excerpts/retry-policy.md-->
 
-See [Retries, logging, your own layer](/guide/retries-logging). Two more retry layers, new in
-0.5.0, take an `aws.RetryStrategy`:
-[The retry strategies of the SDKs](/guide/retries-logging#sdk-strategies).
+See [Retries, logging, your own layer](/guide/retries-logging). Two more retry layers take the
+same policy: [`aws.Call.Retry.Adaptive`](/guide/retries-logging#adaptive) and
+[`aws.Call.Retry.Simple`](/guide/retries-logging#simple). These defaults follow the AWS SDKs, and
+[a minor version may change one](/project/compatibility#behaviour) when the SDKs do.
 
 ## Every variable in one place
 

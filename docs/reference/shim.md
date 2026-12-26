@@ -536,7 +536,7 @@ a program that exits right after its last call races the CRT's own cleanup at ex
 takes milliseconds.
 
 A runtime does not start in three cases, and says which in the message of a `Config` error whose code
-is `CrtStartFailed`:
+is `RuntimeStartFailed` (`CrtStartFailed` up to 0.7.0):
 
 - no `ca_file` is given and the machine has no CA certificates where the CRT looks for them. That holds
   even for a program that only signs, or only talks plain HTTP;

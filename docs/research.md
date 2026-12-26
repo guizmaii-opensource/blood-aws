@@ -432,18 +432,22 @@ reads a Smithy model and writes the package above. Its choices, briefly:
 - A structure member is `Option<T>` unless the model marks it required. AWS adds members and
   union variants to live services, so a client must tolerate ones it does not know. A union was
   a structure of optional members up to 0.4.0. Since 0.5.0 it is an `enum` with one variant for
-  each member and `Unknown(str)`, which is what a member the client does not know is read as.
+  each member and `Unknown`, which is what a member the client does not know is read as. It
+  holds an `aws.UnknownMember`, a structure with the name, since 1.0.0, and held a `str` before.
 - A string enum is an open newtype with named constants, not a closed `enum`, for the same
   reason.
 - A generated structure never derives `Copy`, even when every member copies today: a model
   update that adds a string would otherwise break its callers. `blood-lint.json` turns the
   matching lint advice off.
 - A structure that contains itself is broken up with `aws.Boxed<T>`.
-- A timestamp is an `aws.Timestamp`, sent in the default form of the place it travels in
-  (epoch seconds in a JSON body, RFC 3339 in an XML body, an HTTP date in a header), unless
-  its model fixes a format; then it is an `aws.DateTime`, an `aws.HttpDate` or an
-  `aws.EpochSeconds`, sent that way wherever it is. In a JSON body all four read a number of
-  seconds or an RFC 3339 string.
+- A timestamp is a `std.time.Timestamp`, the type of Blood's standard library, since 1.0.0. It
+  is sent in the default form of the place it travels in (epoch seconds in a JSON body, RFC 3339
+  in an XML body, an HTTP date in a header), unless its model fixes a format; then the attribute
+  of the member names the form, `time: "date-time"`, `"http-date"` or `"epoch-seconds"`, and it
+  is sent that way wherever it is. In a JSON body every form reads a number of seconds or an
+  RFC 3339 string. Up to 0.7.0 the form was the type, one of four of the library. `std.Json`
+  has no form for the type, so the generator writes out the JSON of a structure with a
+  timestamp: [Limits](project/limits.md#timestamps).
 - An answer that the model marks as a stream can be read as it arrives. An operation whose
   answer carries a stream of bytes has a second function, `get_object_stream` next to
   `get_object`, that returns an `aws.Streamed`: the output without its payload, and the
@@ -522,7 +526,7 @@ SigV4 test vectors and the signed examples of the Amazon S3 API reference.
 
 [What is tested](project/testing.md) lists the commands. In summary:
 
-- 1,133 unit tests in 0.7.0, where 0.6.0 had 1,062 and 0.5.0 had 856: the runtime against a scripted transport, the binding against an in-test
+- 1,211 unit tests in 1.0.0, where 0.7.0 had 1,133, 0.6.0 had 1,062 and 0.5.0 had 856: the runtime against a scripted transport, the binding against an in-test
   server, the transfer manager against a fake of the S3 client, the generator, the snippets of the website, and the twelve generated clients against a
   fake `aws.Call` with the requests and responses of the API references, with answers of STS,
   SNS and EC2 recorded in botocore's test suite, and for EventBridgeV2 with answers written
@@ -550,8 +554,11 @@ SigV4 test vectors and the signed examples of the Amazon S3 API reference.
   the checkout, is refused until it grants their capabilities, type-checks, builds against a
   CRT installed under `/usr/local`, and sends a signed request to a closed port. CI then
   does the same with the pushed commit, fetched from GitHub.
-- Eleven examples end to end against AWS's own local emulator, below. Each protocol is spoken
-  there by at least one of them.
+- Sixteen examples, and a client generated on the spot, end to end against AWS's own local
+  emulator, below. Each protocol is spoken there by at least one of them, and since 1.0.0
+  generated pages and waiters are called in each.
+- 28 fuzz targets for what reads the bytes of a service, new in 1.0.0:
+  [What is tested](project/testing.md#fuzzing).
 - Requests to the real SQS and KMS endpoints through an HTTPS proxy with a custom CA bundle.
 - GitHub Actions runs all but the last on every push, in about ten minutes once its caches
   are warm, and sends one request to the real Amazon SQS itself
@@ -566,7 +573,9 @@ own local emulator. It does what AWS does:
   examples reach it the way they reach AWS: `AWS_CA_BUNDLE` for the trust, and the CRT's
   default chain reading the keys from a shared credentials file.
 - It verifies every signature itself, with the signer of the AWS SDK for Rust. The run ends
-  with a request signed with another secret, which has to be refused.
+  with a request signed with another secret, which has to be refused, and since 1.0.0 one
+  example sends thirteen requests that are signed wrongly, changed or past their time, which
+  have to be refused, beside five left intact, which have to be answered.
 - It enforces what the services enforce. It refused two things in the Scheduler example: a
   schedule group created without an idempotency token, and a schedule whose role does not
   exist. The first led to [idempotency tokens](#idempotency-tokens); the second to an example
@@ -599,7 +608,7 @@ scratch workspace, and `scripts/check-clients.sh` type-checks them. On the model
 above:
 
 - **All 459 services generate**: 20,978 operations, 76,038 structures and unions, 12,952
-  enums and 6,057 error codes, in 1.88 million lines of Blood. Going through all 459 models,
+  enums and 6,057 error codes, in 2.07 million lines of Blood. Going through all 459 models,
   187 MB of JSON, takes a few seconds.
 - **All 459 type-check**, together with the runtime, split over four jobs in CI. One package
   per service keeps that cost away from a program that uses three of them.
@@ -672,6 +681,9 @@ Known gaps in what is generated, beyond the protocols:
   are reached by an error alone. A member the
   client does not know is read as `Unknown` with its name and without its content, and
   cannot be sent back.
+- 4,227 structures in 352 services are a JSON body with a timestamp. Since 1.0.0 a timestamp is
+  `std.time.Timestamp`, for which `std.Json` has no form, so the generator writes the `impl` of
+  each out, and the generated lines went from 1,883,709 to 2,071,657.
 - A required member missing from a response decodes as its zero value, not as an error.
   Since 0.5.0 it decodes as the model's default where the model
   gives one that is not the zero value, except as a member of a REST output itself or of a
@@ -819,13 +831,15 @@ arrive. What remains, in rough order of value:
 
 1. **A request accepted by AWS.** Nothing here has been run with real credentials. Every
    protocol has met AWS's own emulator, rpcv2Cbor last and for one service, EventBridgeV2:
-   an emulator is not AWS. A read-only call for each protocol would settle it.
+   an emulator is not AWS. A read-only call for each protocol would settle it. For 1.0.0 the
+   emulator stands in for AWS, and CI calls it in every protocol:
+   [What is tested](project/testing.md#matrix).
 2. **The rest of streaming.** An answer is read as it arrives, bytes or events, a request
    body that is a stream of bytes is written piece by piece, and the operations that send a
    stream of events while they are answered are generated, over HTTP/2 (Amazon Transcribe's
    streaming, Bedrock Runtime `InvokeModelWithBidirectionalStream`, and Kinesis
    `SubscribeToShard`, which only receives). What is missing is the proof: no such call has
-   met a service or an emulator, and HTTP/2 has been spoken to scripted peers without TLS
+   met a service or an emulator, AWS Emulator has no HTTP/2, and HTTP/2 has been spoken to scripted peers without TLS
    only. Every operation is generated, the members of events that travel as headers
    included; a connection of HTTP/2 carries one exchange at a time; and the events are signed
    in Blood, where the CRT has a signer for them. A body that is written piece by piece
@@ -856,7 +870,8 @@ arrive. What remains, in rough order of value:
    generated package has a function that gives the next page for each paginated operation, and
    one for each of the 443 waiters those 262 operations have, whose JMESPath is read by an
    evaluator in Blood: 1,882,007 generated lines where there were 1,833,222. None has met AWS.
-   Two page functions have met the emulator, in the list example, and no waiter has.
+   Since 1.0.0 the pages of ten operations and fourteen waiters have met the emulator, in the
+   examples, at least one of each in every protocol.
 6. **The rest of the waiting.** A request waits for its response on a descriptor. Signing
    and resolving credentials still wait inside a C call, a request on Windows does too, and
    a task that waits is a parked thread: the CRT's callbacks should complete a Blood task
@@ -867,13 +882,14 @@ arrive. What remains, in rough order of value:
    in `aws.checksum`, without the CRT's aws-checksums, which this project does not build, and
    a URL is presigned by `aws.sigv4.presign`, whose signatures are those of eleven `query-*`
    vectors of aws-c-auth. A body written piece by piece carries a checksum in a trailer since 0.6.0, for S3 over HTTPS, and only Amazon
-   S3 has generated functions that presign. Neither has met AWS. The CRT has both providers, but its default chain does not reach
+   S3 has generated functions that presign. Neither has met AWS. A presigned `PUT` and `GET`
+   have met the emulator, which does not check a checksum in a trailer. The CRT has both providers, but its default chain does not reach
    them yet: the profile provider in aws-c-auth 1.2.1 marks SSO and login profiles "not yet
    supported". Since 0.6.0 the shim reads such a profile itself and hands the CRT's SSO and login
    providers what they need. No such profile has been answered with credentials in a test. The
    standard and adaptive retry strategies with retry quotas were on this
    list. Since 0.5.0 they are layers
-   written in Blood, `Call.Retry.Standard` and `Call.Retry.Adaptive`, with the numbers of
+   written in Blood, `Call.Retry` (`Call.Retry.Standard` up to 0.7.0) and `Call.Retry.Adaptive`, with the numbers of
    `aws-c-io` for the quota and the backoff. The constants of the adaptive rate limiter were
    written from memory, not checked against the source of an SDK, and nothing of it has met
    AWS.

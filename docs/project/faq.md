@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: Short answers - is it official, can I use it in production, why C, why Smithy models, which services, which platforms.
+description: Short answers - is it official, can I use it in production, what 1.0.0 promises, why C, why Smithy models, which services, which platforms.
 ---
 
 # FAQ
@@ -12,11 +12,45 @@ Amazon Web Services or Anomaly. It uses AWS's public API models and AWS's open-s
 
 ## Can I use it in production?
 
-No. Blood is early pre-alpha and makes no compatibility promise, and this library is young: a
-signed request has not been verified against AWS itself, and the calls that send a stream of events,
-over HTTP/2, have met no service at all.
-[Limits](/project/limits) has the whole list, and [Roadmap](/project/roadmap) the versions between
-here and 1.0.0.
+Weigh these before you do:
+
+- **Blood is early pre-alpha** and makes no compatibility promise. A later Blood may refuse this
+  code, and a release of blood-aws has to follow it.
+- **No signed request has been accepted by AWS itself.** The project has no credentials. AWS's
+  own emulator stands in for AWS in its tests.
+- **The calls that send a stream of events, over HTTP/2, have met no service at all**, and
+  neither has anything else [the emulator cannot serve](/project/testing#emulator-cannot).
+- **No program is known to have run on it for long.**
+- **One maintainer, and only the latest release gets fixes.**
+
+What 1.0.0 adds is a promise about source code, not a proof against AWS:
+[Compatibility](/project/compatibility). [Limits](/project/limits) has the whole list of what is
+missing, and [Roadmap](/project/roadmap) what remains.
+
+## What does 1.0.0 promise? {#promise}
+
+That a program written against one release keeps compiling and keeps working with every later
+release of the same major version, for the declarations the policy covers and under the rules it
+gives a program. Two things break that in a minor version, and both are listed in its notes: a
+model of AWS that changed in a way that is no addition, and a Blood that refuses code it took.
+[Compatibility](/project/compatibility) is the whole of it: what is covered, what is not, which
+platforms are supported, and how the promise is checked.
+
+It does not promise that AWS accepts what the library sends. That is
+[not verified](/project/limits#not-verified).
+
+## I have code written for 0.7.0. What changes? {#upgrading}
+
+A timestamp is `std.time.Timestamp`, some functions and generated fields have other names,
+`aws.Call.Retry` is the retry of the AWS SDKs, and clients you generated are generated again.
+[Upgrading from 0.7 to 1.0](/guide/upgrading) lists every change, and the compiler finds most.
+
+## Which releases get fixes? {#fixes}
+
+The latest one, and no other. A fix is a new release on top of it, a security fix included.
+[Compatibility](/project/compatibility#maintained) says so, and
+<SourceLink path="SECURITY.md" /> says how to report a vulnerability: in private, through the
+repository's security advisories.
 
 ## What is it good for, then?
 
@@ -55,9 +89,9 @@ Generated is not the same as tried: see [What is tested](/project/testing).
 
 ## How much of it is actually tested?
 
-The runtime has unit tests for every protocol, the signer is checked against AWS's test vectors, the C
-shim runs under sanitizers, every generated client is type-checked, and the endpoint rules of every
-service pass the tests its model carries. {{ $facts.clients.length }} clients are called by tests, and
+The runtime has unit tests for every protocol, the signer is checked against AWS's test vectors, what
+reads the bytes of a service is fuzzed, the C shim runs under sanitizers, every generated client is
+type-checked, and the endpoint rules of every service pass the tests its model carries. {{ $facts.clients.length }} clients are called by tests, and
 {{ $word($facts.clients.filter((c) => c.in_examples).length) }} of them by examples against AWS
 Emulator. The others are known to compile and to find their endpoints.
 [What is tested](/project/testing) is precise about the difference.
@@ -67,7 +101,7 @@ Emulator. The others are known to compile and to find their endpoints.
 Not with an account. On every push CI sends one request to the real Amazon SQS, signed with
 credentials AWS does not know, and AWS answers as expected, with `UnrecognizedClientException`: see
 [What is tested](/project/testing#not-verified). A signed request accepted by AWS itself is the one
-thing not verified. If you run `examples.list.main`, which only reads, with real credentials, you
+thing not verified, and with it everything AWS's emulator cannot stand in for. If you run `examples.list.main`, which only reads, with real credentials, you
 close that gap.
 
 ## Does it work on macOS or Windows?
@@ -78,7 +112,8 @@ of its own that depends on the packages from Git.
 On Windows, inside a clone of this repository: CI builds the CRT there, runs the tests and sends a
 request to AWS on every push. A program of your own that depends on the packages from Git does not
 link there yet: Blood 0.0.23 refuses a directory outside the package on Windows. Blood calls its
-toolchain for Windows experimental.
+toolchain for Windows experimental, and so does [this project's policy](/project/compatibility#platforms):
+Linux on x86-64 and arm64 and macOS on arm64 are supported, Windows is not promised.
 [Limits](/project/limits#platform) has the detail.
 
 ## Do I need Go, Perl or Rust to build it?
@@ -92,8 +127,8 @@ Up to v0.6.0, yes: `scripts/build-crt.sh` builds them from pinned sources, in
 {{ $facts.measured.timings.build_crt }}.
 
 Since v0.7.0, no, on Linux with glibc, on macOS 15 on arm64, and in a clone on Windows.
-Each release carries the CRT as an archive, and `scripts/install-crt.sh --prebuilt --version v0.7.0`
-checks it and installs it. With `--vendor` it goes into a clone in place of the build.
+Each release carries the CRT as an archive, and `scripts/install-crt.sh --prebuilt --version <tag>`,
+with the tag of the release, checks it and installs it. With `--vendor` it goes into a clone in place of the build.
 [In a project of your own](/guide/your-project#crt-archive) says what is checked and whom you then
 trust. Building from source stays the default, and it is the only way on a Linux with musl, on
 another processor and on macOS on x86-64.
@@ -174,12 +209,17 @@ from GitHub: [In a project of your own](/guide/your-project) has the commands.
 
 ## Which version of Blood?
 
-{{ $facts.blood_version }}, pinned in `workspace.blood`. A later Blood may not compile it.
+{{ $facts.blood_version }}, pinned in `workspace.blood`. A later Blood may not compile it. When
+that happens a minor version follows Blood, and lists what a program has to change:
+[Compatibility](/project/compatibility#blood).
 
 ## How do I update to newer AWS models?
 
 Fetch another commit of the models, regenerate, and read the diff:
-[Generating a service](/guide/generating#updating-the-models).
+[Generating a service](/guide/generating#updating-the-models). For the checked-in clients a
+release does it: as a patch when the new models only add, as a minor when they change or remove
+something, which [`scripts/check-models-update.sh`](/reference/scripts#check-models-update) tells
+apart.
 
 ## What is the licence?
 

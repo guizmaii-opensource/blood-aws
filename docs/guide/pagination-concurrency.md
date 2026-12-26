@@ -76,9 +76,10 @@ is never asked for.
 <<< @/.vitepress/excerpts/test-pages-s3.blood
 :::
 
-No function was called against AWS. The list example calls the functions of SQS `ListQueues` and
-DynamoDB `ListTables` against AWS Emulator in CI; whether the emulator answers there in more than
-one page was not looked at. The tests call the functions of DynamoDB `ListTables`, `Scan` and
+No function was called against AWS. Against AWS Emulator, in CI, the examples call the functions
+of ten operations, at least one in each protocol:
+[What is tested](/project/testing#matrix) names them. The [waits example](/guide/examples#waits)
+asks for pages so small that each listing takes more than one request. The tests call the functions of DynamoDB `ListTables`, `Scan` and
 `Query`, S3 `ListObjectsV2` and `ListParts`, IAM `ListUsers` and EC2 `DescribeInstances` against a
 fake `aws.Call`. The others are type-checked and nothing more.
 
@@ -113,12 +114,12 @@ the first acceptor that matches decides.
 | What came back | What the waiter does |
 |---|---|
 | An answer or an error that an acceptor takes for success | Returns |
-| An answer that an acceptor takes for failure | Fails with kind `Wait` and code `aws.WAITER_FAILED` (`WaiterFailed`) |
+| An answer that an acceptor takes for failure | Fails with kind `Wait` and code `aws.error.WAITER_FAILED` (`WaiterFailed`) |
 | An error that an acceptor takes for failure | Fails with that error |
 | An answer or an error that an acceptor takes for retry | Pauses, and calls again |
 | An answer no acceptor matches | Pauses, and calls again |
 | An error no acceptor matches | Fails with that error, at once |
-| No time left for another try | Fails with kind `Wait` and code `aws.WAITER_TIMEOUT` (`WaiterTimeout`) |
+| No time left for another try | Fails with kind `Wait` and code `aws.error.WAITER_TIMEOUT` (`WaiterTimeout`) |
 
 The pause is Smithy's. It starts at the shortest delay of the waiter and doubles with each try, up
 to the longest. The waiter then pauses for a time between the shortest delay and that, taken from
@@ -133,6 +134,8 @@ The model's delays are long: 20 seconds at least for DynamoDB `TableExists`, 5 f
 `BucketExists`. The client pages say them for each waiter. That is why
 <SourceLink path="examples/dynamodb.blood" /> and <SourceLink path="examples/eventbridgev2.blood" />
 still wait with a loop of their own, which looks twice a second and suits an emulator.
+<SourceLink path="examples/waits.blood" /> calls the waiters themselves there, with
+`aws.WaitOptions { max_wait_s: 60, min_delay_s: .Some(1), max_delay_s: .Some(2) }`.
 
 This test has DynamoDB answer that there is no such table, then `CREATING`, then `ACTIVE`, on a
 clock that sleeps for no time:
@@ -150,8 +153,10 @@ generator follows each expression through the shapes of the model, and writes no
 expression the runtime cannot read. On today's models it writes all {{ $n($t.waiters) }}.
 [Generated packages](/reference/generated-packages#waiters-blood) shows what a waiter looks like.
 
-No waiter was called against AWS or the emulator. The tests call waiters of DynamoDB, S3, IAM and
-EC2 against a fake `aws.Call`. The others are type-checked and nothing more.
+No waiter was called against AWS. Against AWS Emulator, in CI, the examples call fourteen waiters,
+at least one in each protocol: [What is tested](/project/testing#matrix) names them. The tests
+call waiters of DynamoDB, S3, IAM and EC2 against a fake `aws.Call`. The others are type-checked
+and nothing more.
 
 ## Calls at once
 

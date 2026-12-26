@@ -13,8 +13,8 @@ From nothing to a call against AWS Emulator, and then against a real account. Al
   of this page in Git Bash, with Blood's installer for Windows: [Limits](/project/limits#platform)
   says what is different there.
 - `git`, `cmake`, `ninja` or `make`, and Clang 16 or newer.
-- For the examples against AWS Emulator: Debian or Ubuntu for the install script, `curl`, `gpg`, and
-  the AWS CLI.
+- For the examples against AWS Emulator: Debian or Ubuntu for the install script, `curl`, `gpg`, the
+  AWS CLI and `python3`.
 
 ## 1. Install Blood {{ $facts.blood_version }}
 
@@ -77,8 +77,10 @@ scripts/integration.sh
 ```
 
 `scripts/integration.sh` starts the emulator, runs the {{ $facts.examples.length }}
-[example programs](/guide/examples) against it and stops it. It needs the `aws-emulator` command,
-`curl`, and the AWS CLI, with which it makes the IAM role that one example needs. On another system,
+[example programs](/guide/examples) against it and stops it, and then generates the client of
+Amazon Kinesis and calls it, for which it fetches one model from GitHub. It needs the
+`aws-emulator` command, `curl`, the AWS CLI and `python3`: three examples need a role, a function
+or credentials that the script makes with them. On another system,
 install AWS Emulator the way its guide says. To run only some examples, name them:
 
 ```sh

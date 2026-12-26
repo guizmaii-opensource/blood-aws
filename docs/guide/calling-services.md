@@ -50,7 +50,7 @@ members start at the default their model gives and decode as it: see
 | byte, short, integer, long | `i8`, `i16`, `i32`, `i64` |
 | float, double | `f32`, `f64` |
 | bigInteger, bigDecimal | `i64`, `f64` |
-| timestamp | `aws.Timestamp`, or `aws.DateTime`, `aws.HttpDate`, `aws.EpochSeconds` when the model fixes its format |
+| timestamp | `std.time.Timestamp`, Blood's own: see [Timestamps](#timestamps) |
 | blob | `aws.Blob` |
 | document | `std.json.Value` |
 | list | `Vec<T>` |
@@ -87,10 +87,17 @@ the one it is with a `match`:
 
 <<< @/../examples/guide.blood#call-union{blood}
 
-Every union has one more variant, `Unknown(str)`. AWS adds members to its unions over time, and a
-client generated before that must still read the answer: a member it does not know is read as
-`Unknown`, with the name of the member. Its content is not kept. `Unknown("")` is a union of which
-no member is set, and what `Default` gives.
+Every union has one more variant, `Unknown(aws.UnknownMember)`. AWS adds members to its unions over
+time, and a client generated before that must still read the answer: a member it does not know is
+read as `Unknown`, and `member.name` is the name of the member. Its content is not kept.
+`Unknown(aws.UnknownMember {})` is a union of which no member is set, and what `Default` gives:
+`member.is_unset()` tells it.
+
+End a `match` on a union with `_`, as the snippet does, and not with `.Unknown(_)`. A newer model
+adds variants, and [an update that only adds](/project/compatibility#generated) comes in a patch
+release: a `match` that names every variant stops compiling then.
+
+Up to 0.7.0 the variant was `Unknown(str)`. [Upgrading](/guide/upgrading#unknown) has the change.
 
 An `Unknown` cannot be sent. A call whose input holds one fails before anything goes out, with
 `aws.Error { kind: .Config, code: "InvalidRequest" }`. So a value that was read as `Unknown` cannot
@@ -106,19 +113,44 @@ writes.
 
 ### Timestamps
 
-A timestamp holds nanoseconds since the epoch, in a type that says how it is written:
+A timestamp is a `std.time.Timestamp`, the type of Blood's standard library: nanoseconds since
+the epoch, with `std.time` for arithmetic and formatting.
 
 <<< @/../examples/guide.blood#call-timestamp{blood}
 
-| Type | How it travels |
-|---|---|
-| `aws.Timestamp` | In the default form of where it is: epoch seconds in a JSON body, RFC 3339 in an XML body, in a query parameter and in a path, an HTTP date in a header, epoch seconds under tag 1 in a CBOR body, where the generator uses no other of the four |
-| `aws.DateTime` | RFC 3339 text, wherever it is |
-| `aws.HttpDate` | An HTTP date, wherever it is |
-| `aws.EpochSeconds` | A number of seconds, wherever it is |
+How it is written is the library's affair, and the type does not say it. A timestamp travels in
+the default form of where it is, unless its model fixes another:
 
-All four have `from_time`, `to_time`, `from_epoch_seconds` and `epoch_seconds`: see
-[the runtime API](/reference/api/types).
+| Where | Default form |
+|---|---|
+| A JSON body | A number of seconds since the epoch, with milliseconds |
+| An XML body, a form, a query parameter, a path | RFC 3339 text |
+| A header | An HTTP date |
+| A CBOR body | Seconds since the epoch under tag 1 |
+
+Where the model fixes a form, the generator writes it beside the member, as
+`time: "epoch-seconds"`, `time: "date-time"` or `time: "http-date"` in the member's
+[attribute](/reference/attributes#time). The type stays the same.
+
+The library adds four functions to the type:
+
+| Function | What it gives |
+|---|---|
+| `aws.from_epoch_seconds(seconds)` | The instant of whole seconds since the epoch. Seconds beyond what the type holds give the nearest end |
+| `aws.epoch_seconds(t)` | The whole seconds of `t`. What is finer is dropped |
+| `aws.is_far_future(t)` | Whether `t` is the last instant the type holds, which is what a date beyond it is read as |
+| `aws.is_far_past(t)` | The same for the first |
+
+A `std.time.Timestamp` reaches from 1677 to 2262. A service that sends `9999-12-31T23:59:59Z` for
+"never" is read as the end of that range, and `aws.is_far_future` tells that from a real date:
+[Limits](/project/limits#dates).
+
+`std.time.Timestamp` has no `Default`. For a structure with a required timestamp the generator
+writes `impl std.Default` out, and `default()` gives such a member the epoch, 1970-01-01.
+
+Up to 0.7.0 a timestamp was one of four types of the library, `aws.Timestamp`, `aws.DateTime`,
+`aws.HttpDate` and `aws.EpochSeconds`. [Upgrading](/guide/upgrading#timestamps) has the lines to
+change.
 
 ### Blobs
 

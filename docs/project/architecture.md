@@ -31,7 +31,8 @@ each can be replaced without the others noticing.
 | `codegen/` | `aws.codegen` | The generator: Smithy JSON in, a Blood package out | {{ $n($facts.lines.generator) }} |
 | `conformance/` | `aws.conformance` | A program that runs the endpoint tests the models carry, on the models and on the generated packages | {{ $n($facts.lines.conformance) }} |
 | `examples/` | `examples` | {{ $facts.examples.length }} runnable programs, and the snippets of this site | {{ $n($facts.lines.examples) }} |
-| `scripts/` | | Building the CRT, generating, and the checks | |
+| `scripts/` | | Building the CRT, generating, fuzzing, and the checks | |
+| `api/` | | `surface.txt`, the public declarations [the compatibility promise](/project/compatibility#covered) covers, and `generator-compat.txt`, the releases whose generated code the runtime keeps compiling. New in 1.0.0 | |
 | `docs/` | | This website | |
 
 The tests are not in those counts: {{ $n($facts.tests.total) }} tests, in files named `*_tests.blood`
@@ -50,7 +51,7 @@ next to what they test.
    is, and carries the method, the path, the headers and the body. It has no host yet, and no
    signature.
 3. **Wrapping layers** see it, outermost first: `Call.Retry` will send it again if it fails with a
-   retryable error, `Call.Logged` times it (<SourceLink path="aws/call.blood" />).
+   retryable error and the [retry quota](/guide/retries-logging) allows it, `Call.Logged` times it (<SourceLink path="aws/call.blood" />).
 4. **`aws.Call.Live`** asks the endpoint rule set of the service where the call goes and what it is
    signed for, with its `aws.Config` as the parameters (<SourceLink path="aws/rules.blood" />; see
    [Where a call goes](/guide/endpoints)). It adds `host` and `user-agent`, and asks **`aws.Signer`**
@@ -166,6 +167,7 @@ The generator depends on the runtime, since 0.5.0: it reads the paths of a model
 ## What each part is tested by
 
 [What is tested](/project/testing) goes through it. In short: the runtime against a scripted transport,
-the signers against AWS's test vectors and against each other, the binding against a local server, the
+the signers against AWS's test vectors and against each other, what reads the bytes of a service by
+fuzzing, the binding against a local server, the
 shim under sanitizers, every generated client by the type checker, and the examples against AWS
 Emulator.

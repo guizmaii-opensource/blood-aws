@@ -1,12 +1,14 @@
 ---
 title: Roadmap
-description: What 0.5.0, 0.6.0 and 0.7.0 hold, and what is still missing for production use - what waits on Blood and on aws-c-http, and what 1.0.0 takes.
+description: What 1.0.0 is and what it is not, what each release before it held, and what remains after it - a request accepted by AWS itself, HTTP/2 against a service, and what waits on Blood and on aws-c-http.
 ---
 
 # Roadmap
 
-This is what separates blood-aws from an SDK you would run in production, in the order it is planned.
-None of the versions to come has a date.
+1.0.0 is the version these pages describe. It is the first that
+[promises to keep programs compiling](/project/compatibility), and it is not the end of the list:
+[What remains](#what-remains) says what separates blood-aws from an SDK you would run in production
+without a second thought. Nothing to come has a date.
 
 | Version | What it is about | Issue |
 |---|---|---|
@@ -15,15 +17,67 @@ None of the versions to come has a date.
 | 0.5.0 | Typed errors, unions and defaults; the retry strategies of the SDKs, pagination and waiters; checksums and presigned URLs for Amazon S3; the endpoints of an account and endpoint discovery | <a :href="$facts.repository + '/issues/4'" target="_blank" rel="noreferrer">#4</a> and <a :href="$facts.repository + '/issues/5'" target="_blank" rel="noreferrer">#5</a>, and the parts of #6 and #7 named [below](#released-0-5-0). Released |
 | 0.6.0 | Every feature that is left: the rest of Amazon S3 and of signing, the rest of credentials and of endpoints | <a :href="$facts.repository + '/issues/6'" target="_blank" rel="noreferrer">#6</a> and <a :href="$facts.repository + '/issues/7'" target="_blank" rel="noreferrer">#7</a>, but for the two items named [below](#released-0-6-0). Released |
 | 0.7.0 | Distribution: every client one command away, the rule for versions, the CRT without building it by hand | <a :href="$facts.repository + '/issues/8'" target="_blank" rel="noreferrer">#8</a>, but for the two items named [below](#not-in-0-7-0). Released |
-| 1.0.0 | The promise | <a :href="$facts.repository + '/issues/9'" target="_blank" rel="noreferrer">#9</a> |
+| 1.0.0 | The promise: a public API that was reviewed and is written down, a policy on what a version may change, fuzzing, and every protocol against AWS's emulator | <a :href="$facts.repository + '/issues/9'" target="_blank" rel="noreferrer">#9</a>, but for what is said [below](#not-in-1-0-0) |
 
 The plan has fewer releases than it had. The issues were written when this work was planned as more
 versions, and what was left moved up twice: 0.5.0 was released as one version where four were
 planned, and 0.6.0 holds what issues #6 and #7 list, where each had a version of its own. An issue
 may still carry an older number in its title. This page is the plan.
 
-The latest release is 0.7.0, and `blood pkg add` of the tag `v0.7.0` is what the guide installs.
-The next is [1.0.0](#before-1-0-0).
+## 1.0.0 {#before-1-0-0}
+
+*Issue #9.* 1.0.0 adds no feature. It is what a promise takes, and the breaking changes that had
+to come before one.
+
+### What it is {#in-1-0-0}
+
+- **A written promise.** [Compatibility](/project/compatibility) says which declarations are
+  covered, what a patch, a minor and a major version may change, what an update of AWS's models
+  may change, what happens when Blood moves, which platforms are supported, and that only the
+  latest release is maintained. <SourceLink path="SECURITY.md" /> says where to report a
+  vulnerability.
+- **Three checks that hold the library to it.** The covered declarations are written down in
+  `api/surface.txt`, and CI fails when the sources and the file differ. CI type-checks clients
+  written by the generators of earlier releases of the major against the runtime: the list of
+  those releases is empty until the tag of 1.0.0 is added to it. And a script says whether an
+  update of the models only adds. [What is tested](/project/testing) has each.
+- **A reviewed public API.** What is covered and what is support is marked in the source. The
+  names that were wrong are put right: `new` and `from_` for `of`, one retry layer under the short
+  name, and 437 generated names, `etag` for `e_tag` among them. The error codes the library makes are
+  constants of one namespace, `aws.error`, fifteen of them stable. Every generated operation has
+  a body, so a fake writes the operations it uses and a patch release can add one.
+- **What an instant is**, which was open since 0.6.0: a timestamp is Blood's own
+  `std.time.Timestamp`. It is still a number of nanoseconds and still reaches
+  [from 1677 to 2262](/project/limits#dates). What that costs is in
+  [Limits](/project/limits#timestamps).
+- **Fuzzing of everything that reads bytes from a service**: 28 targets, in `blood test` from a
+  fixed seed and for as long as asked with `scripts/fuzz.sh`, three of them against decoders
+  written apart from the library. [What is tested](/project/testing#fuzzing) says what they found.
+  Left: the C side is not fuzzed.
+- **Every protocol against AWS Emulator.** The emulator stands in for AWS as the proof for 1.0.0.
+  CI calls generated pages and waiters there in each of the seven protocols, a client generated on
+  the spot, the checksums and the presigned URLs of Amazon S3, Lambda with an answer in events
+  and a throttled call that is retried, credentials of STS, and eighteen requests that have to be
+  refused or accepted by their signature. [What is tested](/project/testing#matrix) has the list,
+  and [what the emulator cannot serve](/project/testing#emulator-cannot).
+
+Code written for 0.7.0 needs changes: [Upgrading from 0.7 to 1.0](/guide/upgrading).
+
+### What it is not {#not-in-1-0-0}
+
+Three things the plan for 1.0.0 named are not in it. Each is said plainly on
+[Limits](/project/limits).
+
+- **A signed request accepted by AWS itself.** It has never happened: the project has no
+  credentials. The decision for 1.0.0 is that the emulator stands in. An emulator is not AWS:
+  see [below](#real-aws).
+- **A program that has run on it for a while.** None is known to. Nothing in this repository runs
+  the library under load or for long.
+- **A call that goes both ways, answered by a service.** The emulator has no HTTP/2: see
+  [the other half of streaming](#streaming).
+
+And two that were planned for 0.7.0 still wait on others: [Windows](#windows) and
+[aws-c-http](#aws-c-http).
 
 ## Done so far
 
@@ -32,13 +86,17 @@ ec2Query and rpcv2Cbor; idempotency tokens; endpoint rules; bearer tokens and op
 signature; answers [read as they arrive](/guide/streams), a body of any size and a stream of events;
 request bodies [written piece by piece](/guide/streams#uploads), and
 [calls that go both ways](/guide/streams#duplex) over HTTP/2; everything 0.5.0, 0.6.0 and 0.7.0 hold,
-[below](#released-0-5-0); CI; the runs against AWS's own emulator, where an example speaks each
-protocol; a client generated for {{ $n($t.generated_services) }} of {{ $n($t.services) }} services.
+[below](#released-0-5-0); CI; the runs against AWS's own emulator, where the examples speak each
+protocol; a client generated for {{ $n($t.generated_services) }} of {{ $n($t.services) }} services,
+with every operation: {{ $n($t.generated_operations) }} of {{ $n($t.operations) }}. The last one, a
+call that goes both ways of SageMaker Runtime HTTP/2, came after 0.7.0, with
+[members of events that travel as headers](/guide/streams#event-headers).
 
 ## Released in 0.5.0 {#released-0-5-0}
 
 0.5.0 holds what was planned for four versions. Each part is done, and each leaves something, which
-[Limits](/project/limits) has in full. None of it has met AWS.
+[Limits](/project/limits) has in full. None of it has met AWS. The names are those of today: 1.0.0
+[renamed some](/guide/upgrading).
 
 ### Typed errors, unions and defaults {#typed-errors-unions-and-defaults}
 
@@ -52,7 +110,7 @@ protocol; a client generated for {{ $n($t.generated_services) }} of {{ $n($t.ser
 - **[Unions](/project/limits#unions).** A union is an `enum` with one variant for each member,
   in the seven protocols and in the streams of events, read and sent:
   {{ $n($t.unions) }} unions in {{ $t.services_with_unions }} services. A member this client does not
-  know is read as `Unknown`, with its name. Left: its content is not kept, so it cannot be written
+  know is read as `Unknown`, with its name, in an `aws.UnknownMember` since 1.0.0. Left: its content is not kept, so it cannot be written
   back, and an event this client does not know is still passed over. Code that builds or reads a
   union changes: see [Upgrading from 0.4.0](/project/limits#unions-upgrading).
 - **[The errors of a model](/project/limits#errors), with their members**, in another form than
@@ -66,33 +124,34 @@ protocol; a client generated for {{ $n($t.generated_services) }} of {{ $n($t.ser
 
 ### Retries, pagination and waiters {#retries-pagination-and-waiters}
 
-- **[The retry strategies of the SDKs](/guide/retries-logging#sdk-strategies).**
-  `aws.Call.Retry.Standard` has a pause with full jitter, honours `Retry-After`, and draws on a
-  retry quota of 500 tokens for each service. `aws.Call.Retry.Adaptive` adds a limit on the rate of
-  sending to a service that throttles. Left: the constants of the adaptive limiter were written from
-  memory, not checked against the source of an SDK.
+- **[The retry strategies of the SDKs](/guide/retries-logging).** The standard one has a pause
+  with full jitter, honours `Retry-After`, and draws on a retry quota of 500 tokens for each
+  service. It was `aws.Call.Retry.Standard` and is `aws.Call.Retry` since 1.0.0.
+  `aws.Call.Retry.Adaptive` adds a limit on the rate of sending to a service that throttles. Left:
+  the constants of the adaptive limiter were written from memory, not checked against the source
+  of an SDK.
 - **[What a model marks retryable](/guide/retries-logging#model-marks).** The generator
   reads the trait `smithy.api#retryable`: 276 errors in 125 services, 81 of them as throttling.
   An error with such a code is retried whatever its status, and one marked as throttling slows
   `aws.Call.Retry.Adaptive` down. 27 errors in 21 services were not retried before. Left: no
   test has seen a service send one.
 - **[An error S3 sends after answering 200](/guide/retries-logging#late-errors)** is sent
-  again by every retry layer, `aws.Call.Retry` included, when its code is a retryable one. Left:
+  again by every retry layer when its code is a retryable one. Left:
   no test has seen S3 itself answer so.
 - **[The pages of a paginated operation](/guide/pagination-concurrency#pages).** Each
   generated package has a function for each paginated operation of its model, which gives the
   next page or nothing after the last: {{ $n($t.generated_pages) }} of
   {{ $n($t.paginated_operations) }} operations, in {{ $t.services_with_pages }} packages. Left:
   no function gives the items of all pages one at a time. The functions of seven operations are
-  called by a test, against a fake, and two by the list example against AWS Emulator. The others
-  are type-checked.
+  called by a test, against a fake, and since 1.0.0 those of ten by the examples against AWS
+  Emulator. The others are type-checked.
 - **[Waiters](/guide/pagination-concurrency#waiters).** Each generated package has a
   function for each waiter of its model, which calls the operation until an acceptor of the model
   says success or failure, pausing as Smithy has it: {{ $n($t.generated_waiters) }} of
   {{ $n($t.waiters) }} waiters, on {{ $n($t.generated_waited_operations) }} operations, in
   {{ $t.services_with_waiters }} packages. Their paths are JMESPath, read by an evaluator in
-  Blood of the forms the models use. Left: ten waiters are called by a test, against a fake, and
-  the others are type-checked. None has met the emulator.
+  Blood of the forms the models use. Left: ten waiters are called by a test, against a fake,
+  and since 1.0.0 fourteen by the examples against AWS Emulator. The others are type-checked.
   [Limits](/project/limits#pagination) has the rest.
 
 ### Checksums and presigned URLs {#s3-and-signing}
@@ -109,8 +168,8 @@ protocol; a client generated for {{ $n($t.generated_services) }} of {{ $n($t.ser
 - **[Presigned URLs](/guide/s3#presigned), for Amazon S3.** `aws.s3.presign` has a function
   for each operation of S3 but the one that answers with events, and `aws.Call.presign` takes a
   request written by hand. The signatures are those of the example in the Amazon S3 API reference,
-  of eleven `query-*` vectors of aws-c-auth and of URLs signed by botocore. The S3 example
-  fetches one presigned `GET` from AWS Emulator in CI. Left in 0.5.0: the operations that take a
+  of eleven `query-*` vectors of aws-c-auth and of URLs signed by botocore. The examples send a
+  presigned `PUT` and `GET` to AWS Emulator in CI. Left in 0.5.0: the operations that take a
   presigned URL of themselves, which [came with 0.6.0](#released-0-6-0).
 
 ### Endpoints {#endpoints-and-credentials}
@@ -145,7 +204,7 @@ was fixed. Among it:
 - a waiter trapped on a wait too long to count in milliseconds. A wait is now taken as at most
   1,000,000,000 seconds, some thirty years, and the pause is worked out safely for any input;
 - a JMESPath expression nested deep enough overflowed the stack. One deeper than 64 is refused;
-- the SDK retry layers copied the request for every try and added their two `amz-sdk-*` headers
+- the retry layers of the SDKs' strategies copied the request for every try and added their two `amz-sdk-*` headers
   to those it had. They copy it once, and set the two headers by name;
 - an error document after a 200 was missed behind a byte-order mark or a comment. Both are
   passed over now, like the XML declaration;
@@ -249,8 +308,8 @@ Among it:
 
 Two items of the two issues are not in it:
 
-- **A decision on what an instant is** moved to the review of the public API
-  [before 1.0.0](#before-1-0-0).
+- **A decision on what an instant is** moved to the review of the public API, and
+  [was made for 1.0.0](#in-1-0-0).
 - **Signing and resolving credentials without holding a worker** waits for Blood: see
   [The rest of the waiting](#the-rest-of-the-waiting).
 
@@ -273,10 +332,12 @@ checked-in clients are those of 0.6.0 but for the version they carry.
   convenience the command gives.
 - **A rule for versions.** Decided. One version number covers the runtime, the generator and the
   checked-in clients. An update of the models alone is a patch release. A change to the public API of
-  the runtime is a minor release until 1.0.0.
+  the runtime is a minor release until 1.0.0. From 1.0.0 on
+  [Compatibility](/project/compatibility) is the rule, and it refines this one: an update of the
+  models is a patch when it only adds.
 - **The CRT without building it by hand.** Each release carries the CRT as archives for Linux
   x86-64 and arm64, macOS arm64 and Windows x86-64, with `SHA256SUMS`, built and attested by the
-  workflow `release-crt.yml`. `scripts/install-crt.sh --prebuilt --version v0.7.0`
+  workflow `release-crt.yml`. `scripts/install-crt.sh --prebuilt --version <tag>`
   [checks one and installs it](/guide/your-project#crt-archive): by its SHA-256, by its build
   provenance through `gh` when that is there, and file by file against its manifest. With `--vendor`
   it unpacks the archive into a clone, which is what Windows gets. Building from source stays the
@@ -308,9 +369,24 @@ Two things that were planned for it are not in it, and neither is in this projec
 
 ## What remains
 
+In the order it would be taken up. None has a version.
+
+### A request accepted by AWS itself {#real-aws}
+
+*When the project has credentials.* No signed request of this library has been accepted by AWS.
+That holds for every protocol, and rpcv2Cbor has the least behind it: no answer of the real
+service in this protocol has been read, not even a recorded one in a test. One read-only call to
+each of a handful of services with real credentials would say whether AWS and the client agree as
+the emulator and the client do. See [Limits](/project/limits#not-verified).
+
+What the emulator cannot serve has met scripted peers alone, and waits on the same thing: bearer
+tokens, SigV4A, the addressing of a bucket by its host name, a checksum in a trailer that is
+really checked, endpoint discovery, the endpoints of an account, and the providers of credentials
+that reach AWS's own hosts. [What is tested](/project/testing#emulator-cannot) has the list.
+
 ### The other half of streaming {#streaming}
 
-*Left of 0.4.0, and in no version's plan yet.* A request body is
+*Left of 0.4.0.* A request body is
 [written piece by piece](/guide/streams#uploads), the transport speaks
 [HTTP/2](/guide/streams#http2) for the calls that ask for it, and a program sends a stream of
 events while it is answered with one: [calls that go both ways](/guide/streams#duplex), for the
@@ -318,10 +394,9 @@ events while it is answered with one: [calls that go both ways](/guide/streams#d
 Kinesis `SubscribeToShard`, which only receives, over HTTP/2.
 
 What is left of it before it can be said to work is one such call against a service or an
-emulator: none has been made, and over TLS, where HTTP/2 is asked for in the handshake, the
-transport has not been run at all. All of the operations are generated. The last one, SageMaker
-Runtime HTTP/2 `InvokeEndpointWithBidirectionalStream`, came after 0.7.0, with
-[members of events that travel as headers](/guide/streams#event-headers).
+emulator: none has been answered, and over TLS, where HTTP/2 is asked for in the handshake, the
+transport has not been run at all. AWS Emulator cannot be that peer, since its port offers
+HTTP/1.1 alone. All of the operations are generated.
 
 [Limits](/project/limits#streaming) has the whole list. What the reviews of 0.3.0 found and left
 is still open too: a limit on
@@ -329,12 +404,19 @@ is still open too: a limit on
 it arrives, which takes a second patch to aws-c-http, and tests that call a generated client for the
 two forms of event streams that no checked-in client has.
 
+### Fuzzing the C side {#fuzzing-c}
+
+*No version.* The readers written in Blood are [fuzzed](/project/testing#fuzzing). The shim is
+driven under sanitizers with inputs written by hand, and neither it nor the CRT under it is given
+inputs made by mutation. That takes a harness in C.
+
 ### Windows {#windows}
 
-*No version: when Blood allows it.* It was planned for 0.7.0. Linux and macOS are covered, and on
+*When Blood allows it.* It was planned for 0.7.0, and is
+[experimental](/project/compatibility#platforms) in 1.0.0. Linux and macOS are covered, and on
 Windows the workspace builds and its tests pass in CI: see [Limits](/project/limits#platform).
-Since 0.7.0 a clone needs no C build there:
-`scripts/install-crt.sh --prebuilt --version v0.7.0 --vendor` unpacks the release's archive into it.
+Since 0.7.0 a clone needs no C build there: `scripts/install-crt.sh --prebuilt --vendor` with the
+tag of a release unpacks its archive into the clone.
 Two things are missing. A program outside a clone that depends on `aws.crt` from Git does not link:
 Blood 0.0.23 refuses a directory outside the package on Windows, wherever the CRT is put. CI tried
 it. And a request waits for its response inside a C call, because Blood's poller takes sockets only
@@ -343,40 +425,23 @@ a way for a package to build what it links.
 
 ### aws-c-http as it is released {#aws-c-http}
 
-*No version: when a release of aws-c-http has the fix.* It was planned for 0.7.0.
+*When a release of aws-c-http has the fix.* It was planned for 0.7.0.
 `scripts/build-crt.sh` builds aws-c-http with [one patch](/reference/shim#answered-early), one line,
 and the archives of a release are built the same way. The patch goes when a release of aws-c-http
 has that check.
 
-### Before 1.0.0 {#before-1-0-0}
+### A form of JSON for a timestamp {#timestamp-json}
 
-*1.0.0, issue #9.*
-
-A signed request accepted by AWS itself, which has never happened: the project has no credentials.
-That holds for every protocol, and rpcv2Cbor has the least behind it. It has met a service since
-[the EventBridgeV2 example](/guide/examples#eventbridgev2) runs against AWS Emulator, which serves
-EventBridgeV2, one of the
-{{ $word($facts.coverage.protocols.find((x) => x.name === 'rpcv2Cbor').services) }} services that
-speak nothing else. But an emulator is not AWS, and no answer of the real service in this protocol
-has been read, not even a recorded one in a test. One read-only call to EventBridgeV2 with real
-credentials would say whether AWS and the client agree as the emulator and the client do. See
-[Limits](/project/limits#protocols).
-
-One thing that was open is done. Every operation of AWS's models is generated:
-{{ $n($t.generated_operations) }} of {{ $n($t.operations) }}. The last was a call that goes both
-ways, of SageMaker Runtime HTTP/2, and it came after 0.7.0. A first such call against a service or
-an emulator is still to be made: see [the other half of streaming](#streaming).
-
-Then what a promise takes: a program that has run on it for a while, fuzzing of everything that reads
-bytes from the network, a review of the public API, and a written policy on what a version may change.
-
-The review of the public API decides what an instant is. Today an instant is
-[a number of nanoseconds](/project/limits#dates), which reaches from 1677 to 2262. The decision
-was planned for 0.6.0 and is still open.
+*When Blood has one.* `std.Json` has no form for a `std.time.Timestamp`, so the generator writes
+out the JSON of {{ $n($t.time_json_structures) }} structures that it would otherwise derive, and a
+date beyond what the type holds is read as the end of its range.
+[anomalyco/blood#7262](https://github.com/anomalyco/blood/issues/7262) asks Blood for an
+implementation of `std.Json`, a form that is said for each field, and a parse that stops at the
+end of the range. [Limits](/project/limits#timestamps) has what it costs until then.
 
 ### The rest of the waiting {#the-rest-of-the-waiting}
 
-*No version: when Blood allows it.* It was planned for 0.6.0 and moved out of it, and is a
+*When Blood allows it.* It was planned for 0.6.0 and moved out of it, and is a
 [limit](/project/limits#blocking) until then. A request waits for its response on a descriptor,
 which is a wait Blood's scheduler knows about. Signing and resolving credentials still wait inside a C call, and so
 does a request on Windows. And a task that waits is still a parked thread. Blood has no public way yet
@@ -389,8 +454,17 @@ Signing was measured at a median of some 6 microseconds, which is not worth a wa
 credentials holds its worker on the first call and when the credentials expire, and at no other
 time.
 
+### What each release left {#left}
+
+The "Left" of each item [above](#released-0-5-0) is still left unless it says otherwise: a `fails`
+row for each operation, the content of a union member the client does not know, a function that
+gives the items of all pages, the constants of the adaptive limiter checked against an SDK, what
+the transfer manager does not do.
+
 ## The main risk
 
-Blood itself: pre-alpha, with an FFI and a capability model that may change. The split used here
+Blood itself: pre-alpha, with an FFI and a capability model that may change. 1.0.0 is written for
+Blood {{ $facts.blood_version }}, and [a minor version follows Blood](/project/compatibility#blood)
+when it refuses code it took, with what a program has to change. The split used here
 limits the exposure. The FFI surface is {{ $facts.native_functions }} C functions, the generated
 packages contain no logic, and the generator's output format is the only contract between them.

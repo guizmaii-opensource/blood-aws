@@ -1,12 +1,17 @@
 ---
 title: The example programs
-description: The programs that run end to end against AWS Emulator in CI - what each one shows and what it creates.
+description: The programs that run end to end against AWS Emulator in CI - what each one shows, what it creates, what the emulator has to refuse, and the layer that writes every try to the log.
 ---
 
 # The example programs
 
 The `examples` package holds {{ $facts.examples.length }} programs, each a whole `main` with its
-wiring. CI builds all of them and runs them against AWS Emulator on every push.
+wiring. CI builds all of them and runs them against AWS Emulator on every push. One more program,
+[`kinesis`](#kinesis), is not in the package: CI generates its client and runs it there too.
+
+The first eleven show how the library is used. The five after them are there for what they prove:
+each has the emulator refuse or answer something a unit test can only script.
+[What is tested](/project/testing#emulator) has the whole list, with what the emulator cannot serve.
 
 | Program | What it shows | Does it write? |
 |---|---|---|
@@ -21,6 +26,12 @@ wiring. CI builds all of them and runs them against AWS Emulator on every push.
 | [`examples.ec2.main`](#ec2) | The ec2Query service | Creates and deletes a VPC, a subnet and a security group. Starts no instance |
 | [`examples.bedrock.main`](#bedrock) | Answers read as a stream of events: a model on Amazon Bedrock | No. Against AWS itself its two calls to a model are paid for |
 | [`examples.eventbridgev2.main`](#eventbridgev2) | An rpcv2Cbor service: the operation in the path, CBOR in the body | Creates and deletes the event bus `blood-aws-example` |
+| [`examples.signatures.main`](#signatures) | What a service makes of a wrong signature: eighteen requests, each refused or answered as it has to be | No |
+| [`examples.waits.main`](#waits) | Generated pages and waiters in six protocols | Creates and deletes two tables, a bucket with three objects, two roles, a VPC with six subnets, two event buses and two schedule groups, named after `blood-aws-example-waits` |
+| [`examples.s3checks.main`](#s3checks) | The checksums of S3, an upload of unknown length, presigned URLs for another program | Creates and deletes the bucket `blood-aws-example-s3checks` |
+| [`examples.lambda.main`](#lambda) | AWS Lambda: a function, its answer as a stream of events, a throttled call that is sent again | Creates and deletes a role and a function named `blood-aws-example-lambda` |
+| [`examples.session.main`](#session) | Temporary credentials from STS `AssumeRole`, used to sign | Creates and deletes the role `blood-aws-example-session` |
+| [`kinesis`](#kinesis), outside the package | A client that is not checked in: Amazon Kinesis, awsJson1.1 | Creates and deletes two streams named `blood-aws-example-kinesis-1` and `-2` |
 
 ::: warning A union is an `enum` since 0.5.0
 In the sources quoted on this page a union is an `enum`: `.S(value)` in the DynamoDB program, and
@@ -39,6 +50,9 @@ scripts/integration.sh
 scripts/integration.sh sqs s3
 ```
 
+For `s3checks`, `lambda`, `session` and `kinesis` the script does more than run the program:
+[Scripts](/reference/scripts#integration) says what, and what it needs for it.
+
 Against a real account, one at a time, with credentials where
 [the default chain](/guide/credentials) looks:
 
@@ -47,9 +61,9 @@ AWS_REGION=eu-west-1 blood run examples.list.main
 ```
 
 ::: warning They create and delete resources
-Only `list`, `handwritten` and `bedrock` create nothing, and `bedrock` asks a model, which is paid
-for. Run the others against an emulator, or in an account where the names above are free and
-creating them is fine.
+Only `list`, `handwritten`, `bedrock` and `signatures` create nothing, and `bedrock` asks a model,
+which is paid for. Run the others against an emulator, or in an account where the names above are
+free and creating them is fine.
 :::
 
 Every program ends the same way: `main` provides the stack, runs, and prints `e.describe()` and
@@ -58,6 +72,29 @@ part worked, and a call that had to be refused and went through fails the run: t
 check that CI makes. Three helpers do that for all of them:
 
 <<< @/.vitepress/excerpts/examples-helpers.blood
+
+### Every try in the log {#traced}
+
+A program that fails in CI leaves a log and nothing else. `examples.Traced` is a layer of
+<SourceLink path="examples/examples.blood" /> that writes one line to standard error for every try
+of every call: the service, the operation, the method and the path, then the status and the request
+id, or the failure with its code, its message and the body of the refusal. A path or a body of more
+than 600 bytes is cut.
+
+It wraps `aws.Call`, and stands right after `aws.Call.Live`, beneath the retry layer, so it sees
+each try and not the call as a whole. It counts them too: `examples.Tries.count()` is how the
+Lambda program knows that a throttled call was sent three times. The programs `waits`, `s3checks`,
+`lambda`, `session` and `kinesis` provide it:
+
+```blood
+aws.Call.Live(config),
+examples.Tries.Counted,
+examples.Traced,
+aws.Call.Retry(aws.RetryPolicy { max_attempts: 3 }),
+```
+
+It is part of the examples, not of the library. [Your own layer](/guide/retries-logging#your-own-layer)
+shows how such a layer is written.
 
 ### Against AWS itself {#real-aws}
 
@@ -212,6 +249,153 @@ that speaks that protocol. <SourceLink path="examples/eventbridgev2.blood" />
 
 ::: details Source
 <<< @/../examples/eventbridgev2.blood{blood}
+:::
+
+## signatures
+
+Sends eighteen requests, each written and signed by hand and sent with the transport alone, so
+that nothing between the signer and the service can put a changed request right. Each request
+that has to be refused stands beside the same request left as it was signed, which has to be
+answered. The requests are `ListQueues` of Amazon SQS and `ListBuckets` of Amazon S3: it creates
+nothing.
+
+What has to be refused: a request signed with another secret, one whose body or whose signed
+header was changed after it was signed, one signed by a key nobody knows, one signed an hour ago,
+one not signed at all, and a presigned URL that was changed or is past its time. The signer
+written in Blood (`aws.sigv4`) and the signer of the stack (`aws.Signer`, the CRT's) both sign.
+
+The codes are those of AWS Emulator: `SignatureDoesNotMatch`, `RequestTimeTooSkewed` and
+`AccessDenied`. AWS words some of them by the protocol of the service, `InvalidSignatureException`
+for a JSON service and `InvalidAccessKeyId` for S3, and the program takes those too. Each line it
+prints says which code came. It has only run against the emulator.
+
+One case proves less than it seems. The emulator finds the service of a request in the credential
+scope of its signature, so a request without a signature finds no service there and is refused
+with 404 `UnknownService`. That is a refusal, and not one by the check of a signature.
+<SourceLink path="examples/signatures.blood" />
+
+::: details Source
+<<< @/../examples/signatures.blood{blood}
+:::
+
+## waits
+
+Calls the [generated pages and waiters](/guide/pagination-concurrency#pages) in every protocol that
+has both: DynamoDB (awsJson1_0), Amazon S3 (restXml), IAM (awsQuery), EC2 (ec2Query) and
+EventBridgeV2 (rpcv2Cbor), and the pages of EventBridge Scheduler (restJson1), which has no waiter.
+
+Each part makes a few things, waits for them with the waiter of the model, lists them a page at a
+time with pages so small that there has to be more than one, deletes them and waits until they are
+gone. The waiters pause one to two seconds here, through `aws.WaitOptions`: the pauses of the models
+are longer, twenty seconds for a table.
+
+Everything is named `blood-aws-example-waits`. Against the real service, name a bucket no one has
+with `BLOOD_AWS_EXAMPLE_BUCKET`. <SourceLink path="examples/waits.blood" />
+
+::: details Source
+<<< @/../examples/waits.blood{blood}
+:::
+
+## s3checks
+
+The [checksums](/guide/s3#checksums) of Amazon S3, checked and not only sent:
+
+- It puts an object with a checksum of each of CRC32, CRC32C, CRC64NVME, SHA-1 and SHA-256, and
+  reads each back with the checksum S3 states of it, which the client holds the bytes against.
+- It states a CRC32 that is the one of another body, which S3 has to refuse as `BadDigest`.
+- It reads an object through a transport that changes one byte of it on the way. The client has to
+  fail as `ChecksumMismatch`, after the retry layer asked three times.
+- It writes an object [as it comes](/guide/streams#uploads) with a CRC64NVME in the
+  [trailer](/guide/s3#trailer-checksums) behind the body.
+- It hands the [transfer manager](/guide/s3#transfer-manager) a body of unknown length, which
+  turns out to be two parts.
+- It puts and gets an object with [presigned URLs](/guide/s3#presigned) alone.
+
+Two more ways to run it are for a program that is not this client. `scripts/integration.sh` uses
+them with curl: curl puts an object with one URL, reads it back with another, and a URL that was
+good for one second has to be refused.
+
+```sh
+blood run examples.s3checks.main -- urls DIR    # the bucket, and curl files in DIR
+blood run examples.s3checks.main -- clean       # the object of those URLs and the bucket
+```
+
+`urls` writes `put.curl`, `get.curl` and `expired.curl` into `DIR`, each a file of options for
+`curl --config`: the URL, the method and the headers the signature covers. Whoever reads those
+files can use the bucket for five minutes.
+
+It makes the bucket `blood-aws-example-s3checks`. `BLOOD_AWS_EXAMPLE_BUCKET` names another, and has
+to against AWS. <SourceLink path="examples/s3checks.blood" />
+
+::: details Source
+<<< @/../examples/s3checks.blood{blood}
+:::
+
+## lambda
+
+AWS Lambda, a restJson1 service. It makes a role and a function, waits for the function with the
+waiter of the model, invokes it, reads the same answer as a
+[stream of events](/guide/streams#events) with `InvokeWithResponseStream`, and lists the functions
+a page at a time.
+
+Then it leaves the function no concurrency at all, so that Lambda answers every `Invoke` with 429
+`TooManyRequestsException`. [`aws.Call.Retry`](/guide/retries-logging) sends the call three times
+and gives up, and the program fails unless it counted three tries. With the concurrency back, the
+same call is answered.
+
+Against AWS Emulator its last step shows a fault of the emulator. The emulator answers
+`DeleteFunction` with status 204 and a body, and aws-c-http refuses a 204 that announces a body as
+a protocol error. The retry layer sends the delete again, and that try finds the function gone. The
+program takes a delete that was sent more than once and ends in `ResourceNotFoundException` as
+deleted, and says how many times the delete was sent. [What is tested](/project/testing#emulator-bug) has the report.
+<SourceLink path="examples/lambda.blood" />
+
+::: details Source
+<<< @/../examples/lambda.blood{blood}
+:::
+
+## session
+
+Temporary credentials at work. It makes a role that trusts its own account, assumes it with STS
+`AssumeRole`, and signs with what STS hands back: a key, a secret and a session token. It asks STS
+who the session is, and the answer has to be the session of the role, where the credentials of the
+default chain answered with the caller. Then it asks once more with the same key and secret and no
+session token, which has to be refused.
+
+`scripts/integration.sh session` follows it with the container credentials of the default chain:
+[Scripts](/reference/scripts#integration). <SourceLink path="examples/session.blood" />
+
+::: details Source
+<<< @/../examples/session.blood{blood}
+:::
+
+## kinesis
+
+Amazon Kinesis Data Streams, an awsJson1_1 service, through a client that is not checked in. The
+program is <SourceLink path="scripts/emulator/kinesis.blood" />, outside the `examples` package,
+because it does not compile until its client is there. `scripts/integration.sh kinesis` generates
+the client into the clone with `blood run aws.codegen.main -- add kinesis`, puts the file among the
+examples for the time of the run, and takes both away again.
+
+It makes two streams, waits for them with the waiter of the model, puts three records and reads
+them back, lists the streams a page at a time, reads two failures by their codes, deletes the
+streams and waits until they are gone.
+
+It also tries `SubscribeToShard`, which answers with a stream of events over HTTP/2. Whatever comes
+of that is said and fails nothing: AWS Emulator speaks HTTP/1.1 on its port, so that call proves
+nothing there. See [Limits](/project/limits#streaming).
+
+To run it yourself, in a clone:
+
+```sh
+blood run aws.codegen.main -- add kinesis
+cp scripts/emulator/kinesis.blood examples/kinesis.blood
+# add `Dep { name: "aws.kinesis", ... }` to examples/package.blood, as aws.ec2 is there
+AWS_REGION=us-east-1 blood run examples.kinesis.main
+```
+
+::: details Source
+<<< @/../scripts/emulator/kinesis.blood{blood}
 :::
 
 ## The snippets of this guide

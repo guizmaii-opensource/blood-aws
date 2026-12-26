@@ -32,11 +32,12 @@
 </div>
 
 > [!WARNING]
-> **Early days, on a pre-alpha language.** Blood makes no compatibility promise, and this is
-> written against 0.0.23. No request has been accepted by AWS itself yet: the project has no
-> AWS credentials, so the signatures rest on AWS's published test vectors and on AWS Emulator
-> checking every request. Linux and macOS, and Windows inside a clone only. [Limits](#limits)
-> has the rest.
+> **On a pre-alpha language, and never yet against AWS itself.** Blood makes no compatibility
+> promise, and this is written against 0.0.23. No request has been accepted by AWS itself: the
+> project has no AWS credentials, so AWS Emulator, AWS's own local emulator, stands in for AWS,
+> and the signatures rest on AWS's published test vectors and on the emulator checking every
+> request. Linux and macOS, and Windows inside a clone only. [Limits](#limits) has the rest, and
+> [Compatibility][site-compatibility] says what 1.0.0 promises and what it cannot.
 
 ## What it looks like
 
@@ -54,7 +55,7 @@ fn run(bucket: str, queue_url: str) needs { aws.s3.S3, aws.sqs.Sqs } fails { aws
 
     let _ = aws.sqs.Sqs.send_message(aws.sqs.SendMessageRequest {
         queue_url: queue_url.clone(),
-        message_body: "notes/hello.txt is there, ETag ${put.e_tag ?? "?"}",
+        message_body: "notes/hello.txt is there, ETag ${put.etag ?? "?"}",
     })?
 }
 
@@ -65,9 +66,10 @@ pub fn main() -> u8 needs { std.sys.Host } {
             // Transport, SigV4 and credentials: the AWS Common Runtime.
             aws.crt.Native,
             aws.crt.Live(aws.crt.Options.from_env()),
-            // Endpoint rules, headers, error decoding. The retry wraps every call.
+            // Endpoint rules, headers, error decoding. The retry wraps every call, the way
+            // the AWS SDKs retry: full jitter, a retry quota, the pause a service asks for.
             aws.Call.Live(config),
-            aws.Call.Retry(aws.RetryPolicy { max_attempts: 3 }),
+            aws.Call.Retry(aws.RetryPolicy {}),
             // The clients, derived at compile time.
             aws.s3.S3.Live,
             aws.sqs.Sqs.Live,
@@ -110,7 +112,7 @@ A listing comes a page at a time, from a function generated for each paginated o
 ```blood
 fn queue_urls() -> Vec<str> needs { aws.sqs.Sqs } fails { aws.Error } {
     let all: Vec<str> = []
-    let pages = aws.Pages.of(aws.sqs.ListQueuesRequest { max_results: .Some(100) })
+    let pages = aws.Pages.new(aws.sqs.ListQueuesRequest { max_results: .Some(100) })
     while aws.sqs.pages.list_queues(mut pages)? is .Some(page) {
         for url in page.queue_urls ?? [] {
             all.push(url.clone())
@@ -168,9 +170,11 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
 - **Typed errors.** Every operation fails with one `aws.Error`, and `error.of(e)` of each
   generated package tells which error of the model it is, with its members: 6,057 errors in
   457 services. A union of a model is an `enum`.
-- **Retries like the SDKs'.** `aws.Call.Retry.Standard` and `aws.Call.Retry.Adaptive`: full
-  jitter, `Retry-After`, a retry quota, and a rate limit for a service that throttles. An
-  error a model marks retryable is retried, and so is one Amazon S3 sends after a 200.
+- **Retries like the SDKs'.** `aws.Call.Retry` is the standard retry strategy of the AWS SDKs:
+  full jitter, `Retry-After`, a retry quota. `aws.Call.Retry.Adaptive` adds a rate limit for a
+  service that throttles, and `aws.Call.Retry.Simple` is a retry with nothing shared between
+  calls. An error a model marks retryable is retried, and so is one Amazon S3 sends after a
+  200.
 - **Flexible checksums and presigned URLs for Amazon S3.** A request whose body is at hand
   carries a CRC32, or the checksum of the algorithm it names, and an answer that states a
   checksum is checked. `aws.s3.presign` has a function for each of 114 operations.
@@ -206,9 +210,16 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
   a catalog. The AWS Common Runtime built with each release, for Linux x86-64 and arm64, macOS
   arm64 and Windows x86-64: `scripts/install-crt.sh --prebuilt --version v0.7.0` checks an
   archive and installs it. One rule for versions. No change of 0.7.0 breaks source code.
-- **Tested.** 1,133 tests, AWS's SigV4 test vectors, Smithy's protocol tests, the 14,917 endpoint
-  tests of AWS's models, the C code under sanitizers, and eleven example programs against
-  AWS Emulator on every push.
+- **In 1.0.0: a promise, and what stands behind it.** [Compatibility][site-compatibility] says
+  what a patch, a minor and a major version may change, and three checks hold the library to
+  it: the public declarations are written down in `api/surface.txt`, a script says whether an
+  update of AWS's models only adds, and clients written by earlier generators are compiled
+  against the runtime. A timestamp is Blood's own `std.time.Timestamp`. The names that 0.7.0
+  got wrong are put right, `etag` for `e_tag` among them. Code written for 0.7.0 needs changes:
+  [Upgrading from 0.7 to 1.0][site-upgrading] lists them.
+- **Tested.** 1,211 tests, AWS's SigV4 test vectors, Smithy's protocol tests, the 14,917 endpoint
+  tests of AWS's models, 28 fuzz targets for everything that reads what a service sends, the C
+  code under sanitizers, and sixteen example programs against AWS Emulator on every push.
 
 ## Quick start
 
@@ -231,14 +242,16 @@ scripts/build-crt.sh
 # The tests of every package
 blood test
 
-# The eleven examples against AWS Emulator, AWS's own local emulator.
+# The sixteen examples against AWS Emulator, AWS's own local emulator.
 # The installer is for Debian and Ubuntu, and checks the package's signature.
 scripts/install-aws-emulator.sh
 scripts/integration.sh
 ```
 
-`scripts/integration.sh` needs the `aws-emulator` command, `curl` and the AWS CLI. On another
-system, install [AWS Emulator](https://github.com/aws/aws-emulator) the way its guide says.
+`scripts/integration.sh` needs the `aws-emulator` command, `curl`, the AWS CLI and `python3`. On
+another system, install [AWS Emulator](https://github.com/aws/aws-emulator) the way its guide
+says. Its last step generates the client of Amazon Kinesis, for which it fetches one model from
+GitHub.
 
 To run an example against a real account, set a region and have credentials where the CRT's
 default chain looks: the `AWS_*` environment variables, a profile in `~/.aws` (static keys,
@@ -259,7 +272,7 @@ eval "$(aws configure export-credentials --profile my-profile --format env)"
 ```
 
 <details>
-<summary><b>The eleven examples, and what each one writes to an account</b></summary>
+<summary><b>The sixteen examples, and what each one writes to an account</b></summary>
 
 <br>
 
@@ -276,6 +289,14 @@ eval "$(aws configure export-credentials --profile my-profile --format env)"
 | `examples.ec2.main` | Lists regions and zones; creates a VPC, a subnet and a security group with two ingress rules, finds them by tag and filter | Creates and deletes them. Starts no instance |
 | `examples.bedrock.main` | Asks a model on Amazon Bedrock a question with `ConverseStream` and with `InvokeModelWithResponseStream`, and reads both answers event by event; has a model that does not exist refused | No. Against AWS itself the two calls are paid for: name a model the account may use with `BLOOD_AWS_EXAMPLE_MODEL` |
 | `examples.eventbridgev2.main` | Creates an event bus with EventBridgeV2, an rpcv2Cbor service; waits for it, reads it back, lists it, tags it, puts an event on it, has a second bus of that name refused | Creates and deletes the event bus `blood-aws-example` |
+| `examples.signatures.main` | Sends eighteen requests signed by hand: the thirteen signed wrongly, changed after they were signed or past their time have to be refused, and the five left intact answered | No |
+| `examples.waits.main` | Calls generated pages and waiters of DynamoDB, S3, IAM, EC2, EventBridgeV2 and EventBridge Scheduler | Creates and deletes tables, a bucket, roles, a VPC, event buses and schedule groups named after `blood-aws-example-waits` |
+| `examples.s3checks.main` | Puts and gets with each checksum of S3, has a wrong one refused, catches a body that changed on the way, uploads a body of unknown length, and uses presigned URLs alone | Creates and deletes the bucket `blood-aws-example-s3checks`, or the one `BLOOD_AWS_EXAMPLE_BUCKET` names |
+| `examples.lambda.main` | Makes a Lambda function, invokes it, reads its answer as a stream of events, lists the functions, and sees a throttled call retried three times | Creates and deletes a role and a function named `blood-aws-example-lambda` |
+| `examples.session.main` | Assumes a role with STS and signs with the temporary credentials; the same without the session token has to be refused | Creates and deletes the role `blood-aws-example-session` |
+
+`scripts/integration.sh` runs one more program, which is not in the package because its client
+is not checked in: it generates the client of Amazon Kinesis and calls it.
 
 </details>
 
@@ -350,7 +371,7 @@ the models of 2026-12-22:
 | ec2Query | 1 | 869 | EC2 |
 | restXml | 4 | 462 | S3, S3 Control, CloudFront, Route 53 |
 | rpcv2Cbor | 8 | 320 | EventBridgeV2, CloudWatch Omni, AWS Context, AWS Assurance |
-| **Generated** | **459 of 459** | **20,978 of 20,978** | 1.88 million lines of Blood |
+| **Generated** | **459 of 459** | **20,978 of 20,978** | 2.07 million lines of Blood |
 
 No operation is left out. The 23 operations that only receive a stream of events are
 generated, Kinesis `SubscribeToShard` over HTTP/2 among them, and so are the 10 that send
@@ -413,10 +434,13 @@ pub struct DeleteScheduleInput {
 )
 pub shareable service Scheduler {
     @aws.op(name: "DeleteSchedule", method: "DELETE", uri: "/schedules/{Name}")
-    fn delete_schedule(input: DeleteScheduleInput) -> DeleteScheduleOutput fails { aws.Error }
+    fn delete_schedule(input: DeleteScheduleInput) -> DeleteScheduleOutput fails { aws.Error } { fail aws.internal.not_provided("aws.scheduler.Scheduler.delete_schedule") }
     // ...
 }
 ```
+
+The body of an operation is what a layer answers that does not write it. `Scheduler.Live`
+writes every one. A fake in a test writes those it needs.
 
 | Path | Package | What it is |
 |---|---|---|
@@ -426,8 +450,9 @@ pub shareable service Scheduler {
 | `aws/s3/`, `aws/sqs/`, ... | `aws.s3`, `aws.sqs`, ... | The twelve checked-in clients. Generated: do not edit. `aws/s3control/` is new in 0.6.0 |
 | `codegen/` | `aws.codegen` | The generator: Smithy JSON in, a Blood package out |
 | `conformance/` | `aws.conformance` | Runs the endpoint tests AWS's models carry |
-| `examples/` | `examples` | Eleven runnable programs, and the snippets the website shows |
-| `scripts/` | | Building the CRT, generating, and the checks below |
+| `examples/` | `examples` | Sixteen runnable programs, and the snippets the website shows |
+| `scripts/` | | Building the CRT, generating, fuzzing, and the checks below |
+| `api/` | | The public declarations the compatibility promise covers, written down, and the releases whose generated code is kept compiling |
 | `docs/` | | The [website][site], and the [research write-up](docs/research.md) that started this |
 
 ### Where a call goes
@@ -484,7 +509,9 @@ of an access point or a bucket on an outpost to `s3-outposts.{region}.amazonaws.
 | The C shim | `scripts/check-shim.sh` | `shim.c` driven from C, concurrently, through its timeout and failure paths, through responses read as they arrive and through HTTP/2 without TLS, under ASan + UBSan and under TSan. No reports |
 | Every client | `scripts/generate.sh --all`, `scripts/check-clients.sh` | All 459 generated services type-check together with the runtime |
 | Endpoints | `blood run aws.conformance.main` | The 14,917 endpoint tests AWS's models carry pass on the models, and again on the rule sets the generated packages carry |
-| End to end | `scripts/integration.sh` | The eleven examples against [AWS Emulator](https://github.com/aws/aws-emulator), over TLS. It verifies every signature itself, and has to refuse a request signed with another secret |
+| Fuzzing | `blood test aws`, `scripts/fuzz.sh` | 28 targets give the readers of CBOR, JSON, XML, event streams, headers, dates and endpoint rules inputs made by mutation, from a fixed seed in `blood test` and for as long as asked with the script. Three readers are held against decoders written apart from the library |
+| End to end | `scripts/integration.sh` | The sixteen examples, and a client generated on the spot, against [AWS Emulator](https://github.com/aws/aws-emulator), over TLS. Each protocol is spoken there, and generated pages and waiters are called in each. The emulator verifies every signature itself: of eighteen requests signed by hand it has to refuse the thirteen that are signed wrongly, changed or past their time, and answer the five left intact |
+| The public surface | `scripts/check-surface.sh`, `scripts/check-generator-compat.sh` | New in 1.0.0. The declarations the compatibility promise covers are those written down in `api/surface.txt`. Clients written by the generators of the releases listed in `api/generator-compat.txt` type-check against the runtime: the list is empty until the tag of 1.0.0 is added to it |
 | AWS itself, without an account | `scripts/check-real-aws.sh` | One request to the real Amazon SQS, signed with credentials AWS does not know. AWS answers over TLS, verified against the system's trust store, and refuses them |
 | From another project | `scripts/check-consumer.sh` | A program outside the workspace fetches the packages with `blood pkg add`, is refused until it grants their capabilities, then builds and sends a signed request |
 | The client of any service | `scripts/check-add-client.sh` | New in 0.7.0. The client of Amazon Kinesis is generated into a program outside the workspace, which then builds and runs as far as the connection, to a port nothing listens on. The refusals come with their exit statuses |
@@ -500,7 +527,8 @@ is over after about ten minutes.
 [Contributing and CI][site-contributing] have the details.
 
 One thing is **not** verified: a signed request accepted by AWS itself. The project has no AWS
-credentials. The request CI sends to the real Amazon SQS is answered by AWS with
+credentials, and AWS Emulator stands in for AWS: what it cannot serve, HTTP/2 and bearer tokens
+among it, has met scripted peers alone. The request CI sends to the real Amazon SQS is answered by AWS with
 `UnrecognizedClientException`, which exercises TLS, the request format and error decoding
 against the real service. That the signatures are right rests on the published test vectors
 and on AWS Emulator verifying the requests actually sent. Running `examples.list.main`, which
@@ -510,18 +538,20 @@ only reads, with real credentials would close that gap.
 
 - **Not verified against AWS itself**, as said above.
 - **Blood is early pre-alpha** and makes no compatibility promise. A later Blood may not
-  compile this.
+  compile this. When Blood breaks source, a minor version of blood-aws follows it and lists
+  what a program has to change: [Compatibility][site-compatibility].
 - **Calls that go both ways, and HTTP/2, have met no service.** The 10 operations that send
   events while they are answered, and Kinesis `SubscribeToShard`, go over HTTP/2. No such call
-  has been sent to AWS or to AWS Emulator. HTTP/2 has run against scripted peers on the
+  has been answered by AWS or by AWS Emulator, which has no HTTP/2. HTTP/2 has run against scripted peers on the
   loopback address, without TLS; over TLS it is asked for in the handshake (ALPN `h2`), and
   that has not been run. A connection of HTTP/2 carries one exchange at a time: nothing is
   multiplexed. The events are signed in Blood, not by the CRT, and checked against the CRT's
   test vector. A member of an event that travels as a header of its message is written and read,
   and nothing has run against SageMaker, the one service that has such members. Such a call is
   never retried.
-- **Events that are only read** have met AWS Emulator for one service, Amazon Bedrock
-  Runtime; for the others they have met scripted servers.
+- **Events that are only read** have met AWS Emulator for two services, Amazon Bedrock
+  Runtime and AWS Lambda; for the others they have met scripted servers. A message of an event
+  stream is at most 25,296,912 bytes.
 - **A body written piece by piece gets a checksum from the client in one case**: in a
   trailer, for S3 over HTTPS, since 0.6.0. It is never retried. Amazon S3 wants its length first; a service that signs the
   body, as Glacier and Lambda do, wants its SHA-256 first.
@@ -532,8 +562,8 @@ only reads, with real credentials would close that gap.
 - **Presigned URLs for Amazon S3 only**, new in 0.5.0. `aws.s3.presign` has a function for
   each of 114 operations, and `aws.Call.presign` takes a request written by hand. The
   signatures are those of the example in the Amazon S3 API reference, of eleven vectors of
-  aws-c-auth and of URLs signed by botocore. One presigned `GET` has met AWS Emulator; none
-  has met AWS. Ten operations of EC2, RDS, Neptune and DocumentDB that take a presigned URL of
+  aws-c-auth and of URLs signed by botocore. A presigned `PUT` and `GET` have met AWS Emulator,
+  sent by the client and by curl; none has met AWS. Ten operations of EC2, RDS, Neptune and DocumentDB that take a presigned URL of
   themselves, EC2 `CopySnapshot` among them, are given one since 0.6.0.
 - **S3 has layers you add.** Directory buckets need the layer `aws.Call.S3Express`. A
   redirect to the region of a bucket is followed with the layer `aws.Call.S3Redirect` and
@@ -549,10 +579,12 @@ only reads, with real credentials would close that gap.
   is sent a CRC32 either way, where 0.4.0 sent `Content-MD5`.
 - **Pagination and waiters are generated, and mostly only type-checked.** 4,088 page
   functions and 443 waiters on today's models. Ten waiters and the pages of seven operations
-  are called by tests, against a fake, and two page functions by an example against AWS
-  Emulator. None has met AWS.
-- **The SDK retry strategies have met no service.** They run against scripted answers, and
-  the constants of the adaptive rate limiter were written from memory of how the SDKs behave.
+  are called by tests, against a fake. Fourteen waiters and the pages of ten operations are
+  called by the examples against AWS Emulator, at least one in each protocol. None has met AWS.
+- **The retry strategies have met no AWS service.** They run against scripted answers. Against
+  AWS Emulator one throttled call of Lambda is sent three times, and nothing more. The
+  constants of the adaptive rate limiter were written from memory of how the SDKs behave. A
+  default that follows the AWS SDKs may change in a minor version.
 - **The endpoints of an account and endpoint discovery have met no service**, AWS or
   emulator. Timestream needs the layer `aws.Call.Discovery`, and without it its 32 discovered
   operations are refused. Since 0.6.0 there is discovery for the 46 operations of DynamoDB that
@@ -565,14 +597,19 @@ only reads, with real credentials would close that gap.
   scripted peers.
 - **Unions are `enum`s since 0.5.0**, which breaks code written for 0.4.0, where a union was
   a structure of optional members. A member this client does not know is read as `Unknown`,
-  without its content.
+  without its content. End a `match` on a union or an enum of the library with `_`: a patch
+  release may add a variant.
+- **Dates from 1677 to 2262.** A timestamp is a `std.time.Timestamp`. A date beyond it, the
+  `9999-12-31` a service sends for "never", is read as the end of the range, and
+  `aws.is_far_future` tells it from a real date.
+- **Not fuzzed: the C side.** The readers written in Blood are fuzzed. The shim and the CRT
+  under it are not: that needs a harness in C.
 - **One error type.** Every operation fails with one `aws.Error`, and no signature says which
   errors an operation has. `error.of(e)` of each generated package gives the structure of
   the error, with its members.
 - **No futures.** A call returns when AWS has answered. The wait keeps no worker of Blood's
   pool, but signing and resolving credentials do.
-- **rpcv2Cbor has met AWS Emulator, and not AWS**: EventBridgeV2 answers the example there, for
-  seven operations. No request of this protocol has been sent to AWS itself.
+- **rpcv2Cbor has met AWS Emulator, and not AWS**: EventBridgeV2 answers two examples there. No request of this protocol has been sent to AWS itself.
 - **Windows only inside a clone**: the workspace builds there and its tests pass, but a program
   of your own cannot depend on the packages yet: Blood 0.0.23 refuses the directory the CRT is
   installed in. The CRT is built from source by a script, or since 0.7.0 taken from the archive
@@ -595,6 +632,9 @@ computed from the sources, and its code is quoted from files the Blood compiler 
   [streams][site-streams], [testing your code][site-guide-testing].
 - **More services**: [generating one][site-generating] of the 459, or
   [declaring one by hand][site-handwritten].
+- **Moving to 1.0.0**: [upgrading from 0.7][site-upgrading], and
+  [compatibility][site-compatibility]: what a release may change, which platforms are supported,
+  and that only the latest release is maintained.
 - **The project**: [architecture][site-architecture], [what is tested][site-testing],
   [limits][site-limits], [roadmap][site-roadmap], and the [research][site-research] that
   started it: why the CRT, why Smithy, and what was learnt on the way.
@@ -607,6 +647,13 @@ cd docs
 npm ci
 npm run dev      # or: npm run build && npm run preview
 ```
+
+## Security
+
+Report a vulnerability in private, through
+[GitHub's advisories](https://github.com/guizmaii-opensource/blood-aws/security/advisories/new),
+and not in a public issue. [SECURITY.md](SECURITY.md) says what is in scope. Only the latest
+release gets fixes.
 
 ## License
 
@@ -644,3 +691,5 @@ Made with 🩸 by <a href="https://github.com/guizmaii">Jules Ivanic</a>
 [site-roadmap]: https://guizmaii-opensource.github.io/blood-aws/project/roadmap
 [site-zio-aws]: https://guizmaii-opensource.github.io/blood-aws/project/zio-aws
 [site-research]: https://guizmaii-opensource.github.io/blood-aws/research
+[site-compatibility]: https://guizmaii-opensource.github.io/blood-aws/project/compatibility
+[site-upgrading]: https://guizmaii-opensource.github.io/blood-aws/guide/upgrading

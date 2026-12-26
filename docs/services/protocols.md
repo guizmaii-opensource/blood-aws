@@ -43,7 +43,9 @@ are JSON documents:
 
 The two versions differ in the content type and nothing else here.
 
-A structure derives `std.Json`, and each member is renamed to its name in the model:
+A structure derives `std.Json`, and each member is renamed to its name in the model. A structure
+with a timestamp is the exception since 1.0.0: `std.Json` has no form for a `std.time.Timestamp`,
+and the generator [writes its JSON out](/reference/generated-packages#wide-json).
 
 <<< @/.vitepress/excerpts/generated-json.blood
 

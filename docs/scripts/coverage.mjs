@@ -275,7 +275,7 @@ function measurePackage(root, name) {
   if (!existsSync(dir) || !statSync(dir).isDirectory()) {
     fail(`the report lists the package ${name}, and there is no ${dir}: pass the report.tsv where scripts/generate.sh --all wrote it`)
   }
-  const out = { lines: 0, bytes: 0, rules: 0, auth: 'sigv4', unsigned: 0, writtenOut: false, unions: 0, modeled: 0, pages: 0, waiters: 0, waited: 0, wideJson: 0, floatJson: 0, floatMembers: 0, events: [], streamed: [], uploaded: [], duplex: [], http2: [], reasons: new Map() }
+  const out = { lines: 0, bytes: 0, rules: 0, auth: 'sigv4', unsigned: 0, writtenOut: false, unions: 0, modeled: 0, pages: 0, waiters: 0, waited: 0, wideJson: 0, floatJson: 0, timeJson: 0, floatMembers: 0, events: [], streamed: [], uploaded: [], duplex: [], http2: [], reasons: new Map() }
   for (const file of readdirSync(dir).sort()) {
     // The sources alone: `.blood` is also the name of the directory Blood kept its cache in, up to 0.0.22.
     if (!file.endsWith('.blood') || statSync(join(dir, file)).isDirectory()) continue
@@ -312,6 +312,9 @@ function measurePackage(root, name) {
     // its own. A float that is a member of the JSON body of a REST input or output is marked
     // for the derivers instead.
     out.floatJson += (text.toString('utf8').match(/^\/\/ Written out, not derived: `std\.Json` cannot write a float that is no number\.$/gm) ?? []).length
+    // And so has a structure of a JSON body with a timestamp among its members: `std.Json` has
+    // no form for the `std.time.Timestamp` every timestamp is.
+    out.timeJson += (text.toString('utf8').match(/^\/\/ Written out, not derived: `std\.Json` has no form for a `std\.time\.Timestamp`\.$/gm) ?? []).length
     out.floatMembers += (text.toString('utf8').match(/^ {4}@aws\.Http\(.*\bfloat: true.*\)$/gm) ?? []).length
   }
   return out
@@ -448,6 +451,7 @@ function main() {
       if (measured.waited > 0) entry.waited_operations = measured.waited
       if (measured.wideJson > 0) entry.wide_json = measured.wideJson
       if (measured.floatJson > 0) entry.float_json = measured.floatJson
+      if (measured.timeJson > 0) entry.time_json = measured.timeJson
       if (measured.floatMembers > 0) entry.float_members = measured.floatMembers
       if (measured.events.length > 0) entry.event_functions = measured.events
       if (measured.streamed.length > 0) entry.streamed_functions = measured.streamed
@@ -545,6 +549,9 @@ function main() {
     services_with_float_json: 0,
     float_body_members: 0,
     services_with_float_body_members: 0,
+    // The JSON structures written out because one of their members is a timestamp.
+    time_json_structures: 0,
+    services_with_time_json: 0,
     // What is read as it arrives: the operations that answer with events, and the variants
     // that hand a payload over in pieces (`{operation}_stream`), which are counted beside
     // the operations and not among them.
@@ -621,6 +628,10 @@ function main() {
       if (s.float_json) {
         totals.float_json_structures += s.float_json
         totals.services_with_float_json += 1
+      }
+      if (s.time_json) {
+        totals.time_json_structures += s.time_json
+        totals.services_with_time_json += 1
       }
       if (s.float_members) {
         totals.float_body_members += s.float_members

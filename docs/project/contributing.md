@@ -26,6 +26,8 @@ Depending on what you touched:
 
 | You changed | Also run |
 |---|---|
+| A public declaration of `aws`, `aws.crt` or `aws.s3transfer` | `scripts/check-surface.sh`. It fails when the declarations differ from `api/surface.txt`: read [Compatibility](/project/compatibility#rules) before you run it with `--update` |
+| Something that reads bytes a service sends | `scripts/fuzz.sh TARGET 90s`, for the targets that reach it |
 | The C shim, `aws/crt/shim.c` | `scripts/check-shim.sh` |
 | The generator, `codegen/` | `scripts/generate.sh MODELS_DIR`, and commit what it writes |
 | The runtime's protocols | `scripts/generate.sh --all MODELS_DIR OUT_DIR`, which type-checks every client |
@@ -45,8 +47,20 @@ change the generator and regenerate.
 **The runtime** (`aws/`). Protocol logic lives here, in one place, and is tested here against a scripted
 transport. A change to how something travels needs a test that asserts the bytes.
 
+**The public API.** From 1.0.0 on a declaration that is covered is not removed, renamed or changed
+within a major version: [Compatibility](/project/compatibility#rules) lists what a patch and a
+minor may do. A new public item is covered unless its doc comment starts with `Support.`, so
+decide which it is when you add it. A code of `aws.error` says `Stable.` or `Diagnostic.` in its
+doc comment. `scripts/check-surface.sh --update` writes `api/surface.txt`, and the diff of that
+file is what a reviewer reads. A new reader of bytes from the network gets a fuzz target in
+<SourceLink path="aws/fuzz_tests.blood" />.
+
 **The generator** (`codegen/`). The same model must always give the same bytes. CI regenerates the
-checked-in packages and fails when the result differs from what is committed.
+checked-in packages and fails when the result differs from what is committed. Two more things
+hold within a major version: the rules that name generated code do not change
+(<SourceLink path="codegen/names_vectors_tests.blood" /> holds them to names of today's models),
+and the runtime keeps compiling what an earlier generator of the major wrote, so what generated
+code calls in `aws.internal` stays.
 
 **The C shim.** Keep it small: plain calls that take slices and return numbers or handles, no CRT type
 across the boundary, and no wait for the network inside a call that Blood makes on a path it uses for
@@ -82,10 +96,11 @@ every generated client in parallel shards, and one final job to require.
 
 | Job | What it does |
 |---|---|
-| Check, test, lint | `blood check`, `blood test`, `blood lint`, the {{ $facts.examples.length }} examples built against the CRT, `scripts/check-real-aws.sh`, which sends one request to the real Amazon SQS, and `scripts/check-consumer.sh`, twice: a program outside the workspace that depends on the packages from a repository made out of the checkout, then from the pushed commit as GitHub serves it. For a pushed tag, a third time, by the tag's name. Since 0.7.0 also `scripts/check-add-client.sh`, with the models fetched by `scripts/fetch-models.sh`: the client of a service that is not checked in, generated into such a program |
+| Check, test, lint | `blood check`, `blood test`, which runs the fuzz targets from a fixed seed, `scripts/check-surface.sh` (new in 1.0.0), `blood lint`, the {{ $facts.examples.length }} examples built against the CRT, `scripts/check-real-aws.sh`, which sends one request to the real Amazon SQS, and `scripts/check-consumer.sh`, twice: a program outside the workspace that depends on the packages from a repository made out of the checkout, then from the pushed commit as GitHub serves it. For a pushed tag, a third time, by the tag's name. Since 0.7.0 also `scripts/check-add-client.sh`, with the models fetched by `scripts/fetch-models.sh`: the client of a service that is not checked in, generated into such a program |
 | macOS (arm64), Linux (arm64), Windows (x86-64) | The same, without the lint, on the other platforms Blood publishes a toolchain for. On Windows also without `scripts/check-consumer.sh`: a fetched package [finds no CRT there](/project/limits#platform). The jobs of the other rows run on Linux x86-64. Since 0.7.0 macOS and Linux also run `scripts/check-add-client.sh`, with the model fetched from GitHub, and Windows runs `blood run aws.codegen.main -- add kms` in the checkout |
 | CRT archives / Build and pack (new in 0.7.0) | For Linux x86-64, Linux arm64 and Windows x86-64: `scripts/package-crt.sh --build`, the CRT built the way a release builds it and packed. The job runs nothing else, hands the archive over as an artifact and gives its SHA-256. The Linux archives are built on Ubuntu 22.04, the oldest system GitHub runs. The archive for macOS is built and checked by steps of the macOS job above |
 | CRT archives / Install and link (new in 0.7.0) | On another machine, the artifact is compared with that SHA-256. Then `scripts/check-prebuilt.sh --install`: the installer refuses what it must, installs the archive under `/usr/local`, and `scripts/check-consumer.sh` links a program outside the workspace against it. Then `scripts/install-crt.sh --prebuilt --vendor` unpacks the archive into the clone, an example is built on it and `scripts/check-real-aws.sh` runs it. On Windows `check-prebuilt.sh` runs without `--install`, and the `--vendor` steps are the whole use of the archive. |
+| Clients written by an earlier generator still build (new in 1.0.0) | `scripts/check-generator-compat.sh`: for each release that `api/generator-compat.txt` lists, it builds that release's generator, generates clients with it and type-checks them against the runtime of the checkout. The list is empty until the tag of 1.0.0 is added, and the job then checks nothing |
 | C shim under sanitizers | `scripts/check-shim.sh` |
 | Examples against AWS Emulator | `scripts/install-aws-emulator.sh`, then `scripts/integration.sh` |
 | Generate every client | The checked-in packages are what the generator writes from the pinned models; then all {{ $n($t.generated_services) }} services are generated, and [the models' endpoint tests](/project/testing#endpoints) are run on the models and on the generated packages |
@@ -152,17 +167,26 @@ Blood has no registry, so a release is a tag of this repository: `v` and the ver
 
    Since 0.7.0 `render_package` of the generator writes `aws.VERSION` and holds the version no
    more.
-2. Push, and wait for CI to pass on that commit.
-3. Publish a release on GitHub at that commit, with what it holds and what changed since the one
-   before. This creates the tag:
+2. Decide the kind of the release by [Compatibility](/project/compatibility#releases). When the
+   pinned models moved since the last release, `scripts/check-models-update.sh` says whether the
+   update only adds: CI does not run it. When `api/surface.txt` changed, its diff says what the
+   notes have to name.
+3. Push, and wait for CI to pass on that commit.
+4. Publish a release on GitHub at that commit, with what it holds and what changed since the one
+   before. The notes list, each under its own heading: what an update of the models changed or
+   removed, what a new Blood forced, a default of the SDKs that changed, a diagnostic code or a
+   support item that changed, and what is announced to go in the next major. This creates the tag:
 
    ```sh
    gh release create vX.Y.Z --target COMMIT --title "blood-aws X.Y.Z" --notes-file NOTES.md
    ```
 
-4. CI runs once more for the tag, and this time `scripts/check-consumer.sh` also fetches the packages
+5. CI runs once more for the tag, and this time `scripts/check-consumer.sh` also fetches the packages
    by the tag's name, which is the command [In a project of your own](/guide/your-project#from-git)
    gives.
+
+6. For 1.0.0 and every later minor, add the tag to `api/generator-compat.txt` in the change that
+   follows the release, so that CI keeps compiling what its generator wrote.
 
 A tag is never moved: `package.lock` pins the commit a tag named when it was fetched, and a program
 that fetches it later has to get the same one.

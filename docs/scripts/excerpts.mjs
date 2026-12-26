@@ -713,8 +713,19 @@ function errorCodes() {
   }
   const rows = [...found.values()].sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || (a.code < b.code ? -1 : 1))
   if (rows.length === 0) throw new Error('the runtime makes no error with a literal kind and code')
-  const out = ['| Kind | Code | Made in |', '|---|---|---|']
-  for (const row of rows) out.push(`| \`${row.kind}\` | \`${row.code}\` | ${row.files.map((f) => `\`${f}\``).join(', ')} |`)
+  // Which promise a code has is the first word of the comment of its constant in `aws.error`:
+  // `Stable.` or `Diagnostic.`.
+  const promises = new Map()
+  for (const m of read('aws/error_codes.blood').matchAll(/^\/\/\/ (Stable|Diagnostic)\.[^\n]*\n(?:\/\/\/[^\n]*\n)*pub const (\w+): str = "(\w+)"$/gm)) {
+    promises.set(m[3], { promise: m[1], constant: m[2] })
+  }
+  if (promises.size === 0) throw new Error('aws/error_codes.blood has no constant whose comment starts with `Stable.` or `Diagnostic.`')
+  const out = ['| Kind | Code | Constant | Promise | Made in |', '|---|---|---|---|---|']
+  for (const row of rows) {
+    const known = promises.get(row.code)
+    if (!known) throw new Error(`the runtime makes the code ${row.code}, which has no constant in aws/error_codes.blood that says \`Stable.\` or \`Diagnostic.\``)
+    out.push(`| \`${row.kind}\` | \`${row.code}\` | \`aws.error.${known.constant}\` | ${known.promise} | ${row.files.map((f) => `\`${f}\``).join(', ')} |`)
+  }
   return out.join('\n') + '\n'
 }
 

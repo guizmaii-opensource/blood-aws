@@ -1,6 +1,6 @@
 ---
 title: What is tested
-description: The tests behind blood-aws - unit tests, SigV4 test vectors, the C shim under sanitizers, every generated client, the endpoint tests of the models, the examples against AWS Emulator - and the one thing that is not verified.
+description: The tests behind blood-aws - unit tests, SigV4 test vectors, fuzzing, the C shim under sanitizers, every generated client, the endpoint tests of the models, what the examples prove against AWS Emulator and what the emulator cannot serve - and the one thing that is not verified.
 ---
 
 # What is tested
@@ -17,7 +17,8 @@ description: The tests behind blood-aws - unit tests, SigV4 test vectors, the C 
 
 0.5.0 had 856 tests and eleven checked-in clients. `aws.s3transfer` and `aws.s3control`, the
 twelfth client, are new in 0.6.0, which had 1,062 tests. What 0.7.0 adds is in the tests of the
-generator, for its `add` and `list` and for the catalog.
+generator, for its `add` and `list` and for the catalog: it had 1,133. What 1.0.0 adds is mostly
+the [fuzz targets](#fuzzing), and the tests of the timestamps.
 
 With the other checks:
 
@@ -30,35 +31,82 @@ With the other checks:
 | C shim under sanitizers | `scripts/check-shim.sh` | `shim.c` driven from C, concurrently, through its timeout and failure paths, past its limits, through its URL rules and the proxy variables, through responses read as they arrive and held back from a reader that takes nothing, through request bodies written piece by piece to servers that read, refuse, do not read or never answer, through HTTP/2 against a peer it plays (requests with and without a body on one connection, a response read as a stream and one nobody reads, an exchange written and read at once, one closed with its body open, an upload refused with the stream reset, a peer that reads nothing, and HTTP/2 asked of a server that speaks HTTP/1.1), under ASan with UBSan and under TSan, linked against CRT builds instrumented the same way. No reports, and no CRT thread left after a runtime is freed. Every server in it speaks plain HTTP: TLS is in the two end-to-end rows below |
 | Every client | `scripts/generate.sh --all`, `scripts/check-clients.sh` | All {{ $n($t.generated_services) }} generated services type-check together with the runtime |
 | Endpoint rules | `aws.conformance.main` | The {{ $n($facts.conformance.model_tests) }} endpoint tests the AWS models carry pass on the rule set of each of the {{ $n($facts.conformance.models) }} models, and the {{ $n($facts.conformance.package_tests) }} of the generated services pass again on the rule set each generated package carries. Every generated operation is then asked where it goes: [see below](#endpoints) |
-| End to end | `scripts/integration.sh` | The {{ $facts.examples.length }} examples against AWS Emulator, where each protocol is spoken by at least one of them |
+| Fuzzing | `blood test aws`, `blood test aws/crt`, `scripts/fuzz.sh` | 28 targets give the readers of everything a service controls bytes no service was meant to send, a fixed number of cases from a fixed seed. Three more tests hold the CBOR, JSON and event-stream readers against decoders written apart from the library. [See below](#fuzzing) |
+| End to end | `scripts/integration.sh` | The {{ $facts.examples.length }} examples, and a program for a client that is generated on the spot, against AWS Emulator. Each protocol is spoken there, and generated pages and waiters are called in each. [See below](#emulator) |
 | AWS itself, without an account | `scripts/check-real-aws.sh` | One request to the real Amazon SQS, signed with credentials AWS does not know. AWS answers `UnrecognizedClientException`: the name was resolved, TLS verified against the system's trust store, the request read and the error decoded |
 | From another project | `scripts/check-consumer.sh` | A program outside the workspace adds the runtime, the binding and a client with `blood pkg add`, is refused until it grants their capabilities, then type-checks, builds against an installed CRT and sends a signed request. CI runs it twice on every push: from a tag of a repository made out of the checkout, and from the pushed commit as GitHub serves it. For a pushed tag it runs a third time, by the tag's name |
 | The client of any service | `scripts/check-add-client.sh` | New in 0.7.0. The client of Amazon Kinesis is generated into a program outside the workspace, by `scripts/add-client.sh` and by `add` from a clone. A second run changes nothing, a run over an older client says what changed, and the refusals come with their exit statuses, from the generator and through `scripts/add-client.sh`. With the models of a checkout, a model whose shape name is Blood source is refused. The program is type-checked, built against an installed CRT and run against a port nothing listens on: it gets as far as the connection, and no request is sent. In the clone itself the client of KMS is generated as a package |
 | The CRT archives | `scripts/package-crt.sh --build`, `scripts/check-prebuilt.sh --install` | New in 0.7.0. The CRT is built and packed the way a release does it, for Linux x86-64 and arm64, macOS arm64 and Windows x86-64. On another machine the installer refuses what it must: a changed archive, changed sums, links, names that lead outside, a manifest that does not match, a system that is too old. Its questions to `gh` are checked against a script that plays `gh`, not against GitHub. Then the archive is installed under `/usr/local`, and a program outside the workspace links against it and runs. Last, `--vendor` unpacks it into the clone, and an example built on it sends one request to the real Amazon SQS. On Windows only the refusals and the `--vendor` steps run. Outside CI, on the pre-release `v0.7.0-rc.1`: the release workflow built, attested and attached the four archives and `SHA256SUMS`, the installer installed the one for Linux x86-64 and a program outside the checkout linked against it, and `gh attestation verify` passed for the archives of Linux, macOS and Windows and refused a wrong tag. No install from the archive of a release has been run on macOS or on Windows outside CI |
 | This site's snippets | `blood test examples` | Every snippet of the guide compiles, and the functions they show do what the pages say |
+| The public surface | `scripts/check-surface.sh` | New in 1.0.0. The public declarations [the compatibility promise covers](/project/compatibility#covered) are those written down in `api/surface.txt`. A declaration that is added, changed or removed fails the check until the file is updated in the same change, so no such change goes unseen |
+| Clients of earlier generators | `scripts/check-generator-compat.sh` | New in 1.0.0. For each tag in `api/generator-compat.txt`, the generator of that tag writes the clients of SQS and S3, and they type-check against the runtime of the checkout. The list is empty until the tag of 1.0.0 is added to it, so today the check passes without checking anything |
 
 Two of those checks cover the
 [pages and the waiters](/guide/pagination-concurrency#pages). `blood test aws` runs the pages and a
 waiter of a service written by hand, on a clock that sleeps for no time, and the JMESPath evaluator
 on expressions of the waiters of the models. `blood test codegen` reads the marks of a model, and
 calls the pages of seven operations and ten waiters of the generated DynamoDB, S3, IAM and EC2
-clients against a fake `aws.Call`. No other generated page or waiter is called by a test. The list
-example calls the pages of SQS `ListQueues` and DynamoDB `ListTables` against the emulator; no
-waiter has met it, and nothing of either has met AWS.
+clients against a fake `aws.Call`. No other generated page or waiter is called by a test. The
+examples call pages and waiters of every protocol [against the emulator](#emulator). Nothing of
+either has met AWS.
 
 CI runs all of it on every push: see [Contributing and CI](/project/contributing#ci).
 
-## End to end
+## End to end {#emulator}
 
 The examples run against [AWS Emulator](https://github.com/aws/aws-emulator), AWS's own local
 emulator. They reach it the way they reach AWS: over TLS, trusting the certificate it publishes
 (`AWS_CA_BUNDLE`), with the keys it makes for the run, which the CRT's default chain reads from a
 shared credentials file.
 
-It verifies every signature itself, with the signer of the AWS SDK for Rust, and the run ends with a
-request signed with another secret, which it has to refuse.
+**The emulator stands in for AWS.** That is a decision of the project, and the pages of this site
+say so wherever it matters. The project has no AWS credentials, and no request of this library has
+ever been accepted by AWS itself: see [Not verified](#not-verified). What the emulator answers is
+an emulator's answer. Where this page says a call was answered, it was answered there.
 
-It also enforces what the services enforce, and that found real gaps:
+### What CI proves there {#matrix}
+
+Every push runs `scripts/integration.sh`, and a run fails when any line of this table does not
+hold. The programs are [the examples](/guide/examples).
+
+| Protocol | Service | Calls answered | Generated pages | Generated waiters |
+|---|---|---|---|---|
+| awsJson1.0 | DynamoDB, SQS | `dynamodb`, `sqs`, `list` | `ListTables`, `Scan`, SQS `ListQueues` | `TableExists`, `TableNotExists` |
+| awsJson1.1 | Kinesis, a client generated in the run | `kinesis` | `ListStreams` | `StreamExists`, `StreamNotExists` |
+| restJson1 | EventBridge Scheduler, Lambda, Bedrock Runtime | `scheduler`, `lambda`, `bedrock` | `ListScheduleGroups`, `ListFunctions` | `FunctionActiveV2` |
+| restXml | Amazon S3 | `s3`, `s3checks` | `ListObjectsV2` | `BucketExists`, `BucketNotExists`, `ObjectExists`, `ObjectNotExists` |
+| awsQuery | IAM, SNS, STS | `iam`, `sns`, `session` | `ListRoles` | `RoleExists` |
+| ec2Query | EC2 | `ec2` | `DescribeSubnets` | `VpcAvailable`, `SubnetAvailable` |
+| rpcv2Cbor | EventBridgeV2 | `eventbridgev2` | `ListEventBuses` | `EventBusActive`, `EventBusDeleted` |
+
+EventBridge Scheduler has no waiter in its model. The pages are asked for in sizes so small that
+each listing takes more than one request.
+
+And by kind of call:
+
+| What | Proven by | How |
+|---|---|---|
+| A signature the service checks | `signatures`, and the last step of every run | Eighteen requests signed by hand. One signed with another secret, one whose body or signed header changed, one of a key nobody knows, one signed an hour ago and a presigned URL that was changed or is past its time are refused, each beside the same request intact, which is answered. Both signers sign: the one written in Blood and the CRT's. The run ends with a whole example signed with another secret, which has to fail as `SignatureDoesNotMatch` |
+| An answer read as it arrives | `s3` | An object of five megabytes read back piece by piece, its SHA-256 compared with what was sent |
+| A stream of events | `bedrock`, `lambda` | `ConverseStream`, `InvokeModelWithResponseStream` and Lambda `InvokeWithResponseStream`. The emulator runs no model, and frames a text of its own in the events of Bedrock |
+| A body written piece by piece | `s3`, `s3checks` | An object of 3 MiB through `put_object_upload`, read back and compared. One with a CRC64NVME in the trailer, which S3 then states for the object |
+| Checksums | `s3checks` | CRC32, CRC32C, CRC64NVME, SHA-1 and SHA-256 on a put, and on the get the client holds the bytes against. A checksum of another body is refused as `BadDigest`. A body that changes on the way back fails as `ChecksumMismatch` after three tries |
+| The transfer manager | `s3`, `s3checks` | 5 MiB and eleven bytes up in two parts and back in three ranges, checked against the CRC32 S3 states. A body of unknown length, in two parts |
+| Presigned URLs | `s3`, `s3checks`, `signatures` | A `PUT` and a `GET` sent by the client's transport, and by curl, a program that is not this library. A URL past its time is refused with 403 `AccessDenied` |
+| A retry | `lambda`, `s3checks` | Lambda answers 429 `TooManyRequestsException` to a function without concurrency, and `aws.Call.Retry` sends the call three times. The run fails on any other count |
+| Errors read by their codes | every example | Among them 409 `ResourceAlreadyExistsException` over rpcv2Cbor, `BadDigest` over restXml, and Kinesis's over awsJson1.1 |
+| Temporary credentials | `session` | The key, secret and token of STS `AssumeRole` sign a call, which STS answers as the session of the role. The same without the token is refused |
+| Container credentials | the step after `session` | CI serves session credentials on a local port, and an example whose only credentials are that address (`AWS_CONTAINER_CREDENTIALS_FULL_URI`) is answered |
+| A client that is not checked in | `kinesis` | The generator's `add` writes the Kinesis client in the run, and a program calls it |
+
+One line of this proves less than it seems. A request with no signature at all is refused by the
+emulator with 404 `UnknownService`: it finds the service of a request in the credential scope of
+the signature, and such a request has none. That is a refusal, and not one by the check of a
+signature.
+
+### What the emulator found {#found}
+
+It enforces what the services enforce, and that found real gaps:
 
 - EventBridge Scheduler there refuses a schedule group without an idempotency token. That was a gap in
   the client, and is why [the client fills tokens in](/guide/idempotency).
@@ -67,58 +115,136 @@ It also enforces what the services enforce, and that found real gaps:
 - SNS there delivers to no queue whose policy does not let the topic send.
 - STS lets nobody assume a role that does not trust them.
 
-Each protocol is spoken there by at least one example. rpcv2Cbor was the last one to be: the
+rpcv2Cbor was the last protocol to be spoken there: the
 [EventBridgeV2 example](/guide/examples#eventbridgev2) has run there since AWS Emulator 1.0.1386, and
-its calls are the only ones of this protocol that a service has answered. The emulator made the event
+its calls and those of the [waits example](/guide/examples#waits) are the only ones of this protocol
+that a service has answered. The emulator made the event
 bus in the state `CREATING` and showed it `ACTIVE` half a second later, gave back its description and
 the time of its creation, listed it, kept its tag, took an event and answered `PUBLISHED`, refused a
 second bus of that name with `ResourceAlreadyExistsException` and the status 409, and deleted the
 bus. The client took no change for it. That is an emulator's answer, and not AWS's: see
 [Limits](/project/limits#protocols).
 
-Answers that are read as they arrive have met the emulator in both forms. The S3 example reads an
-object of five megabytes back piece by piece over TLS and compares its SHA-256 with what it sent.
-The Bedrock example reads the events of `ConverseStream` and of `InvokeModelWithResponseStream`:
-the emulator runs no model, and frames a text of its own in the events of the service.
+### A fault of the emulator {#emulator-bug}
 
-The S3 example also presigns a `GET` of its first object for
-a minute and fetches the URL with the transport of the client, with no key and no header of its
-own. The emulator answers 200 with the object, in CI. The same example sends the
-[checksum headers](/guide/s3#checksums) with its `PutObject`, `UploadPart` and
-`GetObject`, and a CRC32 in place of the `Content-MD5` of 0.4.0 with its `PutObjectTagging` and
-`DeleteObjects`, and the emulator takes them. Whether the emulator states a checksum in an answer,
-so that one was checked there, has not been looked at. The checksums and the presigned URLs are
-otherwise tested against scripted transports: <SourceLink path="aws/checksum_tests.blood" />,
+The emulator answers Lambda `DeleteFunction` with status 204, a `content-length` of 2 and the body
+`{}`. A 204 has no body, and aws-c-http refuses a 204 that announces one as a protocol error. So
+the call fails in the transport although the function was deleted. It is reported as
+[aws/aws-emulator#1094](https://github.com/aws/aws-emulator/issues/1094).
+
+Until it is fixed, two things stand in CI:
+
+- [The Lambda example](/guide/examples#lambda) takes a delete that was sent more than once and ends
+  in `ResourceNotFoundException` as deleted, and says so in its output. The failed try is in the log,
+  written by [`examples.Traced`](/guide/examples#traced).
+- `scripts/integration.sh` deletes a second function with curl and prints the head of the answer.
+  A 204 that announces a body is the emulator's. An answer with nothing wrong in it would make the
+  refusal the client's, and fails the run.
+
+Whether AWS Lambda answers the same way is not known here. Its API reference describes a 204 with an
+empty body.
+
+### What the emulator cannot serve {#emulator-cannot}
+
+Read from the source of AWS Emulator 1.0.1397 and from the CI runs. For each, what stands in is
+named, and none of it is a service:
+
+| The emulator has no | So this is not proven there | What stands in |
+|---|---|---|
+| HTTP/2. Its port offers HTTP/1.1 alone, and `curl --http2` is answered in HTTP/1.1 | A call that [goes both ways](/guide/streams#duplex), Kinesis `SubscribeToShard`, HTTP/2 over TLS | The transport against peers the tests play, on the loopback address and without TLS, the shim under sanitizers against a peer it plays, and the clients against scripted transports. HTTP/2 over TLS, which is asked for in the handshake, has not been run |
+| Bearer tokens | A call signed with a token, as Bedrock's API keys | Tests against scripted transports |
+| SigV4A, and multi-region access points | A call signed for several regions | The CRT's signer against AWS's published vectors, and the tests of the clients for what they sign for |
+| A certificate for other names than `127.0.0.1` and `localhost` | S3 virtual-host addressing: the examples reach buckets by path | The endpoint tests of the models, which give the virtual-host URL |
+| The hosts the CRT's credential providers connect to | Credentials from a web identity, from SSO and from IMDS | Tests of the binding for what is handed to the CRT, and nothing for what the CRT then does |
+| A check of the checksum in an `aws-chunked` trailer | That a wrong trailer checksum is refused. The example sees that the upload is taken and which checksum S3 then states | Tests against scripted transports |
+| Endpoints of its own for endpoint discovery or account ids | Both are without effect when `endpoint_url` is set, as it is for the emulator | Tests against scripted transports, and the endpoint tests of the models |
+
+Not called there either, though nothing says the emulator could not serve it: a directory bucket, a
+bucket in another region, a call of `aws.s3control`, an SSO or login profile that is answered with
+credentials, a copy from another region.
+
+Amazon S3 `SelectObjectContent` is refused there with `405 MethodNotAllowed`, as S3 refuses it to
+an account that S3 Select is closed to. No operation of the awsJson and rpcv2Cbor protocols, where
+the output of a call with events comes in a first message, has been answered there: Kinesis
+`SubscribeToShard` is the one that was sent, and it needs HTTP/2. For those, and for a stream that
+falls silent or fails half way, the events have met a scripted server on a real connection, and no
+service.
+
+No `_upload` function other than Amazon S3 `put_object_upload` is called against a service, and
+none against a scripted transport: their tests go through a client declared in the test, in the
+runtime and in the binding.
+
+The checksums and the presigned URLs are also tested against scripted transports:
+<SourceLink path="aws/checksum_tests.blood" />,
 <SourceLink path="aws/checksum_call_tests.blood" />, <SourceLink path="aws/presign_tests.blood" />
 and <SourceLink path="codegen/generated_checksum_tests.blood" />.
 
-A request body that is written piece by piece is in the S3 example as well: it writes an object of
-3 MiB with `put_object_upload`, in pieces of 64 KiB, reads it back as it arrives and compares the
-SHA-256 of what it read with that of what it wrote. No other `_upload` function is called against a
-service, and none against a scripted transport: their tests go through a client declared in the
-test, in the runtime and in the binding.
+## Fuzzing {#fuzzing}
 
-Since 0.6.0 that upload ends with [its checksum in a trailer](/guide/s3#trailer-checksums),
-since the emulator is reached over TLS, and the emulator takes it. The example also moves an object
-of 5 MiB and eleven bytes through the [transfer manager](/guide/s3#transfer-manager): up in two
-parts and back in three ranges, checked against the CRC32 S3 states for the whole object. The CI
-run of the commit that brought the transfer manager shows both. Nothing else of what is
-[new in 0.6.0](/project/limits#met) has met the emulator: no call signed with SigV4A, no
-directory bucket, no bucket in another region, no optional endpoint discovery, no call of
-`aws.s3control`, no SSO or login profile that is answered with credentials, no copy from another
-region.
+Everything that reads what a service, or a file, controls has a fuzz target: a test that gives it
+inputs made by mutation and asserts what must hold of any input. There are 28 targets:
 
-No call that [goes both ways](/guide/streams#duplex) and no request over HTTP/2 has met the
-emulator, or any service: no example makes one. What stands behind them is the transport against
-peers the tests play, on the loopback address and without TLS, and the clients against scripted
-transports. HTTP/2 over TLS, which is asked for in the handshake, has not been run.
+| Reads | Targets |
+|---|---|
+| CBOR | `cbor.decode`, `cbor.answer`, `cbor.roundtrip` |
+| JSON | `json.decode`, `json.answer`, `json.roundtrip` |
+| XML | `xml.parse`, `xml.answer`, `xml.redirect`, `xml.roundtrip` |
+| Event streams | `eventstream.decode`, `eventstream.roundtrip`, `events.stream`, `events.exception`, `events.headers` |
+| The head of an answer | `http.values`, `http.dates`, `http.head` |
+| Timestamps | `time.public`, `time.forms` |
+| Endpoint rules | `rules.text`, `rules.resolve`, `rules.parse` |
+| Answers the client acts on | `answers.session`, `answers.discovery`, `answers.checksum` |
+| JMESPath | `jmespath.parse` |
+| The headers the shim packs | `crt.headers` |
 
-Those two operations of Amazon Bedrock Runtime are the only ones with events that a service has
-answered. Amazon S3 `SelectObjectContent` is refused there with `405 MethodNotAllowed`, as S3
-refuses it to an account that S3 Select is closed to. No operation of the awsJson and rpcv2Cbor
-protocols, where the output of the call comes in a first message, has been sent to it. For those,
-and for a stream that falls silent or fails half way, the events have met a scripted server on a
-real connection, and no service.
+**What they assert.** Each target says what it asserts in its name. `json.answer` reads: "an answer
+and an error of the JSON protocols are read, or fail as `MalformedResponse`". What all assert: no
+case traps, which is what an index out of bounds, an overflow, a slice in the middle of a character
+or a stack that ran out would do, and no case takes longer than two seconds. A reader either reads
+its input or fails with the error of its kind, and what it reads, written again, reads the same.
+
+**How.** `blood test` runs each target for a fixed number of cases from a fixed seed, so it does the
+same thing every time, in CI as anywhere. [`scripts/fuzz.sh`](/reference/scripts#fuzz) runs a
+target for as long as asked, or from another seed, with the address space bounded at 4 GiB. An
+input is at most 16 KiB. A case depends on the seed and its number alone, so any failure can be run
+again by itself. Tests beside the targets pin single cases down: what nests ten thousand deep is
+refused in CBOR, JSON, XML and JMESPath, a document cut short at any byte is refused by every
+reader, and a length no input can hold is refused before anything is set aside for it.
+
+**Against other implementations.** [`scripts/fuzz-diff.py`](/reference/scripts#fuzz-diff) reads the
+same inputs with a CBOR decoder written from RFC 8949, with the `json` module of Python and with an
+event-stream decoder written from the description of the format, and says where the readers of the
+library differ. Inputs it made, with what it reads them as, are checked in, and `blood test` holds
+the three readers against them.
+
+**How long.** The project reports one campaign beyond what `blood test` runs. On 2026-12-26,
+25 targets ran for 350 target-minutes in all from the seed 20261226, about 1.12 billion cases, with
+no trap, no hang and no error of the wrong kind. After a later change, 13 targets ran for three
+minutes each from the seed 20261227. No log of those runs is in the repository. Neither run was in
+CI: CI runs the fixed cases of `blood test`.
+
+**What it found**, all of it fixed, each with a test that keeps it so:
+
+- An HTTP date in a zone other than GMT was read as if it were GMT. It is refused now:
+  [Limits](/project/limits#dates).
+- Headers under one prefix, which become a map, were grouped in quadratic time. It is linear now:
+  a test reads a hundred thousand of them within the bound of a case.
+- The longest message of an event stream that is read was 1 GiB. It is 25,296,912 bytes now:
+  [Limits](/project/limits#streaming).
+
+It also showed that a JSON member given twice is refused by one reader and read as the last by the
+other: [Limits](/project/limits#json-twice).
+
+**What is not fuzzed:**
+
+- **The C shim and the CRT.** `aws/crt/shim.c` and the C libraries under it need a harness in C,
+  which does not exist. The shim is [driven under sanitizers](/reference/shim#checked), with inputs
+  written by hand.
+- **Answers that carry credentials.** What IMDS, a container address, STS and SSO answer, and the
+  profile files, are parsed in C by the CRT, not by code of this library.
+- **Trailers of answers.** The shim reads and drops them.
+- **The generator on hostile models.** The targets read what a service sends. A model is read by
+  the generator, whose refusals have tests of their own.
 
 ## Endpoint rules {#endpoints}
 
@@ -192,13 +318,18 @@ client: [Contributing and CI](/project/contributing#ci).
 
 ## Not verified {#not-verified}
 
-One thing is still **not** verified: a signed request accepted by AWS itself.
+One thing is still **not** verified: a signed request accepted by AWS itself. No request of this
+library has ever been.
 
-The project has no AWS credentials. What CI does on every push, on each platform, is send one request
+The project has no AWS credentials, and 1.0.0 is cut on what [the emulator proves](#emulator). What CI does on every push, on each platform, is send one request
 to the real Amazon SQS with credentials AWS does not know: [`check-real-aws.sh`](/reference/scripts#check-real-aws).
 AWS answers `UnrecognizedClientException`, which exercises TLS, the request format and error decoding
 against the real service. That the signatures are right rests on the published test vectors, and on
-AWS Emulator verifying the requests that are actually sent.
+AWS Emulator verifying the requests that are actually sent, and refusing the
+[thirteen requests it has to refuse](/guide/examples#signatures), beside five it has to answer.
+
+What follows from it: wherever a service and the emulator differ, this library has met the
+emulator's side alone. [What the emulator cannot serve](#emulator-cannot) has met nothing.
 
 Running `examples.list.main` with real credentials would close that gap. It only reads:
 
@@ -230,4 +361,5 @@ event of that operation into a message and sees the call refused by an `aws.Call
 whole, and no test carries the call through. The tests cover the runtime through a client declared for them, and what the
 generator writes for a model written for the purpose. The same goes for Kinesis `SubscribeToShard`,
 the one operation that asks for its events over HTTP/2: the attribute is tested on a client declared
-in a test, and no Kinesis client is checked in.
+in a test, and no Kinesis client is checked in. CI generates one and
+[runs it against the emulator](#matrix), which has no HTTP/2 to answer that operation with.

@@ -43,7 +43,7 @@ binding and each client depend on the runtime and have to hand them on:
 |---|---|
 | `.Clock` | The date a request is signed with, the pauses between retries, the duration in a log line |
 | `.Env` | The region, the endpoint override, the credentials and bearer tokens of the environment, and `AWS_CA_BUNDLE`, which the binding reads |
-| `.Random` | [Idempotency tokens](/guide/idempotency) |
+| `.Random` | [Idempotency tokens](/guide/idempotency), and the pauses and the call ids of the [retry layers](/guide/retries-logging) |
 
 <<< @/.vitepress/excerpts/runtime-package.blood
 
@@ -409,8 +409,19 @@ With that file in the project, `blood lint` on a program that holds the client o
 
 ### After moving to another release {#any-service-upgrade}
 
-A generated client belongs to the release it was generated with. After
-[moving the tags and running `blood pkg lock`](#moving), run the same command again:
+A generated client is written by the generator of one release. Whether it has to be generated
+again when the project moves depends on the releases:
+
+- **From 0.7.0 or earlier to 1.0.0: yes.** The traits generated code implements were renamed, and
+  what the old generator wrote does not compile against the new runtime:
+  [Upgrading](/guide/upgrading#move).
+- **Between two releases of one major version, from 1.0.0 on: no.** The runtime keeps compiling
+  what an earlier generator of the major wrote, which CI checks for the releases a list names:
+  [Compatibility](/project/compatibility#generated-yours). Generating again is how the client gets
+  the operations and members of newer models, and it can change what the client declares.
+
+To generate again after
+[moving the tags and running `blood pkg lock`](#moving), run the same command:
 
 ```sh
 sh add-client.sh kinesis
@@ -461,7 +472,9 @@ CI runs it on Windows for one service, KMS, in a clone.
 
 ## Moving to another release {#moving}
 
-The packages of this library are released together, so they move together:
+The packages of this library are released together, so they move together.
+[Compatibility](/project/compatibility) says what a patch, a minor and a major version may ask of
+your code, and [Upgrading from 0.7 to 1.0](/guide/upgrading) what the move to 1.0.0 asks.
 
 1. In `package.blood`, write the new tag in the line of every package of this library.
 2. Run `blood pkg lock`, which fetches that tag and writes `package.lock` again.

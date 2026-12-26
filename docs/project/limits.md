@@ -1,36 +1,47 @@
 ---
 title: Limits
-description: What blood-aws does not do - a request accepted by AWS itself, a protocol that has met only an emulator, signing other than SigV4, calls that go both ways and HTTP/2 that have met no service, S3 features, the gaps in endpoint resolution, what is left of pagination, waiters, checksums and presigned URLs, an error type for each operation, platforms.
+description: What blood-aws does not do - a request accepted by AWS itself, what only an emulator has answered, signing other than SigV4, calls that go both ways and HTTP/2 that have met no service, S3 features, the gaps in endpoint resolution, what is left of pagination, waiters, checksums and presigned URLs, dates and what a reader refuses, an error type for each operation, platforms.
 ---
 
 # Limits
 
 blood-aws is complete enough to call most of AWS's APIs, and it is not finished. This page lists what
-is missing, most important first. [Roadmap](/project/roadmap) says what each would take.
+is missing, most important first. [Roadmap](/project/roadmap) says what each would take, and
+[Compatibility](/project/compatibility) says what a release may change.
 
 ## Not verified against AWS itself {#not-verified}
 
 No signed request has been accepted by AWS itself with real credentials: the project was built without
-any. The signer is checked against AWS's published test vectors and against AWS Emulator, which
-verifies every signature with the signer of the AWS SDK for Rust. A read-only program,
+any. That holds for 1.0.0. AWS Emulator, AWS's own local emulator, stands in for AWS: that is a
+decision of the project, and not a proof that AWS answers the same.
+
+The signer is checked against AWS's published test vectors and against the emulator, which
+verifies every signature with the signer of the AWS SDK for Rust and
+[refuses the requests it has to refuse](/guide/examples#signatures). A read-only program,
 `examples.list.main`, run with real credentials would close that gap. See
 [What is tested](/project/testing#not-verified).
 
-A stream of events has met the emulator for one service: Amazon Bedrock Runtime, whose
-`ConverseStream` and `InvokeModelWithResponseStream` the Bedrock example reads there. For every
+[What is tested](/project/testing#emulator) lists what the emulator has answered, protocol by
+protocol, and [what it cannot serve](/project/testing#emulator-cannot): HTTP/2, bearer tokens,
+SigV4A, virtual-host addressing, three credential providers, a check of trailer checksums. For
+those, tests against scripted peers are all there is.
+
+A stream of events has met the emulator for two services: Amazon Bedrock Runtime, whose
+`ConverseStream` and `InvokeModelWithResponseStream` the Bedrock example reads there, and AWS
+Lambda, whose `InvokeWithResponseStream` the Lambda example reads. For every
 other service the codec reads the test vectors the AWS SDKs share, and the clients read events from
-a scripted server over a real connection. A body read as it arrives has met the emulator as well:
-see [What is tested](/project/testing#end-to-end).
+a scripted server over a real connection. A body read as it arrives has met the emulator as well.
 
 ## What 0.6.0 added has met almost no service {#met}
 
 Nothing of what 0.6.0 added has met AWS, like everything else here. Two parts of it have met AWS
-Emulator in CI. The rest has met only peers the tests script:
+Emulator in CI. The rest has met only peers the tests script. Most of it
+[the emulator cannot serve](/project/testing#emulator-cannot):
 
 | What | Has met |
 |---|---|
-| The checksum behind a streamed upload | AWS Emulator, in CI: the S3 example writes 3 MiB in 49 pieces through `put_object_upload` over TLS, and the emulator takes it |
-| The transfer manager | AWS Emulator, in CI: the S3 example uploads 5 MiB in two parts and reads them back in three ranges, checked against the CRC32 of the object. The rest is tested against a fake of the S3 client |
+| The checksum behind a streamed upload | AWS Emulator, in CI: the S3 example writes 3 MiB in 49 pieces through `put_object_upload` over TLS, and the emulator takes it. The S3 checksums example writes one with a CRC64NVME behind it, and the emulator then states that checksum for the object. From its source, the emulator does not hold the body against the checksum of the trailer, so a wrong one has been refused by nothing |
+| The transfer manager | AWS Emulator, in CI: the S3 example uploads 5 MiB in two parts and reads them back in three ranges, checked against the CRC32 of the object, and the S3 checksums example uploads a body of unknown length in two parts. The rest is tested against a fake of the S3 client |
 | The redirect to the region of a bucket | Nothing. The tests answer from a script what botocore 1.45.8 is answered, and compare the requests with its |
 | Optional endpoint discovery | Nothing. The tests play `DescribeEndpoints` from a script |
 | `aws.s3control` and its Outposts ARNs | Nothing. The addresses are those of the endpoint tests of the model and of botocore 1.45.8. No example calls the client |
@@ -77,6 +88,7 @@ The limits of what 0.6.0 added:
 
 Blood itself is early pre-alpha and makes no compatibility promise. This was written against Blood
 {{ $facts.blood_version }}; a later Blood may not compile it.
+[Compatibility](/project/compatibility#blood) says what blood-aws does when Blood moves.
 
 ## Protocols {#protocols}
 
@@ -87,7 +99,8 @@ is less proven than the others:
 - **rpcv2Cbor has met AWS Emulator, and not AWS.**
   [`examples.eventbridgev2.main`](/guide/examples#eventbridgev2) speaks it to the emulator's
   EventBridgeV2: it creates an event bus, reads it back, lists it, tags it, puts an event on it, has
-  a second bus of that name refused, and deletes it. That is seven operations of one of the
+  a second bus of that name refused, and deletes it. [`examples.waits.main`](/guide/examples#waits)
+  adds its pages and two waiters. That is one of the
   {{ $word($facts.coverage.protocols.find((x) => x.name === 'rpcv2Cbor').services) }} services that
   speak nothing else, first answered by AWS Emulator 1.0.1386. The emulator is not AWS: no request of
   this protocol has been sent to AWS itself. Nor is an answer of the real service in the tests: the
@@ -135,8 +148,10 @@ both. [Streams](/guide/streams) shows each.
 
 The calls that go both ways and HTTP/2 came with 0.4.0. What they do not do, or have not done:
 
-- **They have met no service.** No call that goes both ways, and no request over HTTP/2, has been
-  sent to AWS or to AWS Emulator, and no example program makes one. What has run is the transport
+- **They have met no service.** No call that goes both ways has been sent to AWS or to AWS
+  Emulator, and no request over HTTP/2 has been answered by either. The emulator
+  [has no HTTP/2](/project/testing#emulator-cannot): the Kinesis program of CI asks it for
+  `SubscribeToShard`, says what came of it, and proves nothing by it. What has run is the transport
   against peers the tests play, and the clients against scripted transports:
   [Streams](/guide/streams#duplex-tested) lists it. The four operations of Amazon Transcribe
   Streaming, Lex Runtime V2 `StartConversation`, Polly `StartSpeechSynthesisStream`, Amazon Q
@@ -183,11 +198,11 @@ The calls that go both ways and HTTP/2 came with 0.4.0. What they do not do, or 
   one: an event stream in the input of a protocol other than restJson1, outside the payload, or
   without one in the output to answer with; and an operation of a REST or rpcv2Cbor service that
   only answers with events, over HTTP/2 alone. No model at the pinned commit has any of them.
-- **A call that goes both ways is sent once.** [`aws.Call.Retry`](/guide/retries-logging) passes
+- **A call that goes both ways is sent once.** [A retry layer](/guide/retries-logging) passes
   it on, and a call that breaks is the caller's to start again from its first event.
 - **It needs every layer to pass it on.** Through a layer of your own that wraps `aws.Call` or
   `aws.Transport` and does not end in `..`, such a call fails before anything is sent, as
-  `NoUploads`: there is no way to send it whole. With a signer of your own that only signs
+  `NoEventStreams`: there is no way to send it whole. With a signer of your own that only signs
   requests, a signed call fails at its first event, as `NoEventSigning`.
   [Streams](/guide/streams#duplex-layers) says what a layer has to pass on.
 - **One sender.** The events of a call are signed in a chain, so they go out in one order from
@@ -209,7 +224,7 @@ What writing a body piece by piece does not do:
   anything is sent.
 - **Amazon S3 wants the length first.** Without `aws.UploadOptions.length` a body goes out in
   chunks, and S3 wants to know the size of a body before it starts.
-- **An upload is sent once.** [`aws.Call.Retry`](/guide/retries-logging) passes it on and never
+- **An upload is sent once.** [A retry layer](/guide/retries-logging) passes it on and never
   sends it again: the bytes that went out are not kept. The plain operation, whose body is in
   memory, is retried.
 - **Only a payload is written that way.** An operation has an `_upload` variant when it belongs to
@@ -222,7 +237,8 @@ What writing a body piece by piece does not do:
 - **No test calls an `_upload` function of a generated client against a scripted transport.** The
   runtime's tests go through a client declared for them, and the binding's through a local server.
   The one such function that is called is `put_object_upload`, by the
-  [S3 example](/guide/examples#s3), which `scripts/integration.sh` runs against AWS Emulator.
+  [S3 example](/guide/examples#s3) and the [S3 checksums example](/guide/examples#s3checks), which
+  `scripts/integration.sh` runs against AWS Emulator.
 
 What reading as it arrives does not do:
 
@@ -230,10 +246,17 @@ What reading as it arrives does not do:
   the first bytes of its body, so a service that is silent for longer before its first event fails
   the call as `Timeout`. After that, each wait for more has the same bound, and a read that ran out
   of it [can be asked again](/guide/streams#waiting).
-- **Nothing puts a broken stream back together.** [`aws.Call.Retry`](/guide/retries-logging) sends a
+- **Nothing puts a broken stream back together.** [A retry layer](/guide/retries-logging) sends a
   call again until its response has begun, and never after: a download that breaks in the middle
   fails the read, and starting again is the caller's.
 - **An event is whole in memory**, and so is the answer of a streamed call that did not succeed.
+- **A message of an event stream is at most 25,296,912 bytes.** That is 24 MiB of payload, the most
+  the CRT's own decoder takes (`AWS_EVENT_STREAM_MAX_MESSAGE_SIZE`), 128 KiB of headers and the 16
+  bytes around them. A message that says it is longer is refused from its first twelve bytes, as
+  `MalformedEvent`, before anything is kept for it. The same bound holds for a message that is
+  sent. Up to 0.7.0 the bound was {{ $size(1073741824) }}. The format has room for 4 GiB. No model
+  says how long an event of its service can be, so a service whose events are longer than 24 MiB
+  cannot be read: none is known.
 - **A layer has to pass the reading on.** Through a layer of your own that wraps `aws.Call` or
   `aws.Transport` and does not end in `..`, every answer comes whole, as in 0.2.0:
   [Streams](/guide/streams#whole-through-a-layer) says why, and what to change.
@@ -312,8 +335,11 @@ is left of it:
   [`.WhenRequired`](/guide/s3#checksum-settings). An operation that requires a checksum carries
   the CRC32 headers under `.WhenRequired` too, where 0.4.0 sent `Content-MD5`: a store that takes
   only an MD5 there is given one in `content_md5`, by the caller.
-- **It has met AWS Emulator through the S3 example, and not AWS.** The example makes no check of the
-  checksums itself: it passes with the default headers on its requests.
+- **It has met AWS Emulator, and not AWS.** [The S3 checksums example](/guide/examples#s3checks)
+  puts and gets an object with each of CRC32, CRC32C, CRC64NVME, SHA-1 and SHA-256, has a checksum
+  of another body refused as `BadDigest`, and sees a body that changed on the way back fail as
+  `ChecksumMismatch` after three tries. SHA-512 has met nothing. From its source, the emulator
+  does not check the checksum in a trailer.
 - **Only the S3 client has been tested with it.** AWS's models mark 36 operations this way, 35 of
   them in S3. No checked-in client has the other one.
 
@@ -333,8 +359,11 @@ is left of it:
   afterwards, or as one of HTTP/2.
 - **Nothing is computed from a body.** A presigned upload carries no checksum unless the input
   states one, and whoever sends the request then has to send a body that has it.
-- **One URL has met a service.** The S3 example fetches a presigned `GET` from AWS Emulator in CI.
-  None has met AWS. The signatures rest on the example of the Amazon S3 API reference, eleven
+- **A `PUT` and a `GET` of S3 have met AWS Emulator**, in CI. The S3 example fetches a presigned
+  `GET`. The S3 checksums example puts and gets with URLs alone, and curl does the same with
+  URLs the example wrote, which shows that a program that is not this library can use them. A URL
+  past its time, and one whose signature was changed, are refused there. None has met AWS, and no
+  URL of another operation or service has met anything. The signatures rest on the example of the Amazon S3 API reference, eleven
   `query-*` vectors of aws-c-auth, and URLs whose signatures are botocore's.
 
 Since 0.6.0 the tests send S3 calls to [access points on Outposts](/guide/s3#outposts)
@@ -474,9 +503,9 @@ The models mark {{ $n($t.paginated_operations) }} operations as paginated and
 {{ $n($t.generated_waiters) }} in {{ $t.services_with_waiters }} packages. In 0.4.0 both were
 loops written by hand. What is left:
 
-- **Nothing of it has met AWS, and almost nothing the emulator.** The list example calls the pages
-  of SQS `ListQueues` and DynamoDB `ListTables` against AWS Emulator in CI. No waiter has been
-  called against it. The tests call the pages of seven operations and ten waiters, of DynamoDB, S3,
+- **Nothing of it has met AWS.** Against AWS Emulator, in CI, the examples call pages and waiters
+  in each of the seven protocols: [What is tested](/project/testing#matrix) names them, ten
+  paginated operations and fourteen waiters. The tests call the pages of seven operations and ten waiters, of DynamoDB, S3,
   IAM and EC2, against a fake `aws.Call`. Every other function is type-checked and nothing more.
 - **A page is a whole answer.** No function gives the items of all pages one at a time.
 - **The token ends the pages, and a false `IsTruncated` beside it.** 53 operations have that
@@ -484,8 +513,8 @@ loops written by hand. What is left:
   `Truncated` and Data Pipeline's `hasMoreResults` are not. A service that says in such a
   member that there is no more and hands a token over all the same is asked again.
 - **The waiters pause as the model says**, 20 seconds at least for DynamoDB `TableExists`.
-  `aws.WaitOptions` takes other delays. Against an emulator a loop by hand is quicker, and two
-  of the examples keep theirs.
+  `aws.WaitOptions` takes other delays: the examples that call waiters against the emulator
+  set them to one to two seconds. Two older examples keep a loop by hand.
 - **The pause of a waiter is not random.** Where it falls between the shortest delay and the
   doubled one is taken from the reading of the clock.
 - **JMESPath in part.** The evaluator reads the forms the waiters of the models use: members,
@@ -505,11 +534,79 @@ loops written by hand. What is left:
 
 ## Dates from 1677 to 2262 {#dates}
 
-An instant is a number of nanoseconds since 1970 in an `i64`, like Blood's own
-`std.time.Timestamp`, and that reaches from 1677-09-21 to 2262-04-11. A date beyond it, such as the
-`9999-12-31T23:59:59Z` a service sends for "never", is read as the nearest end of the range:
-`std.i64.MAX` or `std.i64.MIN` in the value's `ns`. Nothing fails, and the date that was sent is not
-kept.
+A timestamp of a generated client is Blood's own `std.time.Timestamp`: a number of nanoseconds
+since 1970 in an `i64`, which reaches from 1677-09-21T00:12:43Z to 2262-04-11T23:47:16Z. A date
+beyond it, such as the `9999-12-31T23:59:59Z` a service sends for "never", is read as the nearest
+end of the range. Nothing fails, and the date that was sent is not kept.
+
+- **`aws.is_far_future(t)` and `aws.is_far_past(t)` tell such a date from a real one.** They say
+  whether `t` is the last or the first instant the type holds. A program that shows a date, or
+  compares one, asks first.
+- **`aws.from_epoch_seconds` does the same** for seconds beyond the range: it gives the nearest
+  end, and does not fail.
+- **A date at an end of the range is sent as that end**, 2262 or 1677, and not as what the service
+  once sent.
+
+### What a timestamp costs {#timestamps}
+
+Up to 0.7.0 a timestamp was one of four types of the library, `aws.Timestamp`, `aws.DateTime`,
+`aws.HttpDate` and `aws.EpochSeconds`, one for each form it travels in. In 1.0.0 it is
+`std.time.Timestamp` everywhere, and the form is said beside the member, in an attribute.
+[Upgrading](/guide/upgrading#timestamps) has the lines to change. What that leaves:
+
+- **`std.Json` has no form for a `std.time.Timestamp`.** So `@derive(std.Json)` is refused for a
+  structure with one, and the generator [writes the JSON out](/reference/generated-packages#wide-json)
+  for each such structure of a JSON body: {{ $n($t.time_json_structures) }} structures in
+  {{ $t.services_with_time_json }} services. That is most of what made the generated code grow to
+  {{ $n($t.generated_lines) }} lines. A structure you write by hand for a JSON body needs the same:
+  [A service by hand](/guide/handwritten-service) shows it.
+  [anomalyco/blood#7262](https://github.com/anomalyco/blood/issues/7262) asks Blood for what would
+  let the deriver do it again.
+- **A required timestamp has no `Default`.** `std.time.Timestamp` has none, so a structure with a
+  timestamp that is not an `Option` cannot `@derive(Default)`. The generator writes
+  `impl std.Default` out for it, and `default()` gives the member the epoch, 1970-01-01. A
+  structure you write by hand gives the field an initializer or does the same.
+- **What is sent has milliseconds, or seconds in an HTTP date.** What is finer is dropped.
+
+### An HTTP date is in GMT {#http-dates}
+
+A timestamp in a header travels as an HTTP date, `Tue, 14 Nov 2023 22:13:20 GMT`. The zone of one
+that is read has to be `GMT`, `UTC`, `UT`, `Z`, `+0000` or `-0000`. A date in another zone, `EST`
+or `+0200`, is refused: the answer fails as `MalformedResponse`. Up to 0.7.0 such a date was read
+as if it were GMT, hours off and without a word. Fuzzing found it. The services of AWS send GMT.
+
+## JSON: a member given twice {#json-twice}
+
+A JSON object that names one member twice is not read the same way everywhere:
+
+- A structure whose `impl std.Json` Blood's deriver writes **refuses** it: the answer fails as
+  `MalformedResponse`.
+- A structure whose JSON the generator [writes out](/reference/generated-packages#wide-json), for a
+  float, a timestamp or its size, **reads the last** of the two.
+
+Both are allowed readings of JSON, and a test pins each down. Which one a structure gets depends on
+its members, which a caller does not see. No service of AWS is known to send a member twice. This
+behaviour is [not promised](/project/compatibility#unspecified): a release may make both refuse.
+
+## What a reader refuses {#readers}
+
+The readers bound what one answer can cost. Past a bound the answer fails as `MalformedResponse`,
+or the event as `MalformedEvent`:
+
+| Bound | Value |
+|---|---|
+| Nesting in a CBOR body | 128 |
+| Nesting in an XML body | 128 |
+| Nesting in a JSON body | `std.json.MAX_DEPTH`, Blood's own |
+| Nesting in a JMESPath expression | 64 |
+| A message of an event stream | 25,296,912 bytes |
+| The headers of an answer | {{ $size($facts.shim.max_headers_bytes) }} |
+| An answer that is held whole | {{ $size($facts.shim.max_body_bytes) }} |
+| The pause a service asks for with `Retry-After` | 86,400 seconds, and then `max_delay_ms` of the policy |
+
+An XML body with a `DOCTYPE` or an entity of its own is refused. A length in a CBOR body or an
+event that no input can hold is refused before memory is set aside for it.
+[What is tested](/project/testing#fuzzing) says how these were tried.
 
 ## Floats that are not numbers {#floats}
 
@@ -518,7 +615,8 @@ protocols and in restJson1. Blood's `std.json` writes such a float as `null` and
 float, and its `impl std.Json` for the floats cannot be replaced from a package. So the generator
 does not hand a float to it. A structure of a JSON body with a float among its members, or a list or
 a map of floats, has its `impl std.Json` [written out](/reference/generated-packages#wide-json):
-{{ $n($t.float_json_structures) }} structures in {{ $t.services_with_float_json }} services. A float
+{{ $n($t.float_json_structures) }} structures in {{ $t.services_with_float_json }} services.
+[A timestamp](#timestamps) does the same to many more. A float
 that is a member of the JSON body of a REST input or output is marked
 [`@aws.Http(float: true)`](/reference/attributes#rest):
 {{ $n($t.float_body_members) }} members in {{ $t.services_with_float_body_members }} services. A
@@ -534,7 +632,7 @@ did before 0.5.0.
 ## Unions {#unions}
 
 Since 0.5.0 a union is an `enum`: one variant for each member, which
-carries the member's value, and `Unknown(str)`. That holds in the seven protocols and in the streams
+carries the member's value, and `Unknown(aws.UnknownMember)`. That holds in the seven protocols and in the streams
 of events, read and sent: {{ $n($t.unions) }} unions in {{ $t.services_with_unions }} services. A
 value is one member and no more, and the compiler checks it.
 [Calling services](/guide/calling-services#unions) is the guide, and
@@ -544,12 +642,15 @@ What is left:
 
 - **A member this client does not know loses its content.** AWS adds members to its unions over
   time. A member that the model this client was generated from does not have is read as
-  `Unknown(name)`, with the name it has on the wire and nothing of its value.
+  `Unknown(member)`, where `member.name` is the name it has on the wire. Nothing of its value is
+  kept. `aws.UnknownMember` is a structure so that a later release can keep more without breaking
+  a `match`: read it by field, and do not build one outside a test.
 - **An `Unknown` cannot be sent.** A call whose input holds one fails before anything goes out, with
   `aws.Error { kind: .Config, code: "InvalidRequest" }`, and the message names the union and the
   member. So a program that reads a value and writes it back fails, clearly, where the value holds a
   member this client does not know: a client generated from a newer model is the way out.
-  `Unknown("")`, a union of which no member is set, is what `Default` gives and fails the same way.
+  `Unknown(aws.UnknownMember {})`, a union of which no member is set, is what `Default` gives and
+  fails the same way. `member.is_unset()` tells it.
 - **An event this client does not know is passed over.** A stream of events does not hand it over
   as `Unknown`: [`next`](/guide/streams#what-can-come-down-a-stream) waits for the next event.
 - **An answer that sets several members is not refused.** It is read as one of them.
@@ -584,6 +685,10 @@ is rewritten.
 
 A variant is called as the member is in the model, with a capital first letter: `s` is `S`,
 `contentBlockDelta` is `ContentBlockDelta`, and `NULL` stays `NULL`.
+
+The table is the one of 0.5.0. In 1.0.0 `Unknown` carries an `aws.UnknownMember` in place of a
+`str`, so its last line reads `AttributeValue.Unknown(aws.UnknownMember {})`:
+[Upgrading from 0.7 to 1.0](/guide/upgrading#unknown).
 
 ## Defaults of the models {#defaults}
 
@@ -667,7 +772,7 @@ So the errors are told after the fact, from the one `aws.Error`, and no calling 
   `Retry-After` header, and one is a `Location`. `e.headers` still has the header.
 - **A body is read whole or not at all.** One member that is not what the model says leaves every
   member of the body unset. In restJson1 the members that travel in headers are still read.
-- **An error keeps at most 1 MiB of its body** (`aws.ERROR_BODY_MAX`). A longer body is not kept at
+- **An error keeps at most 1 MiB of its body.** A longer body is not kept at
   all, since the start of one would not decode: `e.body` is empty, the code and the message are
   those of the answer, and `error.of` gives the members of the headers and no other.
 - **`Unknown` holds nothing.** An error the model does not name is `Unknown`, and so is every
@@ -723,13 +828,22 @@ waits for the CRT's threads.
 
 ## Retries {#retries}
 
-Three retry layers. `aws.Call.Retry` is one simple policy: exponential backoff with jitter, for
-errors marked retryable. `aws.Call.Retry.Standard` and `aws.Call.Retry.Adaptive`, new in 0.5.0, are
-the standard and adaptive retry strategies of the official SDKs, with their retry quotas.
-[The retry strategies of the SDKs](/guide/retries-logging#sdk-strategies) has the numbers. What is
+Three retry layers, which take one `aws.RetryPolicy`. `aws.Call.Retry` is the standard retry
+strategy of the official SDKs, with its retry quota, and `aws.Call.Retry.Adaptive` their adaptive
+one. `aws.Call.Retry.Simple` is exponential backoff with jitter and nothing shared between calls:
+up to 0.7.0 it was the layer called `aws.Call.Retry`.
+[Retries](/guide/retries-logging#sdk-strategies) has the numbers. What is
 left:
 
-- Nothing of it has met AWS. The layers run against scripted answers.
+- Nothing of it has met AWS. The layers run against scripted answers. Against AWS Emulator, in CI,
+  `aws.Call.Retry` sends one throttled call of Lambda three times, and one read of S3 whose
+  checksum does not match. No run has seen a service send `Retry-After`, and nothing has emptied
+  a quota or throttled the adaptive layer against a service.
+- A default that follows the AWS SDKs, such as the number of tries or the size of the quota, may
+  change in a minor version when the SDKs change it:
+  [Compatibility](/project/compatibility#behaviour).
+- A `Retry-After` of more than 86,400 seconds is read as 86,400, and one that is a date is not
+  read. The pause is never longer than `max_delay_ms`.
 - The numbers of the retry quota and of the backoff are those of `aws-c-io`, read in its source. The
   constants of the adaptive rate limiter were written from memory of how the SDKs behave and were
   not checked against the source of an SDK.
@@ -746,8 +860,9 @@ left:
 - A call that is read as it arrives is retried until its response has begun, an upload and a call
   that goes both ways never, as before.
 
-Code written for 0.4.0 compiles unchanged. What behaves differently is under
-[Upgrading from 0.4.0](/guide/retries-logging#upgrading).
+Code written for 0.7.0 that says `aws.Call.Retry(...)` gets the standard strategy in 1.0.0, and
+code that says `aws.Call.Retry.Standard` or `aws.RetryStrategy` no longer compiles:
+[Upgrading](/guide/retries-logging#upgrading) has what changes.
 
 ## Platform {#platform}
 
@@ -755,8 +870,9 @@ Linux on x86-64 and arm64, and macOS on arm64. On each of them CI runs the tests
 program outside the workspace that depends on the packages from Git. macOS came with `v0.2.0`:
 `v0.1.0` links on Linux only.
 
-Windows on x86-64, inside a clone of this repository only. Blood has published a toolchain for it
-since 0.0.21 and calls it experimental. CI builds the CRT there in Git Bash, type-checks the
+Windows on x86-64, inside a clone of this repository only, and experimental: it is
+[not among the supported platforms](/project/compatibility#platforms). Blood has published a
+toolchain for it since 0.0.21 and calls it experimental. CI builds the CRT there in Git Bash, type-checks the
 workspace, runs the tests, builds the examples and sends [one request to the real Amazon
 SQS](/project/testing#not-verified). Three things are different there:
 

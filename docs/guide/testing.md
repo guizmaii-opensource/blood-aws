@@ -62,7 +62,9 @@ test:
 
 `aws.Call.Retry` sleeps on `std.sys.Clock`. On `std.sys.Clock.Test`, sleeping moves the clock's reading
 and returns at once, so a test can assert both that a call was retried and how long it would have
-waited:
+waited. The layer also draws its pauses and the id of the call from `std.sys.Random`, which a test
+provides as `std.sys.Random.Fixed`. Its pause is a random time below a bound, so the test asserts
+the bound:
 
 <<< @/../examples/guide_tests.blood#test-retry{blood}
 
@@ -70,7 +72,8 @@ waited:
 
 To assert the URL, the headers or the exact body, keep the real `aws.Call.Live` and replace what is
 under it: a transport that records what it is sent, and a signer that signs nothing.
-`std.sys.Random.Fixed` makes the idempotency token the same on every run:
+`std.sys.Random.Fixed` makes the idempotency token the same on every run. `aws.Call.Live` needs
+`std.sys.Clock` as well, since 1.0.0, and a test provides `std.sys.Clock.Test`:
 
 <<< @/../examples/guide_tests.blood#test-wire{blood}
 
@@ -107,8 +110,14 @@ lists them for each stream.
 
 ### In place of the client
 
-A layer that stands in for the client answers with `aws.Streamed.of(output, aws.Body.of_bytes(bytes))`
-or with `aws.Events.of_events(output, events)`: nothing is framed, and nothing was ever on a wire.
+A layer that stands in for the client answers with `aws.Streamed.new(output, aws.Body.from_bytes(bytes))`
+or with `aws.Events.from_events(output, events)`: nothing is framed, and nothing was ever on a wire.
+
+Such a layer writes the operations the code under test calls, and no other. Every operation of a
+generated service has a body that fails, so the layer compiles without the rest, and a call of an
+operation it did not write fails with a `Config` error, code `NotProvided`
+(`aws.error.NOT_PROVIDED`), whose message names the operation. Up to 0.7.0 such a layer had to
+wrap the real client and end in `..`.
 
 Reading such an answer still `needs { aws.Call }`, so the test provides one. `aws.Call.Offline`
 reaches nothing: a call that gets as far as it fails as `Offline`, and an answer that is in memory
@@ -181,7 +190,7 @@ refused after four bytes, and a success that came before the body was whole.
 
 ### In place of the client
 
-There is no counterpart of `aws.Streamed.of` here. An `aws.Upload` is made by `aws.Upload.begin`,
+There is no counterpart of `aws.Streamed.new` here. An `aws.Upload` is made by `aws.Upload.begin`,
 on the `aws.Call` in scope, and by nothing else, so a layer that stands in for the client has no
 upload of its own to answer `put_object_upload` with. Test code that writes an upload under the
 real client, over a fake `aws.Call`.
@@ -189,7 +198,7 @@ real client, over a fake `aws.Call`.
 ## Code that makes a call that goes both ways {#duplex}
 
 For a call that is [sent events while it answers](/guide/streams#duplex) it is the other way
-round. A layer that stands in for the client answers with `aws.Duplex.of_events(output, events)`:
+round. A layer that stands in for the client answers with `aws.Duplex.from_events(output, events)`:
 a call on no wire, which drops the events it is sent, counts them in `sent()`, and answers with
 the output and the events it was given. This is the runtime's own test of it, with the fake above
 it:
@@ -203,7 +212,7 @@ The code under test still `needs { aws.Call }`, and `aws.Call.Offline` does: suc
 for nothing.
 
 A fake `aws.Call` that gives `send` alone cannot carry such a call. There is no whole form of it to
-fall back on, so the real client over that fake fails as `NoUploads`. To see what goes out, the
+fall back on, so the real client over that fake fails as `NoEventStreams`. To see what goes out, the
 events and their signatures, play a transport that takes a body piece by piece and gives `end` and
 `answer`, as <SourceLink path="aws/duplex_tests.blood" /> does with its `Talker`.
 
@@ -257,6 +266,9 @@ What the script sets is all a program of yours needs to reach an emulator you st
 region, `AWS_ENDPOINT_URL`, `AWS_CA_BUNDLE` for the certificate the emulator publishes, and
 `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE` for the keys the emulator makes. See
 [Scripts](/reference/scripts#integration).
+
+A test that passes against the emulator has met the emulator. [What is tested](/project/testing#emulator)
+says what it stands in for, and what it cannot serve.
 
 ## Practical notes
 

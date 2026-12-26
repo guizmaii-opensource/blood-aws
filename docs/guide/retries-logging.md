@@ -1,6 +1,6 @@
 ---
 title: Retries, logging, your own layer
-description: Layers that wrap every AWS call at once - aws.Call.Retry, the standard and adaptive retry strategies of the SDKs, aws.Call.Logged, and how to write one.
+description: Layers that wrap every AWS call at once - aws.Call.Retry, which is the standard retry strategy of the AWS SDKs, the adaptive one, the simple one, aws.Call.Logged, and how to write one.
 ---
 
 # Retries, logging, your own layer
@@ -14,14 +14,28 @@ takes a dozen lines.
 
 ## Retries
 
-Without a retry layer a call is sent once. `aws.Call.Retry(policy)` sends it again when its error says
-that can succeed:
+Without a retry layer a call is sent once. `aws.Call.Retry(policy)` sends it again when its error
+says that can succeed. It is the "standard" retry strategy of the AWS SDKs, and the one to provide:
 
 <<< @/.vitepress/excerpts/call-retry.blood
 
-- **What is retried.** Errors whose `retryable` is `true`: throttling, a 5xx answer, a connection that
-  failed or timed out. [Errors](/guide/errors#retryable-errors) has the list. A refusal such as a
-  validation error is not sent again. Since 0.5.0 an error
+There are three retry layers, and they take the same `aws.RetryPolicy`:
+
+<<< @/.vitepress/excerpts/call-retry-sdk.blood
+
+| Layer | What it is | Provide it when |
+|---|---|---|
+| `aws.Call.Retry(policy)` | The standard strategy of the AWS SDKs: a pause with full jitter, the pause a service asks for, a retry quota, two headers on every try | Always, unless one of the two below fits better |
+| [`aws.Call.Retry.Adaptive(policy)`](#adaptive) | `aws.Call.Retry`, and a limit on how fast calls are sent to a service that throttles | A program sends so much to one service that it is throttled, and can wait |
+| [`aws.Call.Retry.Simple(policy)`](#simple) | A retry in which every call stands alone: no quota, no pause a service asks for, no header | A program wants nothing shared between its calls, or a test counts sleeps |
+
+One of them stands in a stack, where the examples of this guide write `aws.Call.Retry(...)`.
+
+What all three do:
+
+- **What is retried.** Errors whose `retryable` is `true`: throttling, a 5xx answer, a connection
+  that failed or timed out. [Errors](/guide/errors#retryable-errors) has the list. A refusal such as
+  a validation error is not sent again. An error
   [the model of the service marks as retryable](#model-marks) is `retryable` too, whatever its
   status, an error Amazon S3 sends [after it answered 200](#late-errors) is retried when its
   code is in the list, and so is a whole answer whose body does not have
@@ -31,6 +45,10 @@ that can succeed:
   time of the try.
 - **The idempotency token stays the same.** A client asks for the token once, before the first try, so
   the service can tell a retry from a second call. See [Idempotency tokens](/guide/idempotency).
+- **A call that is [read as it arrives](/guide/streams) is sent again until its response has
+  begun**, and no read is retried. An [upload](/guide/streams#uploads) and a call that
+  [goes both ways](/guide/streams#duplex) pass through untouched and are sent once:
+  [What no retry layer does](#what-it-is-not).
 
 ### The policy
 
@@ -38,80 +56,29 @@ that can succeed:
 
 <!--@include: @/.vitepress/excerpts/retry-policy.md-->
 
-The pause before a try doubles from `base_delay_ms`, stops growing at `max_delay_ms`, and is then a
-random value between half of that and all of it, so that many clients that failed together do not come
-back together. With the defaults the second try waits 50 to 100 ms and the third 100 to 200 ms.
-
-A policy is a value. Name only what differs from the defaults, or write them all:
+A policy is a value. `aws.RetryPolicy {}` has the defaults. Name only what differs from them, or
+write them all:
 
 <<< @/../examples/guide.blood#retry-policy{blood}
 
-### Testing it without waiting
+The functions of the policy that the layers call, and the costs of the quota, are support: they are
+documented and may change in a minor version. See [Compatibility](/project/compatibility#not-covered).
 
-`aws.Call.Retry` sleeps on `std.sys.Clock`. A test provides `std.sys.Clock.Test`, on which sleeping
-moves the clock's reading and returns at once:
+<<< @/.vitepress/excerpts/retry-strategy.blood
 
-<<< @/../examples/guide_tests.blood#test-retry{blood}
+## The strategy of the AWS SDKs {#sdk-strategies}
 
-### What it is not
-
-This is one simple policy, and every call stands alone. It has no retry quota, it does not read
-`Retry-After`, and it never slows the sending down.
-
-The retry strategies of the official SDKs are two layers of their own:
-[The retry strategies of the SDKs](#sdk-strategies).
-
-Nor does it put an answer back together that is [read as it arrives](/guide/streams). Such a call is
-sent again until its response has begun. What fails after that fails a read, and the layer leaves
-reads alone: it wraps the sending of a call, and nothing can send half an answer again.
-
-And it does not retry an upload: a call whose body is
-[written piece by piece](/guide/streams#uploads), with an `_upload` function. Such a request is sent
-once. The bytes that went out are not kept, so there is nothing to send again, and the layer passes
-the upload on to the layer underneath. A `write` or a `finish` that fails says whether another
-upload could get past it, in `retryable`, and starting that one is the caller's. The plain
-operation, `put_object` beside `put_object_upload`, has its body in memory and is retried as ever.
-
-Nor does it retry a call that [goes both ways](/guide/streams#duplex), which is sent events while
-it answers. It is sent once, and one that breaks is the caller's to start again from its first
-event.
-
-## The retry strategies of the SDKs {#sdk-strategies}
-
-*New in 0.5.0.* Two more layers retry the way the AWS SDKs do:
-`aws.Call.Retry.Standard(strategy)` and `aws.Call.Retry.Adaptive(strategy)`.
-
-<<< @/.vitepress/excerpts/call-retry-sdk.blood
-
-Either one is written where `aws.Call.Retry(policy)` would be, in its place. Both need
-`std.sys.Random` beside the clock, for the jitter and for the id of a call. `aws.Call.Live` needs it
-already, so a stack that has `aws.Call.Live` has it. A test provides `std.sys.Random.Fixed`, or a
-layer of its own. This is a test of the runtime (<SourceLink path="aws/retry_tests.blood" />).
-`RtScripted` is a fake `aws.Call` of that file, which plays answers back, and `RtDice(0)` gives
-random bytes that are all zero, so every pause of the backoff is 0:
-
-<<< @/.vitepress/excerpts/test-retry-adaptive.blood
-
-What the two layers share with `aws.Call.Retry`:
-
-- They retry the same errors: those whose `retryable` is `true`, and
-  [an error after a 200](#late-errors).
-- Each try is signed afresh, with the idempotency token of the first.
-- A call that is [read as it arrives](/guide/streams) is sent again until its response has begun,
-  and no read is retried. An [upload](/guide/streams#uploads) and a call that
-  [goes both ways](/guide/streams#duplex) pass through untouched and are sent once.
-
-What they add:
+This is what `aws.Call.Retry` does, and `aws.Call.Retry.Adaptive` with it.
 
 - **A pause with full jitter.** The pause before a retry is a random time below a bound. The bound
   is `base_delay_ms` for the first retry and doubles with each one after, up to `max_delay_ms`.
-  With the defaults the second try waits less than 500 ms and the third less than 1000 ms. The
-  pause can be 0.
+  With the defaults the second try waits 0 to 499 ms and the third 0 to 999 ms. The pause can be
+  0. Many clients that failed together do not come back together.
 - **The pause a service asks for.** A failed answer can say how long to wait: `x-amz-retry-after`
   in milliseconds, or `Retry-After` in seconds. The layer waits the longer of that and its own
   backoff, and never more than `max_delay_ms`. `x-amz-retry-after` is read first. A `Retry-After`
-  that is a date is not read.
-- **A retry quota**, described below.
+  of more than 86,400 seconds is read as 86,400. A `Retry-After` that is a date is not read.
+- **A retry quota**, described [below](#quota).
 - **Two headers on every try.** `amz-sdk-invocation-id` is a version 4 UUID, the same for every try
   of a call. `amz-sdk-request` is `attempt=N; max=M`, the number of the try and `max_attempts`.
   They are set before the request is signed, so they are signed like any other header. They are
@@ -121,14 +88,9 @@ What they add:
   once for all the tries of a call, body included, and the caller's request is not touched. An
   upload and a call that goes both ways carry neither.
 
-### The strategy
-
-<<< @/.vitepress/excerpts/retry-strategy.blood
-
-<!--@include: @/.vitepress/excerpts/retry-strategy.md-->
-
-A strategy is a value, like a policy. `aws.RetryStrategy {}` has the defaults, and
-`aws.RetryStrategy { max_attempts: 4 }` changes one of them.
+Both layers need `std.sys.Clock` to sleep and `std.sys.Random` for the jitter and for the id of a
+call. A `main` that needs `std.sys.Host` has both. `aws.Call.Live` needs both already, so a stack
+that has `aws.Call.Live` has them.
 
 ### The retry quota {#quota}
 
@@ -151,29 +113,35 @@ take the retries of another.
 
 ### The numbers
 
-| | `aws.Call.Retry` | `aws.Call.Retry.Standard` | `aws.Call.Retry.Adaptive` |
+Read from <SourceLink path="aws/retry.blood" />. The three layers take the same policy, so the
+defaults of the fields are the same for all three:
+
+| | `aws.Call.Retry` | `aws.Call.Retry.Adaptive` | `aws.Call.Retry.Simple` |
 |---|---|---|---|
 | Tries in all, by default | 3 | 3 | 3 |
-| `base_delay_ms`, by default | 100 | 500 | 500 |
+| `base_delay_ms`, by default | 500 | 500 | 500 |
 | `max_delay_ms`, by default | 20,000 | 20,000 | 20,000 |
-| Pause before the second try, by default | 50 to 100 ms | 0 to 499 ms | 0 to 499 ms |
-| Pause before the third try, by default | 100 to 200 ms | 0 to 999 ms | 0 to 999 ms |
-| `Retry-After`, `x-amz-retry-after` | Not read | Honoured, up to `max_delay_ms` | Honoured, up to `max_delay_ms` |
-| Retry quota for each service | None | 500 tokens | 500 tokens |
-| A retry takes | | 5 tokens, or 10 after a transport failure or a timeout | The same |
-| A success gives back | | 1 token, or what its last retry took | The same |
-| `amz-sdk-invocation-id`, `amz-sdk-request` | Not sent | On every try | On every try |
-| Limit on the rate of sending | None | None | From the first throttling error of a service |
-| Needs | `std.sys.Clock` | `std.sys.Clock`, `std.sys.Random` | `std.sys.Clock`, `std.sys.Random` |
+| Pause before the second try, by default | 0 to 499 ms | 0 to 499 ms | 250 to 500 ms |
+| Pause before the third try, by default | 0 to 999 ms | 0 to 999 ms | 500 to 1,000 ms |
+| `Retry-After`, `x-amz-retry-after` | Honoured, up to `max_delay_ms` | Honoured, up to `max_delay_ms` | Not read |
+| Retry quota for each service | 500 tokens | 500 tokens | None |
+| A retry takes | 5 tokens, or 10 after a transport failure or a timeout | The same | |
+| A success gives back | 1 token, or what its last retry took | The same | |
+| `amz-sdk-invocation-id`, `amz-sdk-request` | On every try | On every try | Not sent |
+| Limit on the rate of sending | None | From the first throttling error of a service | None |
+| Needs | `std.sys.Clock`, `std.sys.Random` | `std.sys.Clock`, `std.sys.Random` | `std.sys.Clock` |
 
 The numbers of the quota and of the backoff are those of `aws-c-io`, AWS's own C library: 500, 5,
 10 and 1 in `standard_retry_strategy.c`, 500 ms, 20 seconds and full jitter in
 `exponential_backoff_retry_strategy.c`. One number differs: `aws-c-io` allows 5 retries by default,
-and `RetryStrategy` allows 3 tries in all.
+and `RetryPolicy` allows 3 tries in all.
 
-### Adaptive {#adaptive}
+These numbers are the defaults of today. A default that follows the AWS SDKs may change in a minor
+version, when the SDKs change it: [Compatibility](/project/compatibility#behaviour).
 
-`aws.Call.Retry.Adaptive` is `aws.Call.Retry.Standard` with a limit on how fast calls are sent to a
+## Adaptive {#adaptive}
+
+`aws.Call.Retry.Adaptive` is `aws.Call.Retry` with a limit on how fast calls are sent to a
 service that throttles.
 
 - The limit is off until the first throttling error of a service. A service that never throttles
@@ -198,13 +166,68 @@ service that throttles.
 - A throttling error is one with status 429, one whose code the runtime knows for throttling, and
   one [the model marks as throttling](#model-marks).
 
-In the test above the first try is throttled, so the second waits two seconds, the lowest rate.
+This is a test of the runtime (<SourceLink path="aws/retry_tests.blood" />). `RtScripted` is a fake
+`aws.Call` of that file, which plays answers back, and `RtDice(0)` gives random bytes that are all
+zero, so every pause of the backoff is 0:
+
+<<< @/.vitepress/excerpts/test-retry-adaptive.blood
+
+In it the first try is throttled, so the second waits two seconds, the lowest rate.
 With `max_delay_ms: 300`, another test of the runtime sees the same two seconds slept in seven
 sleeps, none longer than 300 ms.
 
-### What a model marks retryable {#model-marks}
+## Simple {#simple}
 
-*New in 0.5.0.* A model can mark an error as one another try can get
+`aws.Call.Retry.Simple(policy)` is a retry without the rest of the strategy. It is the layer that
+was called `aws.Call.Retry` up to 0.7.0.
+
+- Every call stands alone: there is no retry quota, and `quota` of the policy is not read.
+- The pause is in the upper half of the bound: half of it is fixed and half is random. With the
+  defaults the second try waits 250 to 500 ms and the third 500 to 1,000 ms.
+- A pause the service asks for is not looked at.
+- A try carries no `amz-sdk-*` header.
+- It needs a clock and no random numbers: the jitter comes from the reading of the clock.
+
+It retries the same errors as the other two, [an error after a 200](#late-errors) included.
+
+The policy it takes has the defaults of the standard strategy, so `base_delay_ms` is 500 where the
+layer of 0.7.0 had 100. A program that wants the pauses it had writes
+`aws.Call.Retry.Simple(aws.RetryPolicy { base_delay_ms: 100 })`: 50 to 100 ms before the second
+try, 100 to 200 ms before the third.
+
+## Testing it without waiting
+
+A retry layer sleeps on `std.sys.Clock`. A test provides `std.sys.Clock.Test`, on which sleeping
+moves the clock's reading and returns at once. `aws.Call.Retry` and `aws.Call.Retry.Adaptive` also
+draw on `std.sys.Random`, and a test provides `std.sys.Random.Fixed`, or a layer of its own:
+
+<<< @/../examples/guide_tests.blood#test-retry{blood}
+
+A test that asserts exact sleeps provides `aws.Call.Retry.Simple`, whose pause depends on the
+clock alone, or gives the standard layer random bytes it chose, as the test of the runtime
+[above](#adaptive) does.
+
+## What no retry layer does {#what-it-is-not}
+
+None of the three puts an answer back together that is [read as it arrives](/guide/streams). Such
+a call is sent again until its response has begun. What fails after that fails a read, and the
+layer leaves reads alone: it wraps the sending of a call, and nothing can send half an answer
+again.
+
+None retries an upload: a call whose body is
+[written piece by piece](/guide/streams#uploads), with an `_upload` function. Such a request is sent
+once. The bytes that went out are not kept, so there is nothing to send again, and the layer passes
+the upload on to the layer underneath. A `write` or a `finish` that fails says whether another
+upload could get past it, in `retryable`, and starting that one is the caller's. The plain
+operation, `put_object` beside `put_object_upload`, has its body in memory and is retried as ever.
+
+Nor does one retry a call that [goes both ways](/guide/streams#duplex), which is sent events while
+it answers. It is sent once, and one that breaks is the caller's to start again from its first
+event.
+
+## What a model marks retryable {#model-marks}
+
+A model can mark an error as one another try can get
 past, with the trait `smithy.api#retryable`, and say of it that it is throttling. The generator
 reads the trait. On today's models 276 errors in 125 services carry it, 81 of them as throttling.
 
@@ -216,18 +239,18 @@ reads the trait. On today's models 276 errors in 125 services carry it, 81 of th
 - An error whose code is in `throttling` counts as throttling for `aws.Call.Retry.Adaptive`.
 - The statuses and codes the runtime knows count as before. A mark adds to them and takes
   nothing away.
-- 27 errors in 21 services were not retried before, because neither their status nor their code
-  said so. DynamoDB's `ReplicatedWriteConflictException`, a 400, is one of them.
+- 27 errors in 21 services have neither a status nor a code that says so, and are retried for
+  their mark alone. DynamoDB's `ReplicatedWriteConflictException`, a 400, is one of them.
 - An error that ends [a stream of events](/guide/errors#in-a-stream) is marked through the union
   of the events: `aws.EventUnion.error_retryable`.
 - [An error after a 200](#late-errors) is retried by the codes the runtime knows. The mark
   `retryable` is not read there.
 
-### An error after a 200 {#late-errors}
+## An error after a 200 {#late-errors}
 
-*New in 0.5.0.* Amazon S3 answers some calls with status 200 and an error
+Amazon S3 answers some calls with status 200 and an error
 document as the body, `CopyObject`, `UploadPartCopy` and `CompleteMultipartUpload` among them. The
-client fails such a call when it reads the output, as 0.4.0 did. All three retry layers now count
+client fails such a call when it reads the output. All three retry layers count
 such an answer as a failed try:
 
 - The answer is whole, its status is a success, and its body is an XML document whose root is
@@ -239,8 +262,8 @@ such an answer as a failed try:
 - The error is retried when its code is a retryable one, such as `InternalError` or `SlowDown`. The
   status is 200, so only the code can say it. `AccessDenied` in such a document is returned at
   once.
-- The quota of the two new layers counts it as a failure.
-- When the tries are used up the call fails with that error, as it did before: `status` is 200 and
+- The quota counts it as a failure.
+- When the tries are used up the call fails with that error: `status` is 200 and
   `retryable` is `true`.
 
 This test is in the examples. `Late(n)` stands in for S3 and answers the first `n` calls with such a
@@ -248,11 +271,17 @@ document:
 
 <<< @/.vitepress/excerpts/test-retry-late.blood
 
-### What is not verified {#not-verified}
+## What is not verified {#not-verified}
 
 - **Nothing here has met AWS.** The three layers run against scripted answers in the tests of the
-  runtime and of the examples. No test has seen a service throttle, send `Retry-After`, or answer
-  200 with an error.
+  runtime and of the examples.
+- **One retried call has met AWS Emulator.** [The Lambda example](/guide/examples#lambda) leaves a
+  function no concurrency, the emulator answers each `Invoke` with 429
+  `TooManyRequestsException`, and the example fails unless `aws.Call.Retry` sent the call three
+  times. [The S3 checksums example](/guide/examples#s3checks) reads an object through a transport
+  that changes one byte, and fails unless the call was tried again before it failed as
+  `ChecksumMismatch`. No run has seen a service send `Retry-After`, answer 200 with an error, or
+  throttle the adaptive layer, and nothing has emptied a quota against a service.
 - **The constants of the adaptive limiter were written from memory** of how the SDKs behave: 0.7,
   the scale of the cubic curve 0.4, the smoothing of the measured rate 0.8, the lowest rate 0.5
   tokens a second. They were not checked against the source of an SDK. The tests pin down what
@@ -268,26 +297,34 @@ document:
 - **An independent review of this code was made** before 0.5.0, and what it found was fixed.
   [The roadmap](/project/roadmap#what-the-reviews-found) names the findings.
 
-### Upgrading from 0.4.0 {#upgrading}
+## Upgrading {#upgrading}
 
-Code written for 0.4.0 compiles unchanged. What behaves differently:
+From 0.7.0, the names and the default changed: `aws.Call.Retry` is the standard strategy, where it
+was the simple layer, `aws.Call.Retry.Standard` is gone, and `aws.RetryStrategy` is
+`aws.RetryPolicy`. [Upgrading from 0.7 to 1.0](/guide/upgrading#retries) has each line to change.
+What a program that keeps the text `aws.Call.Retry(aws.RetryPolicy {})` gets:
 
-- **`aws.Call.Retry` can send more requests than before.** A call that S3 answers with 200 and a
-  retryable error is now sent again, up to `max_attempts` times. Nothing else about that layer
-  changed: 3 tries, 100 ms, half of the pause jittered, no quota.
+- **Other pauses.** 0 to 499 ms before the second try, where it was 50 to 100 ms.
+- **A retry quota**, 500 tokens for each service under one `provide` of the layer. A program that
+  provides the layer in two places has two quotas.
+- **The pause a service asks for is honoured**, up to `max_delay_ms`.
+- **Two more headers on every try**, `amz-sdk-invocation-id` and `amz-sdk-request`, both signed.
+- **One more need**, `std.sys.Random`. A `main` that needs `std.sys.Host` has it. A test adds
+  `std.sys.Random.Fixed`.
+
+Since 0.5.0, whatever the layer:
+
+- **A call that S3 answers with 200 and a retryable error is sent again**, up to `max_attempts`
+  times.
 - **A layer that builds an `aws.Request` field by field** should copy `late_errors` from the
   request it was given. One that changes a clone of the request, as the layers of this page do,
   keeps it.
-- **An error a model marks as retryable is now `retryable`**, so `aws.Call.Retry` sends its call
-  again where 0.4.0 returned the error at once: see [What a model marks retryable](#model-marks).
+- **An error a model marks as retryable is `retryable`**, so a retry layer sends its call
+  again: see [What a model marks retryable](#model-marks).
 - **A whole answer whose body does not have the checksum it states** fails its try inside
   `aws.Call.Live`, as `ChecksumMismatch`, and a retry layer sends the call again: see
   [Checksums](/guide/s3#checksums).
-- **The headers `amz-sdk-invocation-id` and `amz-sdk-request` are sent only through the two new
-  layers.** A stack with `aws.Call.Retry` sends neither, as before.
 - **`Adaptive` can sleep before a first try**, once a service has throttled.
-- **The quota and the limit belong to one `provide` of the layer.** A program that provides the
-  layer in two places has two quotas. Under one `provide` they are kept for each service.
 
 ## Logging
 
