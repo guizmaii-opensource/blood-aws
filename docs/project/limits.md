@@ -219,10 +219,10 @@ What writing a body piece by piece does not do:
   A body that is at hand whole [is given a checksum](/guide/s3#checksums).
 - **A service that signs the body wants its hash first.** Amazon S3, and an operation whose model
   says `aws.auth#unsignedPayload`, are signed without the body. For any other service the caller
-  gives the SHA-256 of the whole body in `aws.UploadOptions.sha256` before the first byte, which
+  gives the SHA-256 of the whole body in `aws.BodyOptions.sha256` before the first byte, which
   means reading the body twice or knowing its hash from elsewhere. Without it the call fails before
   anything is sent.
-- **Amazon S3 wants the length first.** Without `aws.UploadOptions.length` a body goes out in
+- **Amazon S3 wants the length first.** Without `aws.BodyOptions.length` a body goes out in
   chunks, and S3 wants to know the size of a body before it starts.
 - **An upload is sent once.** [A retry layer](/guide/retries-logging) passes it on and never
   sends it again: the bytes that went out are not kept. The plain operation, whose body is in
@@ -254,7 +254,9 @@ What reading as it arrives does not do:
   the CRT's own decoder takes (`AWS_EVENT_STREAM_MAX_MESSAGE_SIZE`), 128 KiB of headers and the 16
   bytes around them. A message that says it is longer is refused from its first twelve bytes, as
   `MalformedEvent`, before anything is kept for it. The same bound holds for a message that is
-  sent. Up to 0.7.0 the bound was {{ $size(1073741824) }}. The format has room for 4 GiB. No model
+  sent. An event that is signed, on a call that goes both ways, travels inside a second message
+  that adds 83 bytes (`aws.sigv4.SIGNED_EVENT_OVERHEAD`), so such an event may be 83 bytes
+  shorter: 25,296,829 bytes. A longer one is refused before it is signed, with the same words. Up to 0.7.0 the bound was {{ $size(1073741824) }}. The format has room for 4 GiB. No model
   says how long an event of its service can be, so a service whose events are longer than 24 MiB
   cannot be read: none is known.
 - **A layer has to pass the reading on.** Through a layer of your own that wraps `aws.Call` or
@@ -480,7 +482,7 @@ Neither has been sent to AWS. The rest of what the SDK for Python adds by hand i
   SHA-256 of the body in `x-amz-content-sha256`, a header this client sends to Amazon S3, and with a
   body its signature does not cover, and not to Glacier. `upload_archive_upload` and
   `upload_multipart_part_upload`, which take the body piece by piece, want that SHA-256 from the
-  caller as well, in `aws.UploadOptions.sha256`, for the signature.
+  caller as well, in `aws.BodyOptions.sha256`, for the signature.
 - **EC2 `RunInstances`.** `user_data` is the Base64 of the script, which the caller encodes.
 - **EC2 `CopySnapshot`, and the copies of RDS across regions.** They take a presigned URL of the
   copy itself. Since 0.6.0 the client [fills the URL in](/guide/calling-services#presigned-copies)
@@ -577,16 +579,17 @@ as if it were GMT, hours off and without a word. Fuzzing found it. The services 
 
 ## JSON: a member given twice {#json-twice}
 
-A JSON object that names one member twice is not read the same way everywhere:
+A JSON object in an answer that names one member of a structure twice is refused: the answer
+fails as `MalformedResponse`. That holds for both readers a structure can have, the one Blood's
+deriver writes and the one the generator
+[writes out](/reference/generated-packages#wide-json) for a float, a timestamp or its size, and a
+test pins each down. No service of AWS is known to send a member twice.
 
-- A structure whose `impl std.Json` Blood's deriver writes **refuses** it: the answer fails as
-  `MalformedResponse`.
-- A structure whose JSON the generator [writes out](/reference/generated-packages#wide-json), for a
-  float, a timestamp or its size, **reads the last** of the two.
+Up to 0.7.0 the two differed: the reader that is written out read the last of the two. Fuzzing
+found the difference.
 
-Both are allowed readings of JSON, and a test pins each down. Which one a structure gets depends on
-its members, which a caller does not see. No service of AWS is known to send a member twice. This
-behaviour is [not promised](/project/compatibility#unspecified): a release may make both refuse.
+Two things are not refused, in either reader: a key given twice in a map keeps the last value, and
+a member this client does not know is skipped however often it comes.
 
 ## What a reader refuses {#readers}
 
@@ -653,7 +656,9 @@ What is left:
   fails the same way. `member.is_unset()` tells it.
 - **An event this client does not know is passed over.** A stream of events does not hand it over
   as `Unknown`: [`next`](/guide/streams#what-can-come-down-a-stream) waits for the next event.
-- **An answer that sets several members is not refused.** It is read as one of them.
+- **An answer that sets several members is refused.** A union has one member set, and an answer
+  with more than one fails as `MalformedResponse`, in every protocol. Up to 0.7.0 it was read as
+  one of them.
 - **`std.json.encode` on a value that holds an `Unknown` gives no JSON.** A generated type has the
   public `impl` of `std.Json`, and it is there for the SDK's own way of sending, which checks. The
   text `std.json.encode(value)` returns for such a value holds a mark between two NUL bytes where

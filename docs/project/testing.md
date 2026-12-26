@@ -86,11 +86,11 @@ And by kind of call:
 
 | What | Proven by | How |
 |---|---|---|
-| A signature the service checks | `signatures`, and the last step of every run | Eighteen requests signed by hand. One signed with another secret, one whose body or signed header changed, one of a key nobody knows, one signed an hour ago and a presigned URL that was changed or is past its time are refused, each beside the same request intact, which is answered. Both signers sign: the one written in Blood and the CRT's. The run ends with a whole example signed with another secret, which has to fail as `SignatureDoesNotMatch` |
+| A signature the service checks | `signatures`, and the last step of every run | 21 requests signed by hand, fourteen that have to be refused and seven that have to be answered. One signed with another secret, one whose body or signed header changed, one of a key nobody knows, one signed an hour ago, one not signed and a presigned URL that was changed or is past its time are refused, each beside the same request intact, which is answered. An upload to Amazon S3 whose body was changed after signing is refused, and the object stays the one that was signed. Both signers sign: the one written in Blood and the CRT's. The run ends with a whole example signed with another secret, which has to fail as `SignatureDoesNotMatch` |
 | An answer read as it arrives | `s3` | An object of five megabytes read back piece by piece, its SHA-256 compared with what was sent |
 | A stream of events | `bedrock`, `lambda` | `ConverseStream`, `InvokeModelWithResponseStream` and Lambda `InvokeWithResponseStream`. The emulator runs no model, and frames a text of its own in the events of Bedrock |
 | A body written piece by piece | `s3`, `s3checks` | An object of 3 MiB through `put_object_upload`, read back and compared. One with a CRC64NVME in the trailer, which S3 then states for the object |
-| Checksums | `s3checks` | CRC32, CRC32C, CRC64NVME, SHA-1 and SHA-256 on a put, and on the get the client holds the bytes against. A checksum of another body is refused as `BadDigest`. A body that changes on the way back fails as `ChecksumMismatch` after three tries |
+| Checksums | `s3checks` | CRC32, CRC32C, CRC64NVME, SHA-1 and SHA-256 on a put, and on the get the client holds the bytes against. The five checksums of the body are written in the program. For each algorithm, a checksum of another body is refused as `BadDigest` and leaves no object, and a body that changes on the way back fails as `ChecksumMismatch` after three tries |
 | The transfer manager | `s3`, `s3checks` | 5 MiB and eleven bytes up in two parts and back in three ranges, checked against the CRC32 S3 states. A body of unknown length, in two parts |
 | Presigned URLs | `s3`, `s3checks`, `signatures` | A `PUT` and a `GET` sent by the client's transport, and by curl, a program that is not this library. A URL past its time is refused with 403 `AccessDenied` |
 | A retry | `lambda`, `s3checks` | Lambda answers 429 `TooManyRequestsException` to a function without concurrency, and `aws.Call.Retry` sends the call three times. The run fails on any other count |
@@ -221,7 +221,15 @@ the three readers against them.
 25 targets ran for 350 target-minutes in all from the seed 20261226, about 1.12 billion cases, with
 no trap, no hang and no error of the wrong kind. After a later change, 13 targets ran for three
 minutes each from the seed 20261227. No log of those runs is in the repository. Neither run was in
-CI: CI runs the fixed cases of `blood test`.
+CI.
+
+**Fuzzing weekly.** On a push CI runs the fixed cases of `blood test` and no more. A workflow of
+its own, <SourceLink path=".github/workflows/fuzz.yml" />, runs every target for longer and from
+a seed nobody chose: each Sunday at 03:17 UTC, and by hand from the Actions page, where the length
+and a seed can be given. The targets are shared out over four jobs, five minutes for each target.
+Each job draws its seed and prints it before anything runs. A run that fails says which rule was
+broken, with the seed, the number of the case, the input in hexadecimal and the line that runs
+that one case again, and keeps the same lines as the artifact `fuzz-failure-N`.
 
 **What it found**, all of it fixed, each with a test that keeps it so:
 
@@ -231,9 +239,8 @@ CI: CI runs the fixed cases of `blood test`.
   a test reads a hundred thousand of them within the bound of a case.
 - The longest message of an event stream that is read was 1 GiB. It is 25,296,912 bytes now:
   [Limits](/project/limits#streaming).
-
-It also showed that a JSON member given twice is refused by one reader and read as the last by the
-other: [Limits](/project/limits#json-twice).
+- A JSON member given twice was refused by one reader and read as the last by the other. Both
+  refuse it now: [Limits](/project/limits#json-twice).
 
 **What is not fuzzed:**
 
@@ -326,7 +333,7 @@ to the real Amazon SQS with credentials AWS does not know: [`check-real-aws.sh`]
 AWS answers `UnrecognizedClientException`, which exercises TLS, the request format and error decoding
 against the real service. That the signatures are right rests on the published test vectors, and on
 AWS Emulator verifying the requests that are actually sent, and refusing the
-[thirteen requests it has to refuse](/guide/examples#signatures), beside five it has to answer.
+[fourteen requests it has to refuse](/guide/examples#signatures), beside seven it has to answer.
 
 What follows from it: wherever a service and the emulator differ, this library has met the
 emulator's side alone. [What the emulator cannot serve](#emulator-cannot) has met nothing.

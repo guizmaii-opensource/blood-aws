@@ -315,8 +315,12 @@ def surface(root, patterns, promise=True):
     """(the lines of the surface, the promised signatures that name a type that is not promised).
 
     With `promise`, `Support.` markers and `aws.internal` take declarations out, and the
-    signatures that stay are checked for the types they name. Without it every `pub`
-    declaration is listed, as for a generated package."""
+    signatures that stay are checked for the types they name. The marker is the first word
+    of a doc comment: of a namespace, of a declaration, or of one member (a field, a variant,
+    a function of a trait or service), which then leaves alone. A type of a checked-in
+    generated package (`aws.s3.X`, known by its `aws/s3/service.blood`) is neither listed nor
+    a finding: the promise for generated code covers it, and check-models-update.sh compares
+    it. Without `promise` every `pub` declaration is listed, as for a generated package."""
     files = sorted(f for pattern in patterns for f in glob.glob(os.path.join(root, pattern))
                    if not f.endswith('_tests.blood') and not f.endswith('/package.blood'))
     generated = {'aws.' + os.path.basename(os.path.dirname(f))
@@ -501,6 +505,10 @@ def surface(root, patterns, promise=True):
                         continue
                     text = squeeze(code[a:b])
                     m = re.match(r'(\w+)(.*)$', text)
+                    member_doc, _ = f.above(f.line_of(a + len(bare[a:b]) - len(bare[a:b].lstrip())), 1)
+                    if is_support(member_doc):
+                        # Out of the promise: a `match` ends with `_` anyway, so it asks nothing.
+                        continue
                     line = f'variant {full}.{m.group(1)}{m.group(2)}'
                     check(line, namespace, squeeze(bare[a:b])[len(m.group(1)):], parameters)
                     out.append(line)

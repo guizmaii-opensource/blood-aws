@@ -24,7 +24,9 @@ writes a constant for each code the model names, in the `error` namespace of the
 <<< @/../examples/guide.blood#errors-match{blood}
 
 `e.is(code)` is true only for an error of the kind `Service` with that code, so it never matches a
-failure of the network that happens to carry the same text.
+failure of the network that happens to carry the same text. It is the form for the codes of a
+service and for no other: a failure the client made itself is matched with
+[`e.failed_as(code)`](#codes-made-on-this-side).
 
 <<< @/.vitepress/excerpts/error-functions.blood
 
@@ -103,8 +105,14 @@ a constant of the namespace `aws.error`, named after its value: `aws.error.TIMEO
 `"Timeout"`. Compare with the constant:
 
 ```blood
-let quiet = e.kind == .Transport && e.code == aws.error.TIMEOUT
+let quiet = e.failed_as(aws.error.TIMEOUT)
 ```
+
+`e.failed_as(code)` is true for an error whose kind is not `Service` and whose code is `code`. It
+is never true for an error response, whatever code the service sent: a service may have an error
+that is called as one of the client's codes is, `InvalidRequest` for one, and `e.is` is the form
+for those. `e.kind == .Transport && e.code == aws.error.TIMEOUT` says the same in more words, and
+still works.
 
 Each code has one of two promises, which its constant says in its comment
 (<SourceLink path="aws/error_codes.blood" />):
@@ -121,6 +129,23 @@ by its kind. [Compatibility](/project/compatibility#errors) has the rule.
 These are all of them, read from the sources when this site is built:
 
 <!--@include: @/.vitepress/excerpts/error-codes.md-->
+
+### An error response without a code {#status-codes}
+
+A service can answer with an error status and send no code with it, in a body or in a header. The
+answer to a `HEAD` request is the common case, since it has no body: a missing object of Amazon S3
+answers `head_object` with a bare 404. The error then has the kind `Service`, and its code is the
+name of the HTTP status. Each of these names has a constant in `aws.error`, and all of them are
+stable. They are codes of the kind `Service`, so `e.is` matches them:
+
+```blood
+if e.is(aws.error.NOT_FOUND) { ... }
+```
+
+<!--@include: @/.vitepress/excerpts/error-status-codes.md-->
+
+An error response that carries a code has that code and none of these, whatever its status. Up to
+0.7.0 the names were the same texts without constants, so `e.is("NotFound")` still matches.
 
 Up to 0.7.0 the codes were texts written where they were made, and a few had constants in `aws`
 and in `aws.rules`. Two codes have another value in 1.0.0: `CrtFailure` is `TransportFailed`, and

@@ -455,7 +455,7 @@ reads a Smithy model and writes the package above. Its choices, briefly:
   which hands over one decoded event at a time.
 - A request body that the model marks as a stream of bytes can be written as it comes. Such
   an operation has a second function too, `put_object_upload` next to `put_object`, that
-  takes an `aws.UploadOptions` next to the input and returns an `aws.Upload`: the request
+  takes an `aws.BodyOptions` next to the input and returns an `aws.Upload`: the request
   goes out with what the input says, and the body is written to the upload piece by piece.
 - An operation that the model gives a stream of events both ways returns an `aws.Duplex`:
   the request goes out with what the input says, over HTTP/2, `send` writes one event, signed
@@ -526,7 +526,7 @@ SigV4 test vectors and the signed examples of the Amazon S3 API reference.
 
 [What is tested](project/testing.md) lists the commands. In summary:
 
-- 1,211 unit tests in 1.0.0, where 0.7.0 had 1,133, 0.6.0 had 1,062 and 0.5.0 had 856: the runtime against a scripted transport, the binding against an in-test
+- 1,220 unit tests in 1.0.0, where 0.7.0 had 1,133, 0.6.0 had 1,062 and 0.5.0 had 856: the runtime against a scripted transport, the binding against an in-test
   server, the transfer manager against a fake of the S3 client, the generator, the snippets of the website, and the twelve generated clients against a
   fake `aws.Call` with the requests and responses of the API references, with answers of STS,
   SNS and EC2 recorded in botocore's test suite, and for EventBridgeV2 with answers written
@@ -574,8 +574,8 @@ own local emulator. It does what AWS does:
   default chain reading the keys from a shared credentials file.
 - It verifies every signature itself, with the signer of the AWS SDK for Rust. The run ends
   with a request signed with another secret, which has to be refused, and since 1.0.0 one
-  example sends thirteen requests that are signed wrongly, changed or past their time, which
-  have to be refused, beside five left intact, which have to be answered.
+  example sends fourteen requests that are signed wrongly, changed, not signed or past their
+  time, which have to be refused, beside seven that have to be answered.
 - It enforces what the services enforce. It refused two things in the Scheduler example: a
   schedule group created without an idempotency token, and a schedule whose role does not
   exist. The first led to [idempotency tokens](#idempotency-tokens); the second to an example

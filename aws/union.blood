@@ -88,19 +88,9 @@ pub fn json_text<T: std.Json>(value: T) -> str fails { aws.Error } {
 }
 
 /// `json_key` for the object a union is: a member that is `null` is not set, and `__type`
-/// is no member, so both are passed over.
-pub fn json_union_key(bytes: [u8], mut at: u64, mut first: bool, depth: u64) -> Option<str> fails { std.json.Bad } {
-    loop {
-        let .Some(key) = json_key(bytes, mut at, mut first)? else { return .None }
-        let probe = at
-        if key != "__type" && !(std.json.lex(bytes, mut probe) is .Null) { return .Some(key) }
-        json_skip(bytes, mut at, depth)?
-    }
-}
-
-/// `json_union_key` that refuses the second member that is set: `members` counts the ones
-/// the object gave before, from 0, and the failure is at the key of the one too many. What
-/// the reader of a union the generator writes asks for each member.
+/// is no member, so both are passed over. It refuses the second member that is set:
+/// `members` counts the ones the object gave before, from 0, and the failure is at the key
+/// of the one too many. What the reader of a union the generator writes asks for each member.
 pub fn json_union_member(bytes: [u8], mut at: u64, mut first: bool, mut members: u64, depth: u64) -> Option<str> fails { std.json.Bad } {
     let found: u64 = 0
     loop {

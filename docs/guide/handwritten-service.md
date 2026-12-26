@@ -30,6 +30,13 @@ service is then taken to live at its regional endpoint,
 `https://{endpoint_prefix}.{region}.{suffix of the region's partition}`, which is right for KMS and
 wrong for a global service such as IAM: see [Where a call goes](/guide/endpoints#by-hand).
 
+`Kms.api()` returns that description as an [`aws.Api`](/reference/api/call#aws-Api), a structure a
+layer that logs or measures may read from `req.api`. A test that writes one as a literal, or an
+`aws.Request`, names what has no default and leaves the rest out: `sdk_id`, `endpoint_prefix`,
+`signing_name` and `protocol` of an `aws.Api`, and `api`, `method`, `path` and `operation` of an
+`aws.Request`. Since 1.0.0 `version`, and the `headers` and `body` of a request, have defaults as
+well. The attribute itself still wants its `version`.
+
 `@derive(aws.Client)` writes two things from the declaration: `Kms.api()`, which returns that
 description, and the layer `Kms.Live`, which needs `aws.Call`. Declare the service
 `pub shareable service` so that it can be called from parallel tasks.

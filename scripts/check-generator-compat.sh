@@ -46,7 +46,7 @@
 set -eu
 
 # Directories of AWS's models. Together their clients use every name --coverage collects
-# (185 names over the 459 models on 2026-12-26). The first ten are the clients people use
+# (187 names over the 459 models on 2026-12-26). The first ten are the clients people use
 # most, one for each protocol and kind of code: awsJson1.0, restXml with streamed bodies and
 # presigning, awsQuery, ec2Query, restJson1 with an event stream, awsJson1.1 with endpoint
 # discovery, rpcv2Cbor, a signed request event stream, a generated-only client, HTTP/2. The

@@ -273,7 +273,7 @@ export const SOURCES = {
     decl('aws/credentials.blood', 'layer', 'CredentialsProvider.Static'),
   ],
   'error.blood': [decl('aws/error.blood', 'enum', 'ErrorKind'), decl('aws/error.blood', 'struct', 'Error')],
-  'error-functions.blood': [decl('aws/error.blood', 'fn', 'Error.describe'), decl('aws/error.blood', 'fn', 'Error.is')],
+  'error-functions.blood': [decl('aws/error.blood', 'fn', 'Error.describe'), decl('aws/error.blood', 'fn', 'Error.is'), decl('aws/error.blood', 'fn', 'Error.failed_as')],
   'http.blood': [
     decl('aws/http.blood', 'struct', 'Header'),
     decl('aws/http.blood', 'struct', 'HttpRequest'),
@@ -281,7 +281,7 @@ export const SOURCES = {
   ],
   'transport.blood': [decl('aws/http.blood', 'service', 'Transport'), decl('aws/sigv4.blood', 'service', 'Signer')],
   // A request body that is written piece by piece.
-  'upload-options.blood': [decl('aws/upload.blood', 'struct', 'UploadOptions')],
+  'upload-options.blood': [decl('aws/upload.blood', 'struct', 'BodyOptions')],
   'upload-example.blood': [comment('examples/s3.blood'), decl('examples/s3.blood', 'fn', 'write_as_it_comes')],
   // What a fake is sent of an upload, as the runtime's own tests pin it down.
   'test-upload-whole.blood': [
@@ -552,21 +552,10 @@ export const TABLES = {
   'credentials.md': {
     file: 'aws/credentials.blood',
     struct: 'Credentials',
-    notes: {
-      access_key_id: 'The access key id.',
-      secret_access_key: 'The secret access key.',
-      session_token: 'The session token of temporary credentials. Empty for long-term keys.',
-    },
   },
   'error.md': {
     file: 'aws/error.blood',
     struct: 'Error',
-    notes: {
-      kind: 'Which stage failed: see the kinds below.',
-      code: "The service's error code (`ResourceNotFoundException`), or the runtime's own for a failure on this side (`NoRegion`, `Timeout`).",
-      message: 'What the service, the AWS Common Runtime or the runtime says about it.',
-      request_id: 'The request id the service answered with, when it sent one.',
-    },
   },
   // One structure for the three retry layers since 1.0: both tables are of it.
   'retry-policy.md': { file: 'aws/retry.blood', struct: 'RetryPolicy' },
@@ -574,15 +563,9 @@ export const TABLES = {
   'request.md': {
     file: 'aws/call.blood',
     struct: 'Request',
-    notes: {
-      api: 'The service the call goes to.',
-      method: 'The HTTP method.',
-      headers: "The headers the protocol sets. `Call.Live` adds `host` and `user-agent`, and the signer its own.",
-      body: 'The encoded body.',
-    },
   },
   'crt-options.md': { file: 'aws/crt/crt.blood', struct: 'Options' },
-  'upload-options.md': { file: 'aws/upload.blood', struct: 'UploadOptions' },
+  'upload-options.md': { file: 'aws/upload.blood', struct: 'BodyOptions' },
   'transfer-upload-options.md': { file: 'aws/s3transfer/transfer.blood', struct: 'UploadOptions' },
   'transfer-download-options.md': { file: 'aws/s3transfer/transfer.blood', struct: 'DownloadOptions' },
   'keys-api.md': {
@@ -729,6 +712,26 @@ function errorCodes() {
   return out.join('\n') + '\n'
 }
 
+/**
+ * The codes an error response has when the service sent none: the constants of `aws.error`
+ * whose comment says `Service`, with the status each is named after. They are no codes the
+ * runtime makes with a literal kind, so `errorCodes` does not find them.
+ */
+function errorStatusCodes() {
+  const text = read('aws/error_codes.blood')
+  const out = ['| HTTP status | Code | Constant | Retryable |', '|---|---|---|---|']
+  let rows = 0
+  for (const m of text.matchAll(/^\/\/\/ Stable\. `Service`: ([^\n]*\n(?:\/\/\/[^\n]*\n)*)pub const (\w+): str = "(\w+)"$/gm)) {
+    const doc = m[1].replace(/^\/\/\/ ?/gm, '').replace(/\s+/g, ' ').trim()
+    const status = /^HTTP (\d{3}) without a code/.exec(doc)
+    if (!status && m[3] !== 'UnknownError') throw new Error(`aws/error_codes.blood: the comment of ${m[2]} does not start with "HTTP NNN without a code"`)
+    out.push(`| ${status ? status[1] : 'any other, and an error that ends a stream of events without a code'} | \`${m[3]}\` | \`aws.error.${m[2]}\` | ${/\bRetryable\./.test(doc) ? 'yes' : 'no'} |`)
+    rows++
+  }
+  if (rows === 0) throw new Error('aws/error_codes.blood has no constant whose comment starts with "Stable. `Service`:"')
+  return { table: out.join('\n') + '\n', count: rows }
+}
+
 /** `{ name: text }` for every excerpt and table. */
 export function excerpts() {
   const out = {}
@@ -740,6 +743,7 @@ export function excerpts() {
     }
   }
   out['error-codes.md'] = errorCodes()
+  out['error-status-codes.md'] = errorStatusCodes().table
   for (const [name, spec] of Object.entries(QUOTED_TABLES)) {
     try {
       out[name] = quotedTable(spec)

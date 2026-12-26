@@ -57,7 +57,7 @@ to come before one.
 - **Every protocol against AWS Emulator.** The emulator stands in for AWS as the proof for 1.0.0.
   CI calls generated pages and waiters there in each of the seven protocols, a client generated on
   the spot, the checksums and the presigned URLs of Amazon S3, Lambda with an answer in events
-  and a throttled call that is retried, credentials of STS, and eighteen requests that have to be
+  and a throttled call that is retried, credentials of STS, and 21 requests that have to be
   refused or accepted by their signature. [What is tested](/project/testing#matrix) has the list,
   and [what the emulator cannot serve](/project/testing#emulator-cannot).
 

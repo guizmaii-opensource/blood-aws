@@ -284,9 +284,9 @@ export function parseService(text) {
       doc = []
     } else if (trimmed.startsWith('fn ')) {
       // One input structure or none; an operation whose body is written piece by piece takes
-      // its `aws.UploadOptions` as well. Behind the signature comes the default body every
+      // its `aws.BodyOptions` as well. Behind the signature comes the default body every
       // generated operation has, which fails as `NotProvided` and is no part of what is shown.
-      const m = /^fn ([\w#]+)\((?:\w+: ([^,)]+)(?:, \w+: (aws\.UploadOptions))?)?\)(?: -> (.+?))? fails \{ aws\.Error \}(?: \{ fail aws\.internal\.not_provided\("[\w.#]+"\) \})?$/.exec(trimmed)
+      const m = /^fn ([\w#]+)\((?:\w+: ([^,)]+)(?:, \w+: (aws\.BodyOptions))?)?\)(?: -> (.+?))? fails \{ aws\.Error \}(?: \{ fail aws\.internal\.not_provided\("[\w.#]+"\) \})?$/.exec(trimmed)
       if (!m) throw new Error(`service ${service.name}: cannot read the operation at line ${i + 1}: ${trimmed}`)
       const paragraphs = doc.join('\n').split(/\n\s*\n/)
       const errorsAt = paragraphs.findIndex((p) => p.startsWith('Errors: '))

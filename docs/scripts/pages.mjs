@@ -458,7 +458,7 @@ function clientPage(client) {
         ? ` ${plural(variantCount, 'function')} of them ${variantCount === 1 ? 'is a variant' : 'are variants'}: an operation once more, under a name that ends in \`_stream\` or \`_upload\`, and no operation of its own.`
         : '') +
       (service.operations.some((op) => op.options !== '')
-        ? ' A function whose name ends in `_upload` takes an `aws.UploadOptions` as well, and has its body [written piece by piece](../guide/streams#uploads).'
+        ? ' A function whose name ends in `_upload` takes an `aws.BodyOptions` as well, and has its body [written piece by piece](../guide/streams#uploads).'
         : '') +
       (service.operations.some((op) => /^aws\.Duplex</.test(op.output))
         ? ' A function that returns an `aws.Duplex` is [sent events while it answers](../guide/streams#duplex).'
@@ -488,7 +488,7 @@ function clientPage(client) {
     }
     out.push(`<dt>Request</dt><dd>${op.input !== '' ? `<code>${escapeHtml(`${pkg}.${op.input}`)}</code>` : 'none'}</dd>`)
     if (op.options !== '') {
-      out.push('<dt>Body</dt><dd>written to the upload piece by piece; <code>aws.UploadOptions</code> says its length and, where the service signs the body, its SHA-256</dd>')
+      out.push('<dt>Body</dt><dd>written to the upload piece by piece; <code>aws.BodyOptions</code> says its length and, where the service signs the body, its SHA-256</dd>')
     }
     if (/^aws\.Duplex</.test(op.output)) {
       out.push('<dt>Body</dt><dd>the events the program sends, one event-stream message each, over HTTP/2</dd>')

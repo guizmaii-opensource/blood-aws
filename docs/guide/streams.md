@@ -181,7 +181,7 @@ describes. A model that thinks for longer than that before its first word needs 
 ## A request body, piece by piece {#uploads}
 
 `put_object` takes the object in an `aws.Blob`, whole. `put_object_upload` takes the same request
-with its `body` left unset, and an `aws.UploadOptions`. It sends the request with everything the
+with its `body` left unset, and an `aws.BodyOptions`. It sends the request with everything the
 input says, and returns an `aws.Upload<PutObjectOutput>` that the body is written to. This is the
 function of the [S3 example](/guide/examples#s3) that does it, and then reads the object back to
 compare:

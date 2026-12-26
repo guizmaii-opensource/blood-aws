@@ -14,8 +14,9 @@
 # are not tests), one fact a line, sorted by code point, except what is "support":
 #
 #   - a declaration whose doc comment starts with `Support.`;
-#   - a field of a structure, or a function of a trait or service, whose own doc comment
-#     starts with `Support.`: that member alone is out of the promise;
+#   - a field of a structure, a variant of an enum, or a function of a trait or service,
+#     whose own doc comment starts with `Support.`: that member alone is out of the promise
+#     (a trait whose functions are all Support is promised as a bound only);
 #   - a function `Type.name` of a type whose doc comment starts with `Support.`;
 #   - everything in a namespace whose `namespace` line has a doc comment that starts with
 #     `Support.` in front of it (aws.cbor, aws.checksum, aws.eventstream, aws.jmespath,
@@ -79,8 +80,9 @@
 #    `fails`, what a variant holds) names a type that is neither promised nor from std: a
 #    Support or private type, or one declared nowhere. A program that uses the declaration
 #    would depend on something a minor version may change. Promise the type, or mark the
-#    member `Support.`. api/surface-unpromised.txt may list such findings (`KIND NAME -> TYPE`,
-#    one a line) that are known and still to be decided: they are printed and do not fail.
+#    member `Support.`. There is no list of exceptions: every finding fails. A type of a
+#    checked-in generated package (`aws.s3.ChecksumAlgorithm` in aws.s3transfer) is no
+#    finding: the promise for generated code covers it.
 #
 # The exit status: 0, 1 when it fails, 2 when a source cannot be read by this script.
 # Needs python3 and nothing else: it reads the sources (with scripts/blood_decls.py, which
@@ -230,37 +232,17 @@ def report(differences, write):
         write('scripts/check-surface.sh --update and commit api/surface.txt with the change.')
 
 
-def tolerated(root):
-    path = os.path.join(root, 'api/surface-unpromised.txt')
-    if not os.path.isfile(path):
-        return set()
-    return {line.strip() for line in open(path, encoding='utf8') if line.strip() and not line.startswith('#')}
-
-
-def unpromised(root, findings, write):
-    """Says the promised signatures that name a type no program is promised. True when one is
-    not in api/surface-unpromised.txt."""
-    known = tolerated(root)
-    new = [f for f in findings if f[0] not in known]
-    old = [f for f in findings if f[0] in known]
-    stale = sorted(known - {f[0] for f in findings})
-    if old:
-        write(f'{len(old)} promised signature(s) name a type that is not promised, and api/surface-unpromised.txt')
-        write('lists them as known: promise the type, or mark the member or the type Support, then remove the line.')
-        for _, line in old:
-            write(f'  {line}')
-    if stale:
-        write('api/surface-unpromised.txt lists what is no longer found; remove:')
-        for key in stale:
-            write(f'  {key}')
-    if new:
-        write(f'{len(new)} promised signature(s) name a type that is neither promised nor from std:')
-        for key, line in new:
+def unpromised(findings, write):
+    """Says the promised signatures that name a type no program is promised. True when there
+    is one: nothing is tolerated."""
+    if findings:
+        write(f'{len(findings)} promised signature(s) name a type that is neither promised nor from std:')
+        for _, line in findings:
             write(f'  {line}')
         write('A program that uses such a declaration depends on a type that may change in a minor version.')
         write("Promise the type (drop 'Support.' from its doc comment), or take the member out of the promise")
-        write("(start the doc comment of the field, the operation or the function with 'Support.').")
-    return bool(new)
+        write("(start the doc comment of the field, the variant, the operation or the function with 'Support.').")
+    return bool(findings)
 
 
 def recorded(root):
@@ -279,18 +261,18 @@ def run(mode, root, out, err):
         return 2
     if mode == 'print':
         out('\n'.join(lines))
-        unpromised(root, findings, err)
+        unpromised(findings, err)
         return 0
     if mode == 'update':
         with open(os.path.join(root, 'api/surface.txt'), 'w', encoding='utf8') as f:
             f.write(HEADER + '\n' + '\n'.join(lines) + '\n')
         out(f'ok: api/surface.txt has {len(lines)} lines')
-        return 1 if unpromised(root, findings, err) else 0
+        return 1 if unpromised(findings, err) else 0
     before = recorded(root)
     if before is None:
         err('api/surface.txt is missing: scripts/check-surface.sh --update writes it')
         return 1
-    failed = unpromised(root, findings, err)
+    failed = unpromised(findings, err)
     differences = compare(before, lines)
     if differences:
         err('The public surface differs from api/surface.txt (- what the file says, + what the sources say).')
@@ -368,6 +350,8 @@ pub enum Kind {
     Plain
     Holding(u64, str)
     Named { code: str }
+    /// Support. What the generated code alone makes.
+    Wrapped(Inner)
 }
 
 pub trait Shape {
@@ -614,6 +598,19 @@ MUTATIONS = [
     ('a diagnostic code changes', 'aws/error.blood', '"Bad"', '"Worse"', RULES, 'a diagnostic error code was renamed'),
     ('the symbol of an extern operation', 'aws/crt/crt.blood', '"fixture_start"', '"fixture_begin"', MAJOR, 'the signature changed'),
     ('a default in another package', 'aws/crt/crt.blood', '30_000', '60_000', RULES, 'a default changed'),
+    ('a Support field changes', 'aws/runtime.blood', '    pub more: Option<Inner> = .None', '    pub more: Vec<Inner> = []', None, ''),
+    ('a Support field with a default comes', 'aws/runtime.blood', '    pub more: Option<Inner> = .None', '    pub more: Option<Inner> = .None\n    /// Support. One more.\n    pub most: Option<Inner> = .None', None, ''),
+    ('a Support field without a default comes', 'aws/runtime.blood', '    pub more: Option<Inner> = .None', '    pub more: Option<Inner> = .None\n    /// Support. One more.\n    pub most: Inner', MAJOR, 'the number of Support members'),
+    ('a field stops being Support', 'aws/runtime.blood', '    /// Support. With a default.\n    pub more: Option<Inner> = .None', '    /// With a default.\n    pub more: Option<Header> = .None', ADDS, 'added'),
+    ('a field becomes Support', 'aws/runtime.blood', '    pub method: str\n', '    /// Support. Plumbing.\n    pub method: str\n', MAJOR, 'removed'),
+    ('a Support variant changes', 'aws/runtime.blood', '    Wrapped(Inner)', '    Wrapped(Inner, u64)', None, ''),
+    ('a Support variant comes', 'aws/runtime.blood', '    Wrapped(Inner)', '    Wrapped(Inner)\n    /// Support. One more.\n    Other(Inner)', None, ''),
+    ('a variant becomes Support', 'aws/runtime.blood', '    Holding(u64, str)\n', '    /// Support. Plumbing.\n    Holding(u64, str)\n', MAJOR, 'removed'),
+    ('a Support operation changes', 'aws/runtime.blood', '    fn unframe(inner: Inner) -> Inner { inner }', '    fn unframe(inner: Inner, n: u64) -> Inner { inner }', None, ''),
+    ('a Support operation with a body comes', 'aws/runtime.blood', '    fn unframe(inner: Inner) -> Inner { inner }', '    fn unframe(inner: Inner) -> Inner { inner }\n    /// Support. One more.\n    fn reframe(inner: Inner) -> Inner { inner }', None, ''),
+    ('an operation becomes Support', 'aws/runtime.blood', '    fn close() { }\n', '    /// Support. Plumbing.\n    fn close() { }\n', MAJOR, 'removed'),
+    ('a method of a trait becomes Support', 'aws/runtime.blood', '    fn name(s: Self) -> str { "shape" }', '    /// Support. Plumbing.\n    fn name(s: Self) -> str { "shape" }', MAJOR, 'removed'),
+    ('"Support." further down a doc comment marks nothing', 'aws/runtime.blood', '    /// Tries.\n', '    /// Tries.\n    /// Support. is not the first word here.\n', None, ''),
     ('Support changes', 'aws/query.blood', 'pub n: u64', 'pub n: u32', None, ''),
     ('aws.internal changes', 'aws/internal.blood', '-> u64', '-> u32', None, ''),
     ('a Support declaration changes', 'aws/runtime.blood', 'pub fn support_function(i: Inner) -> Inner', 'pub fn support_function() -> u64', None, ''),
@@ -630,6 +627,8 @@ UNPROMISED = [
     ('a need of a private type', 'pub fn one() -> u64 needs { Call }', 'pub fn one() -> u64 needs { Call, Secret }', 'fn aws.one -> aws.Secret'),
     ('a fails of a Support namespace', 'pub fn one() -> u64 needs { Call } fails { Error }', 'pub fn one() -> u64 needs { Call } fails { aws.query.Form }', 'fn aws.one -> aws.query.Form'),
     ('a variant that holds a Support type', 'Holding(u64, str)', 'Holding(u64, Inner)', 'variant aws.Kind.Holding -> aws.Inner'),
+    ('a Support variant that loses its mark', '    /// Support. What the generated code alone makes.\n', '', 'variant aws.Kind.Wrapped -> aws.Inner'),
+    ('a type of a generated package that is not checked in', 'pub x: u64, pub y: str }', 'pub x: u64, pub y: aws.gone.Queue }', 'field aws.Point.y -> aws.gone.Queue'),
     ('a type nobody declares', 'pub x: u64, pub y: str }', 'pub x: u64, pub y: Missing }', 'field aws.Point.y -> Missing'),
 ]
 
@@ -708,11 +707,11 @@ def self_test():
                 if status != 1 or finding not in [f[0] for f in surface(root, PATTERNS)[1]] or 'neither promised nor from std' not in text:
                     failed.append(f'{what}: the check ended with {status} and does not name {finding}:\n{text}')
                 with open(os.path.join(root, 'api/surface-unpromised.txt'), 'w', encoding='utf8') as f:
-                    f.write('# known\n' + finding + '\nfn aws.gone -> aws.Inner\n')
+                    f.write('# known\n' + finding + '\n')
                 status, text = said('check', root)
                 count += 1
-                if status != 0 or 'lists them as known' not in text or '  fn aws.gone -> aws.Inner' not in text:
-                    failed.append(f'{what}: listed in api/surface-unpromised.txt, the check ended with {status}:\n{text}')
+                if status != 1 or 'neither promised nor from std' not in text:
+                    failed.append(f'{what}: a list of exceptions was written and the check ended with {status}: nothing may be tolerated\n{text}')
             finally:
                 shutil.rmtree(root)
         root = tree([('aws/runtime.blood', 'pub fn one()', 'pub fn one(')])

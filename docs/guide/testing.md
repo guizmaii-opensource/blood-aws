@@ -162,7 +162,7 @@ Three things differ from the same upload through `aws.crt`:
 
 - nothing goes out before `finish`, so a `write` cannot fail with an answer of the service;
 - the body is there when the request is signed, so the signer hashes it, and no
-  `aws.UploadOptions.sha256` is needed for a service that would want one;
+  `aws.BodyOptions.sha256` is needed for a service that would want one;
 - the request goes through `send`, so an `aws.Call.Retry` in the stack retries it like any call.
 
 The checks of the upload itself are the same: a body that is longer or shorter than the length it

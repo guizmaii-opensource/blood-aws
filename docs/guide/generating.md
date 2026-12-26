@@ -310,7 +310,8 @@ and call `aws.Call.presign` through the runtime. The service of `aws.sqs` starts
 | The error `QueueDoesNotExist` | `error.QUEUE_DOES_NOT_EXIST` | SCREAMING_SNAKE_CASE |
 
 Two members or two operations that would get the same name are told apart with a number: `name`,
-`name_2`.
+`name_2`. The second function of a pair, `get_object_stream` or `put_object_upload`, keeps its name:
+an operation of the model that would be called the same is the one that takes the number.
 
 ## What the generator does not generate
 

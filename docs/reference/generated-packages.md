@@ -97,7 +97,7 @@ Nothing else says that an answer is read as it arrives: the deriver reads it off
 An operation of a REST service whose input holds a stream of bytes for its payload is declared
 twice as well, with the same attributes: once with the body whole in its input, and once, as
 `<name>_upload`, with the body written afterwards. The second takes an
-[`aws.UploadOptions`](/reference/api/upload#aws-UploadOptions) next to the input and returns an
+[`aws.BodyOptions`](/reference/api/upload#aws-BodyOptions) next to the input and returns an
 [`aws.Upload`](/reference/api/upload#aws-Upload) of the output, or of
 [`aws.NoOutput`](/reference/api/rest#aws-NoOutput) where the operation has none:
 
@@ -107,14 +107,14 @@ Each of the two says in its doc comment where the other is. The plain one gets t
 goes whole, from memory.`, with the name of its variant. The variant gets a paragraph that names the
 operation it is a variant of and the member of the input that stays unset, `body` here. Where the
 service checks the body against the signature of the request, that paragraph ends in one more
-sentence, which says that `aws.UploadOptions.sha256` is wanted: Lambda's `invoke_async_upload` has
+sentence, which says that `aws.BodyOptions.sha256` is wanted: Lambda's `invoke_async_upload` has
 it, and the three variants above do not, because Amazon S3 takes a body its signature does not cover.
 
 `unsigned_payload: true` is the model's `aws.auth#unsignedPayload`, on both forms of the operation.
 
 A variant is not an operation of the model, and the summary the generator prints of a package does
-not count it. A name that an operation of the model
-has already is not taken: the variant then ends in `_upload_2`.
+not count it. A variant keeps its name whatever the model does later: an operation of the model
+whose own name comes out as `put_object_upload` is the one that takes a number, `put_object_upload_2`.
 
 On today's models there are {{ $n($t.upload_variants) }} such variants, in
 {{ $t.services_with_upload_variants }} services:
@@ -505,8 +505,8 @@ before. That is {{ $n($t.time_json_structures) }} structures in
 `std.Json` for the type and a way to say the form of one field, which would give these structures
 back to the deriver.
 
-A structure that is written out reads [a member given twice](/project/limits#json-twice) as the
-last of the two, where a derived one refuses it.
+A structure that is written out refuses [a member given twice](/project/limits#json-twice), as a
+derived one does: it keeps one bit for each member it has read.
 
 Blood 0.0.19 stopped sooner, near a hundred members, on the deriver's budget of steps. The generator
 wrote five structures out then, in three services.

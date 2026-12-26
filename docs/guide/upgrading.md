@@ -122,6 +122,24 @@ And end a `match` on a union with `_`, not with `.Unknown(_)`: from 1.0.0 on a p
 add a variant, and a `match` that names every variant then stops compiling.
 [Compatibility](/project/compatibility#your-side) has the rule.
 
+### `aws.UploadOptions` is `aws.BodyOptions` {#body-options}
+
+Why: the transfer manager has an `UploadOptions` of its own, and the two said different things.
+
+| 0.7.0 | 1.0.0 |
+|---|---|
+| `aws.UploadOptions { length: .Some(size) }`, next to the input of a function that ends in `_upload` | `aws.BodyOptions { length: .Some(size) }`. The fields are the same |
+| `aws.s3transfer.UploadOptions` | Unchanged |
+
+### Literals of `aws.Api` and `aws.Request` {#api-literals}
+
+Nothing to change. `aws.Api` is promised for reading now: a layer that logs or measures reads
+`req.api.sdk_id` and its like.
+
+| 0.7.0 | 1.0.0 |
+|---|---|
+| `aws.Api { ..., version: "" }` | `version` may be left out. So may `headers` and `body` of an `aws.Request` |
+
 ### Retries {#retries}
 
 Why: there were two stories, a simple layer under the short name and the SDKs' strategy under a
@@ -151,6 +169,8 @@ namespace, `aws.error`, and each says whether it is
 | 0.7.0 | 1.0.0 |
 |---|---|
 | `e.code == "Timeout"` | Still works. `e.code == aws.error.TIMEOUT` is the form to write |
+| `e.kind == .Transport && e.code == aws.error.TIMEOUT` | Still works. `e.failed_as(aws.error.TIMEOUT)` is the form to write: true for a failure the client made, never for an error response. `e.is(code)` is for the codes of a service only |
+| `e.is("NotFound")`, and the 16 other names of [an error response without a code](/guide/errors#status-codes) | Still works. `e.is(aws.error.NOT_FOUND)` is the form to write: the 17 names have constants, all stable |
 | `aws.NO_DISCOVERY` | `aws.error.NO_ENDPOINT_DISCOVERY` |
 | `aws.DISCOVERY_REQUIRED` | `aws.error.ENDPOINT_DISCOVERY_REQUIRED` |
 | `aws.DISCOVERY_FAILED` | `aws.error.ENDPOINT_DISCOVERY_FAILED` |
@@ -187,12 +207,44 @@ the last time to put it right.
 | `v_cpu_count`, `default_v_cpus`, `total_v_cpus`, ... | `vcpu_count`, `default_vcpus`, `total_vcpus`, ... | EC2, Lambda and others |
 | `memory_mi_b`, `size_in_mi_b`, `memory_gi_b_per_v_cpu`, `size_in_gi_b`, ... | `memory_mib`, `size_in_mib`, `memory_gib_per_vcpu`, `size_in_gib`, ... | EC2, Lambda and others |
 | `o_auth_...`, `get_o_auth_token`, `O_AUTH_...` | `oauth_...`, `get_oauth_token`, `OAUTH_...` | Fields, operations and constants of several services |
-| `..._na_n`, `qn_a_...` | `..._nan`, `qna_...` | A few services |
+| `..._na_n`, `qn_a_...`, `qn_a_intent_configuration` | `..._nan`, `qna_...`, `qna_intent_configuration` | A few services; the last is Lex Models V2 |
+| `desiredv_cpus`, `maxv_cpus`, `minv_cpus`, `unmanagedv_cpus` | `desired_vcpus`, `max_vcpus`, `min_vcpus`, `unmanaged_vcpus` | Batch |
+| `..._m_bps` | `..._mbps` | EC2: `baseline_throughput_in_mbps`, `maximum_throughput_in_mbps` |
+| `..._b_box` | `..._bbox` | Location |
+| `lo_ra_wan...`, `LO_RA_WAN` | `lorawan...`, `LORAWAN` | IoT Wireless |
+| `wi_fi_...` | `wifi_...` | IoT Wireless, IoT Managed Integrations, Location |
+| `f_sx_...`, `F_SX` | `fsx_...`, `FSX` | SageMaker, Config, MGN |
+| `d_do_s` | `ddos` | WAFv2 |
+| `r_studio_...`, `R_STUDIO_...` | `rstudio_...`, `RSTUDIO_...` | SageMaker |
+| `x_ray_...`, `enable_x_ray`, `X_RAY` | `xray_...`, `enable_xray`, `XRAY` | Application Insights, RUM, X-Ray |
+| `get_o_tel_enrichment`, `start_o_tel_enrichment`, `stop_o_tel_enrichment`, `update_o_tel_enrichment` | `get_otel_enrichment`, `start_otel_enrichment`, `stop_otel_enrichment`, `update_otel_enrichment` | CloudWatch: the four operations |
+| `a_ws_...` | `aws_...` | DataZone, OpenSearch Serverless |
+| `v_motion`, `v_san`, `v_tep`, `v_center`, `edge_v_tep` | `vmotion`, `vsan`, `vtep`, `vcenter`, `edge_vtep` | EVS |
+| `..._ser_de`, `..._SER_DE` | `..._serde`, `..._SERDE` | Firehose, Glue |
+| `io_t`, `IO_T_...`, `AWS_IO_T`, `IO_TCA_CERTIFICATE` | `iot`, `IOT_...`, `AWS_IOT`, `IOT_CA_CERTIFICATE` | Config, IoT, Signer |
+| `saa_s_...` | `saas_...` | Kendra, Marketplace Catalog |
+| `m_lflow_config` | `mlflow_config` | SageMaker |
+| `auth_tt_l`, `iat_tt_l` | `auth_ttl`, `iat_ttl` | Security Hub |
+| `ia_c` | `iac` | Security Hub |
 | The services `Sesv2`, `Wafv2`, `SimpleDbv2`, `Resiliencehubv2` | `SesV2`, `WafV2`, `SimpleDbV2`, `ResiliencehubV2` | `aws.sesv2.SesV2.Live`, and so on. The package names did not change |
 
 Over the 459 services that is 437 names in 57 packages: 407 fields, 18 operations, 7 constants,
-4 service types and 1 function. In the twelve checked-in clients it is the fields and constants of
-`aws.s3`, `aws.s3control`, `aws.ec2` and `aws.lambda` in the first five rows.
+4 service types and 1 function. The rows from `desiredv_cpus` on came after that count, when the
+words that are names of their own (`vCPU`, `FSx`, `DDoS`, `IoT`, `SaaS`, `TTL`, `OTel`, `X-Ray`
+and others) were made whole: 162 more declarations in 24 packages, 107 fields, 51 constants and
+4 operations. In the twelve checked-in clients it is the fields and constants of `aws.s3`,
+`aws.s3control`, `aws.ec2` and `aws.lambda` in the first five rows, and the two `..._mbps` fields
+of `aws.ec2`.
+
+Some names keep a word of one letter on purpose, where the letter is the word: the names of
+Amazon Q, the axes `x`, `y` and `z`, `top_k` and `top_p`, `dns_a_record`. And brand names stay
+ordinary words: `my_sql`, `postgre_sql`, `graph_ql`, `git_hub`, `dev_ops`, `java_script`,
+`open_id`, `mac_os`.
+
+The second function of a pair keeps its name from now on. Where a model has an operation whose
+own name comes out as that of a variant, `GetObjectStream` beside `GetObject`, the variant is
+`get_object_stream` and the operation of the model takes a number, `get_object_stream_2`. In
+0.7.0 it was the other way round.
 
 ## Change your tests {#tests}
 
@@ -285,14 +337,24 @@ is 24 MiB of payload, the most the CRT's own decoder takes, with room for header
 
 ### A JSON member given twice {#json-twice}
 
-A JSON object in an answer that names one member twice is refused by a structure whose reader is
-derived, and read as the last of the two by a structure whose reader is written out. That is as
-in 0.7.0. What changed is how many structures are of the second kind: in 1.0.0 every structure
-of a JSON body with a timestamp is, {{ $n($t.time_json_structures) }} of them. So an answer with
-a repeated member that 0.7.0 refused may be read in 1.0.0.
+A JSON object in an answer that names one member of a structure twice is refused, as
+`MalformedResponse`, whatever the structure. In 0.7.0 a structure whose reader the generator
+writes out read the last of the two, and only a structure whose reader is derived refused it.
 
-No service of AWS is known to send one. [Limits](/project/limits#json-twice) has the rule, and it
-is one of the behaviours a release [may change](/project/compatibility#unspecified).
+No service of AWS is known to send one. [Limits](/project/limits#json-twice) has the rule.
+
+### A union answered with more than one member is refused {#union-members}
+
+A union has one member set. An answer that sets two is refused, as `MalformedResponse`, in every
+protocol: two known members, a known one beside one this client does not know, or two it does not
+know. In 0.7.0 such an answer was read as one of them, the first in some protocols and the last
+in others. A member that is `null` does not count, and neither does `__type`.
+
+### `aws.epoch_seconds` rounds down {#epoch-seconds}
+
+`aws.epoch_seconds(t)` gives the whole seconds of `t` rounded down, as the wire formats do. In
+0.7.0 it cut towards zero, which differs before 1970 only: one nanosecond before the epoch is
+`-1` now, and was `0`.
 
 ### A date beyond 2262 {#far-dates}
 

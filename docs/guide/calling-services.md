@@ -93,6 +93,10 @@ read as `Unknown`, and `member.name` is the name of the member. Its content is n
 `Unknown(aws.UnknownMember {})` is a union of which no member is set, and what `Default` gives:
 `member.is_unset()` tells it.
 
+A union has one member set. An answer that sets more than one is refused, as `MalformedResponse`,
+in every protocol: two known members, a known one with one this client does not know, or two it
+does not know. A member that is `null` is not set, and neither is the `__type` of a JSON body.
+
 End a `match` on a union with `_`, as the snippet does, and not with `.Unknown(_)`. A newer model
 adds variants, and [an update that only adds](/project/compatibility#generated) comes in a patch
 release: a `match` that names every variant stops compiling then.
@@ -137,7 +141,7 @@ The library adds four functions to the type:
 | Function | What it gives |
 |---|---|
 | `aws.from_epoch_seconds(seconds)` | The instant of whole seconds since the epoch. Seconds beyond what the type holds give the nearest end |
-| `aws.epoch_seconds(t)` | The whole seconds of `t`. What is finer is dropped |
+| `aws.epoch_seconds(t)` | The whole seconds of `t`, rounded down as the wire formats round, before 1970 too: one nanosecond before the epoch is `-1` |
 | `aws.is_far_future(t)` | Whether `t` is the last instant the type holds, which is what a date beyond it is read as |
 | `aws.is_far_past(t)` | The same for the first |
 

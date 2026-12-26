@@ -40,9 +40,10 @@ releases before 1.0.0 get none.
 ## Not in scope here
 
 - **A fault in a library of the AWS Common Runtime itself**, s2n-tls and AWS-LC included. Report
-  it to AWS: <https://aws.amazon.com/security/vulnerability-reporting/>. Once AWS has released a
-  fix, blood-aws moves its pin in a patch release with new archives. Tell this project too if a
-  release of blood-aws pins a version with a known fault.
+  it to AWS Security, by email to <aws-security@amazon.com>. AWS's own page on reporting a
+  vulnerability, under <https://aws.amazon.com/security/>, says what to send. Once AWS has
+  released a fix, blood-aws moves its pin in a patch release with new archives. Tell this project
+  too if a release of blood-aws pins a version with a known fault.
 - **A fault in Blood**, its compiler or its standard library. Report it to the Blood project.
 - **A fault in an AWS service, or in AWS Emulator.**
 - **The examples, the tests and the website.** A fault there is a bug: open an issue.

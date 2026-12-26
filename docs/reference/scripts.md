@@ -6,7 +6,8 @@ description: The scripts of the repository - building the CRT, fetching models, 
 # Scripts
 
 Everything a contributor or CI runs is a POSIX shell script in <SourceLink path="scripts" />, but for
-one Python program, `fuzz-diff.py`. Each one says what it does and what it needs in the comment at
+one Python program, `fuzz-diff.py`, and one Python module that two of the scripts share,
+[`blood_decls.py`](#blood-decls). Each one says what it does and what it needs in the comment at
 its top. Run them from the root of the repository.
 
 | Script | What it does |
@@ -28,9 +29,10 @@ its top. Run them from the root of the repository.
 | [`index-models.sh`](#index-models) | Writes the catalog of the services the generator's `add` reads. New in 0.7.0 |
 | [`fuzz.sh`](#fuzz) | Runs one fuzz target, or all of them, for as long as asked, and says how to get a failure again |
 | [`fuzz-diff.py`](#fuzz-diff) | Holds the CBOR, JSON and event-stream readers against decoders written apart from the library |
-| [`check-surface.sh`](#check-surface) | Compares the public declarations the compatibility promise covers with `api/surface.txt` |
+| [`check-surface.sh`](#check-surface) | Compares the public declarations the compatibility promise covers with `api/surface.txt`, and says which kind of release a difference needs |
 | [`check-models-update.sh`](#check-models-update) | Says whether a models update only adds to the generated clients, or changes or removes |
-| [`check-generator-compat.sh`](#check-generator-compat) | Builds clients written by the generators of earlier releases against this runtime |
+| [`check-generator-compat.sh`](#check-generator-compat) | Builds clients written by the generators of earlier releases, and by the one of the commit under test, against this runtime |
+| [`blood_decls.py`](#blood-decls) | The reader of Blood declarations that `check-surface.sh`, `check-models-update.sh` and `check-generator-compat.sh` share |
 
 [Compatibility](/project/compatibility#covered) says which of these scripts keep their names,
 options and exit statuses from one release to the next. What a script prints is not kept.
@@ -555,12 +557,13 @@ makes that role with the AWS CLI.
 
 Four of the names stand for more than `blood run`:
 
-- **`kinesis`** is no checked-in example, since its client is not checked in. The script generates
-  the client into `aws/kinesis` with `blood run aws.codegen.main -- add kinesis`, which downloads
-  one model from GitHub. It copies <SourceLink path="scripts/emulator/kinesis.blood" /> among the
-  examples, adds the client to the dependencies of `examples/package.blood`, and runs the program.
-  Then it takes all of it away again, however the run ends. It refuses to start where
-  `aws/kinesis` or `examples/kinesis.blood` is there already.
+- **`kinesis`** is no checked-in example, since its client is not checked in. The script copies
+  the workspace (`workspace.blood`, `aws`, `codegen`, `conformance` and `examples`) into its
+  temporary directory, and works in that copy: it generates the client there with
+  `blood run aws.codegen.main -- add kinesis`, which downloads one model from GitHub, puts
+  <SourceLink path="scripts/emulator/kinesis.blood" /> among the examples of the copy, and runs
+  the program. The clone is not touched, so a run that is killed leaves nothing in it. The price
+  is one build of the examples away from the clone's cache.
 - **`s3checks`** is followed by curl. The example writes presigned URLs as files of curl options
   (`examples.s3checks.main -- urls DIR`). curl puts an object with one and reads it back with
   another, and the script compares what came back with what was put. A URL that was good for one
@@ -570,8 +573,10 @@ Four of the names stand for more than `blood run`:
   `DeleteFunction` in a way the HTTP client of the examples refuses as a protocol error. So the
   script makes a second function with the AWS CLI, deletes it with `curl --http1.1`, which signs
   the request itself, and prints the head of the answer and what curl received. A 204 that
-  announces a body is the emulator's doing, and the script says so. An answer with nothing wrong
-  in it would make the refusal the client's, and fails the run. See
+  announces a body is the emulator's doing, and the script says so. The run fails in one case
+  only: the example met the transport error and curl's answer has nothing wrong in it, which
+  makes the refusal the client's. Where the example met no error and the answer is a clean 204,
+  the emulator no longer announces a body: the script says that too, and passes. See
   [What is tested](/project/testing#emulator-bug).
 - **`session`** is followed by the container credentials of the default chain. The script asks the
   emulator's STS for session credentials with the AWS CLI, serves them on a local port the way a
@@ -598,9 +603,17 @@ its telemetry off, and is stopped however the script ends. The server of contain
 listens on `AWS_EMULATOR_CREDENTIALS_PORT` (9298 unless set). A run that fails prints the emulator's
 log.
 
-Nothing of the caller's own AWS configuration reaches the examples. The script unsets the keys, the
-profile and the switches for FIPS and dual-stack endpoints, and adds `127.0.0.1` to `NO_PROXY`, so
-that a proxy of the environment is not asked for the emulator.
+Nothing of the caller's own AWS configuration reaches the examples. The script unsets the keys
+and the session token, the profile, the variables of a web identity and of a role, those of the
+instance metadata service, the switches for FIPS and dual-stack endpoints, the settings of
+endpoints, of Amazon S3, of checksums and of retries, and every variable whose name starts with
+`AWS_CONTAINER_`, `AWS_ENDPOINT_URL_` or `AWS_BEARER_TOKEN_`: the comment at its top has the list.
+It adds `127.0.0.1` to `NO_PROXY`, so that a proxy of the environment is not asked for the
+emulator.
+
+No secret is put on a command line. Where curl signs a request, it reads the emulator's key from
+a file of options that only the user can read, and what the script prints of a presigned URL, or
+of a curl that failed, is shown without its query.
 
 What it sets for each example is what a program of your own needs to reach an emulator:
 
@@ -769,7 +782,8 @@ FUZZ_DB=/tmp/fuzz-1 scripts/fuzz.sh cbor.decode 20m & FUZZ_DB=/tmp/fuzz-2 script
 
 `AWS_FUZZ_DUMP=1` prints every input and what the reader made of it, for `fuzz-diff.py`.
 
-CI does not run this script. It runs the same targets in `blood test`, with their fixed seeds.
+On a push CI does not run this script: it runs the same targets in `blood test`, with their fixed
+seeds. [A weekly workflow](#fuzz-weekly) runs the script for every target, from a fresh seed.
 
 ## `fuzz-diff.py` {#fuzz-diff}
 
@@ -799,36 +813,75 @@ It needs Python 3.8 or later, and nothing outside its standard library.
 ## `check-surface.sh` {#check-surface}
 
 ```sh
-scripts/check-surface.sh            # compares, and fails with the difference
-scripts/check-surface.sh --update   # writes api/surface.txt from the sources
-scripts/check-surface.sh --print    # prints the surface, and changes nothing
+scripts/check-surface.sh              # compares, and fails with the difference
+scripts/check-surface.sh --update     # writes api/surface.txt from the sources
+scripts/check-surface.sh --print      # prints the surface, and changes nothing
+scripts/check-surface.sh --self-test  # checks the script itself on a small tree
 ```
 
 Checks that the public declarations [the compatibility promise covers](/project/compatibility#covered)
-are those written down in <SourceLink path="api/surface.txt" />. CI runs it on every push.
+are those written down in <SourceLink path="api/surface.txt" />, and that none of them names a type
+that is not covered. CI runs it on every push, and its `--self-test` too.
 
 The surface is every `pub` declaration of the hand-written packages, `aws`, `aws.crt` and
-`aws.s3transfer`, one line each, sorted. Left out is what is support:
+`aws.s3transfer`, one fact a line, sorted. Left out is what is support:
 
 - a declaration whose doc comment starts with `Support.`;
+- a field of a structure, a variant of an enum, or a function of a trait or a service, whose own
+  doc comment starts with `Support.`: that member alone;
 - a function `Type.name` of a type whose doc comment starts with `Support.`;
 - everything in a namespace whose `namespace` line has a doc comment that starts with `Support.`:
   `aws.cbor`, `aws.checksum`, `aws.eventstream`, `aws.jmespath`, `aws.query`, `aws.rules`,
   `aws.sigv4` and `aws.xml`;
 - everything in `aws.internal`.
 
-A line is the declaration as a caller meets it: a constant with its type, and in `aws.error` its
-value and `stable` or `diagnostic`; a function or a layer with its signature, what it needs and how
-it fails; a structure and each public field, with `= ..` where the field has a default; an enum and
-each variant; a service or a trait and each function, with `{ .. }` where it has a body.
+A line is the declaration as a caller meets it:
 
-When it fails, a declaration that programs may use was added, changed or removed. Adding is
-allowed: run it with `--update` and commit the file with the change. Changing or removing one is
-kept for a major version. A declaration that is not meant for programs starts its doc comment with
+| Line | What it holds |
+|---|---|
+| `const NAME: type = value` | The value too, since a program compares with it, and in `aws.error` `stable` or `diagnostic`. `aws.VERSION` is without its value, which moves with every release |
+| `fn`, `layer` | The whole signature: type parameters and bounds, parameters and their defaults, the result, `needs` and `fails` |
+| `struct`, `enum`, `trait`, `service` | With `linear`, `shareable` and `extern` where the declaration has them, and its type parameters |
+| `derive TYPE: Trait` | One line for each trait of an `@derive(...)` |
+| `impl Trait for TYPE` | Which covered traits a type implements, and which traits, std's included, a covered type implements |
+| `field TYPE.name: type = default` | Each public field, with its default as it is written |
+| `private TYPE: ...` | The structure has private fields without a default, so no program writes a literal of it |
+| `variant TYPE.Name(...)` | With what the variant holds |
+| `op TYPE.name(...) { .. }` | Each function of a service or a trait, and `{ .. }` where it has a body, so that a layer may leave it out |
+| `support TYPE: N ...` | How many `Support.` fields without a default, or `Support.` operations without a body, the type has: a literal or a layer has to give them |
+| `bundle NAME = { ... }` | The layers it groups |
+
+It fails in two cases.
+
+**The sources differ from the file.** Each difference is put in one of three classes, and the
+script says which kind of release the whole needs:
+
+| Class | What is in it |
+|---|---|
+| Breaking: a major version | A line that went or changed: a signature, a `needs` or a `fails` in either direction, a modifier, a derived trait or an implementation that went, the value of a constant. A field added without a default, an operation added without a body, a first private field without a default |
+| Breaks only a program that does not follow [the rules](/project/compatibility#your-side): a minor version | A variant that was added, where the rule is a `match` that ends with `_`. A default that changed, which is allowed when it follows the AWS SDKs. A diagnostic error code that was renamed or went |
+| Additive: a minor version | Everything else that is only added |
+
+When the difference is meant, run it with `--update` and commit the file with the change, so that
+the review sees both. A declaration that is not meant for programs starts its doc comment with
 `Support.` instead.
 
-The generated packages are not in the file. What a models update does to them is what the next
-script says. It needs `python3`, and reads the sources without building them.
+**A covered signature names a type that is not covered.** The type of a field, a parameter, a
+result, a bound, a `needs`, a `fails` or what a variant holds is a `Support.` type, a private one
+or one that is declared nowhere. A program that uses the declaration would then depend on
+something a minor version may change. The fix is to cover the type, or to mark the member
+`Support.`. There is no list of exceptions: every finding fails, and 1.0.0 has none. A type of a
+checked-in generated client, such as `aws.s3.ChecksumAlgorithm` in `aws.s3transfer`, is no
+finding: [the promise for generated code](/project/compatibility#generated) covers it.
+
+`--self-test` writes a small tree with every form of declaration, compares what the script reads
+of it with what it has to read, and then changes the tree one way after another, 89 cases in all,
+to see that each change is put in its class and each uncovered type is named.
+
+The exit status is 0, 1 when it fails, and 2 when a source cannot be read by the script. The
+generated packages are not in the file. What a models update does to them is what the next script
+says. It needs `python3`, reads the sources with [`blood_decls.py`](#blood-decls) without building
+them, and its output does not depend on the locale.
 
 ## `check-models-update.sh` {#check-models-update}
 
@@ -845,42 +898,90 @@ Says what an update of AWS's models does to programs written against the generat
 directories with generated packages under `aws/`: what `generate.sh --all` writes, or two checkouts
 of this repository. Both have to be written by the same generator.
 
-It compares the public declarations: structures and their members, enums and their variants,
-constants, the operations of the service, and functions. The exit status is the answer:
+It compares the public declarations as `check-surface.sh` writes them, with the same reader:
+types with their modifiers and their `@derive` lists, the implementations of traits, members with
+their type and their default, variants with what they hold, constants with their type and their
+value, and the operations of the service and the functions with their whole signature, `needs`
+and `fails` included. The exit status is the answer:
 
 | Status | Meaning |
 |---|---|
-| 0 | Nothing changed, or the update only adds: a package, a type, a constant, a function, an operation, a member with a default, a variant. A patch release may carry it |
-| 1 | The update changes or removes something a program may name: something that went, a member whose type changed (required to optional included), a member that lost its default or came without one, an operation or a function whose signature changed. It needs a minor release, and the notes of that release list every line the script prints under "Changes or removes" |
-| 2 | It could not compare: a directory is missing or holds no generated package |
+| 0 | Nothing changed, or the update only adds: a package, a type, a constant, a function, an operation with a default body, a member with a default, a variant, a derived trait or an implementation, a default or a body where there was none. A patch release may carry it |
+| 1 | The update changes or removes something a program may name: something that went, a member whose type changed (required to optional included), a member that lost its default, whose default changed or that came without one, a variant that holds another type, a constant whose type or value changed, a type that became `linear` or a service that is no longer `shareable`, an operation that came without a body, an operation or a function whose signature, `needs` or `fails` changed. It needs a minor release, and the notes of that release list every line the script prints under "Changes or removes" |
+| 2 | It could not compare: a directory is missing or holds no generated package, or a source is not what the reader knows |
 
-CI does not run it. It is run by hand when the pinned models move, before the release is cut. It
-needs `python3`, and builds nothing.
+`--self-test` makes pairs of small packages that differ in one way each, 25 comparisons, and
+checks that each is put in its class. CI runs it on every push. CI also runs the comparison
+itself, through [`check-generator-compat.sh`](#check-generator-compat): for each release listed in
+`api/generator-compat.txt`, the clients checked in at that release against those of the commit
+under test. When the pinned models move it is run by hand on every client, before the release is
+cut. It needs `python3`, and builds nothing.
 
 ## `check-generator-compat.sh` {#check-generator-compat}
 
 ```sh
-scripts/check-generator-compat.sh           # every tag in api/generator-compat.txt
-scripts/check-generator-compat.sh REF...    # these tags or commits instead
+scripts/check-generator-compat.sh                  # every tag in api/generator-compat.txt
+scripts/check-generator-compat.sh REF...           # these tags, commits or trees instead
+scripts/check-generator-compat.sh --coverage OUT   # whether its services still reach every name
 ```
 
 Checks that the runtime of the checkout still compiles what the generators of earlier releases
-wrote. `add-client.sh` writes generated code into a project, and that code stays as it was written
-when the project moves to a newer release:
+wrote, and that the checked-in clients still are what those releases promised. `add-client.sh`
+writes generated code into a project, and that code stays as it was written when the project
+moves to a newer release:
 [A client in your project](/project/compatibility#generated-yours).
 
-For each tag it takes the sources of the tag, builds the tag's generator with the Blood the tag
-pins, fetches the models of two services at the commit the tag pins, generates their clients, and
-type-checks them together with the runtime of the checkout. The two are Amazon SQS, an awsJson
-client, and Amazon S3, the client with the most kinds of code in it. `MODELS_DIR` names a `models`
-directory to generate from in place of the fetch.
+For each `REF` it:
 
-<SourceLink path="api/generator-compat.txt" /> lists the tags, one a line. It holds none today: the
-list starts with the tag of 1.0.0, which is added in the change that follows that release. A list
-without a tag passes, and the script says that nothing was checked. CI runs it on every push.
+1. takes the sources of the `REF`, with `git archive`. A tag that is not here is fetched;
+2. builds the generator of the `REF`, from those sources, with the Blood the `REF` pins;
+3. fetches the models of 26 services at the commit the `REF` pins, and generates their clients.
+   `MODELS_DIR` names a `models` directory to generate from in place of the fetch;
+4. type-checks those clients together with the runtime of the checkout;
+5. compares the clients checked in at the `REF` with those of the checkout, with
+   `check-models-update.sh`. A difference that changes or removes fails when the checkout has the
+   minor version of the `REF`, read from `aws.VERSION`. When the minor differs it is printed, for
+   the release notes.
 
-When it fails, a change to the runtime broke generated code that users have. The fix is to bring
-back what that code calls, or to keep the change for the next major version.
+The 26 services are chosen so that their clients together use every name generated code uses of
+the runtime: the functions and types of `aws.internal`, the traits, the support namespaces, and
+every key of an `@aws....(...)` attribute, with its value where the value picks a path of the
+runtime. The first ten are the clients people use most, one for each protocol and kind of code,
+and each of the others brings a name the first ten do not use. `--coverage OUT` checks the choice:
+it reads a workspace written by `generate.sh --all`, collects those names over every service, 187
+of them over the 459 models of today, 68 in `aws.internal`, and fails when the 26 clients reach
+one of them by none, naming it and a service that uses it. CI runs it in the job that generates
+every client.
+
+<SourceLink path="api/generator-compat.txt" /> lists the tags, one a line, under the rule itself:
+what generated code uses of the runtime only grows within a major version. It holds no tag today:
+the list starts with the tag of 1.0.0, which is added in the change that follows that release. A
+list without a tag passes, and the script says that nothing was checked. So CI runs it twice on
+every push: for the list, and for the commit under test, which makes steps 1 to 5 run before
+there is a release to list.
+
+When step 4 fails, a change to the runtime broke generated code that users have. The fix is to
+bring back what that code calls, where an old function can stay beside the new one, or to keep the
+change for the next major version.
+
+## `blood_decls.py` {#blood-decls}
+
+No script to run: the Python module that `check-surface.sh` and `check-models-update.sh` read the
+public declarations of Blood sources with, one fact a line, so that the two compare the same
+things. `check-generator-compat.sh --coverage` uses its reader of comments and strings. It reads
+the sources and builds nothing: it knows declarations on one line and on several, attributes,
+doc comments, strings with `${...}` in them and raw strings. A source it cannot read stops the
+script that asked, with status 2, and never gives half a list. The self-tests of the two scripts
+are its tests.
+
+## Fuzzing weekly {#fuzz-weekly}
+
+<SourceLink path=".github/workflows/fuzz.yml" /> is no script, and is here because it runs one:
+`fuzz.sh`, for every target, each Sunday at 03:17 UTC and by hand from the Actions page, with a
+length and a seed where they are given. Four jobs share the targets, five minutes for each target
+unless another length is given, and each job draws a seed and prints it first. The lines of a
+failure are kept as the artifact `fuzz-failure-N`. [What is tested](/project/testing#fuzzing) has
+the rest.
 
 ## The website's scripts
 

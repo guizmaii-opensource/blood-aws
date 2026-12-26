@@ -46,8 +46,9 @@ Covered means two things:
   still does. [Behaviour](#behaviour) says where that ends.
 
 The covered declarations of the three hand-written packages are written down, one a line, in
-<SourceLink path="api/surface.txt" />: 342 of them in 1.0.0. That file is the list. A
-declaration that is not in it is not covered, whatever its `pub` says.
+<SourceLink path="api/surface.txt" />: 400 lines in 1.0.0, one for each declaration, field,
+variant, operation, derived trait and implementation. That file is the list. A declaration that is
+not in it is not covered, whatever its `pub` says.
 
 ## The three kinds of release {#releases}
 
@@ -77,7 +78,9 @@ A minor may:
 - add a field to a structure, when the field has a default;
 - add a parameter at the end of a function, when the parameter has a default;
 - add an operation to a service, when the operation has a body;
-- add a variant to an enum;
+- add a variant to an enum, of the library or of generated code: `aws.ErrorKind`,
+  `aws.s3transfer.UploadAnswer`, `aws.s3transfer.ObjectChecksum` and the enums of the settings may
+  each gain one, which is why [a `match` ends with `_`](#your-side);
 - add a method with a body to a trait, or an implementation of a trait to a type;
 - add an error code, and rename, split or move a [diagnostic](#errors) one;
 - read one more environment variable, or one more setting of a profile;
@@ -114,8 +117,8 @@ at a patch, and that is not a break of the promise.
 
 | Rule | Write | And not | Why |
 |---|---|---|---|
-| End a `match` on an enum or a union of blood-aws with `_` | `match value { .S(s) => ..., _ => ... }` | A `match` that names every variant, or ends in `.Unknown(_)` | A release adds variants: AWS adds members to its unions and errors to its services. Blood has no enum that is open to new variants, and refuses a `_` after every variant, so the `_` has to stand in place of the last one. This holds for every generated union, for `error.Modeled`, for `aws.ErrorKind` and for the enums of the settings |
-| Treat an error code you do not know by its kind | `if e.code == aws.error.TIMEOUT { ... } else if e.kind == .Transport { ... }` | A list of codes that is meant to be all of them | A minor may add a code |
+| End a `match` on an enum or a union of blood-aws with `_` | `match value { .S(s) => ..., _ => ... }` | A `match` that names every variant, or ends in `.Unknown(_)` | A release adds variants: AWS adds members to its unions and errors to its services. Blood has no enum that is open to new variants, and refuses a `_` after every variant, so the `_` has to stand in place of the last one. This holds for every enum of the library and of generated code: every generated union, `error.Modeled`, `aws.ErrorKind`, `aws.s3transfer.UploadAnswer`, `aws.s3transfer.ObjectChecksum` and the enums of the settings |
+| Treat an error code you do not know by its kind | `if e.failed_as(aws.error.TIMEOUT) { ... } else if e.kind == .Transport { ... }` | A list of codes that is meant to be all of them | A minor may add a code |
 | A layer that stands in for a generated service lists only what it uses | `layer Fake: aws.s3.S3 { fn get_object(...) { ... } }` | Every operation of the service, written out to be complete | Every generated operation has a body, which fails as `NotProvided`. A layer that names them all changes nothing by it, and one that copies their signatures breaks when a model changes one |
 | A layer that wraps `aws.Call`, `aws.Transport`, `aws.Signer` or a generated service to pass calls on ends in `..` | `layer Mine: aws.Call needs { aws.Call } { fn send(...) { ... } .. }` | The operations listed, with no `..` | An operation that is added later has a body. Without `..` the call gets that body and not the layer underneath, and nothing fails to compile: this one breaks at run time |
 | Name the fields in a structure literal, and leave out what you do not set | `aws.RetryPolicy { max_attempts: 5 }` | A copy of every field with its default | New fields come with defaults |
@@ -136,9 +139,16 @@ Each release pins one commit of AWS's models, and the checked-in clients are gen
 | Changes or removes something a client declared: a member that became optional or required, a member whose type changed, a shape that was renamed or went, an operation whose input or output changed | **Minor** | The release notes list every such change by its name, with the line that changed |
 
 [`scripts/check-models-update.sh`](/reference/scripts#check-models-update) decides which of the two
-an update is. It compares the public declarations of the clients before and after, and its exit
-status is the answer. It is run by hand when the pin moves, before the release is cut. CI does not
-run it, since a push does not move the pin.
+an update is. It compares the public declarations of the clients before and after: the members
+and their types and defaults, what a variant holds, the types and values of constants, the
+modifiers, the derived traits, the implementations, and the `needs` and `fails` of operations. Its
+exit status is the answer. It is run by hand when the pin moves, before the release is cut. CI
+runs the same comparison on every push, in the job of
+[`scripts/check-generator-compat.sh`](/reference/scripts#check-generator-compat): for each release
+listed in <SourceLink path="api/generator-compat.txt" /> it compares the clients checked in at
+that release with those of the commit under test, and fails on a difference that changes or
+removes when the two have the same minor version. Until a release is listed that part has nothing
+to compare, and the script's own test of the comparison runs in CI in its place.
 
 A member follows its model: a required member is a plain field, an optional one an `Option`, an
 integer has the width the model gives. No release keeps a member as an earlier model had it.
@@ -147,10 +157,12 @@ integer has the width the model gives. No release keeps a member as an earlier m
 
 The names of generated types, fields, operations, constants and packages come from the names of the
 model by rules that do not change within a major version. A test holds the rules to
-762 names of today's models (<SourceLink path="codegen/names_vectors_tests.blood" />).
-A few names come out poorly under the rules, and stay as they are for 1.x because of it:
-`desiredv_cpus`, `maxv_cpus`, `minv_cpus` and `unmanagedv_cpus`, for the model's `desiredvCpus`
-and its like.
+1,095 names (<SourceLink path="codegen/names_vectors_tests.blood" />): one for each rule, every
+name of today's models that holds a word the rules keep whole (`vCPU`, `IoT`, `FSx`, `DDoS`,
+`OTel` and their like), each of those words at the start, in the middle and at the end of a
+name, and every service. A form of an operation that the generator adds, `get_object_stream` or
+`put_object_upload`, keeps its name as well: an operation that a later model gives that very name
+takes `_2`.
 
 A name that collides with a keyword of Blood is written raw, and that follows Blood:
 [below](#blood).
@@ -175,6 +187,18 @@ then on, and it is not generated again when you move to a newer release.
 Generated code calls `aws.internal`. That namespace is kept for generated code, as this section
 says, and for nothing else: [What is not covered](#not-covered).
 
+**What generated code uses of the runtime only grows within a major version.** The functions and
+types of `aws.internal` that a generator of this major has written a call to, the derive
+attributes with their keys and values, the traits those derive, and the items of the support
+namespaces that generated code names are append-only: a later generator may use something new,
+which is added beside the old, and nothing an earlier generator used is renamed, removed or given
+another signature before the next major. That is narrower than "support may change in a minor",
+which holds for the rest. The rule is at the top of
+<SourceLink path="api/generator-compat.txt" />. `check-generator-compat.sh` holds it on every
+push, for the listed releases and for the commit under test: it builds that generator from its own
+sources, generates 26 clients that between them reach every name generated code uses of the
+runtime, 187 today, and type-checks them against the runtime of the checkout.
+
 ## Errors {#errors}
 
 Every operation fails with `aws.Error` and nothing else. Its fields and the variants of
@@ -183,11 +207,14 @@ Every operation fails with `aws.Error` and nothing else. Its fields and the vari
 
 | Promise | Meaning | In 1.0.0 |
 |---|---|---|
-| **Stable** | A program may react to it. For the whole of a major version the code keeps its value and its meaning, and the failure it names keeps this code | 15 codes: `Timeout`, `ConnectionError`, `Cancelled`, `ResponseTooLarge`, `ChecksumMismatch`, `NoCredentials`, `NoToken`, `CredentialsChanged`, `NoRegion`, `StreamEnded`, `UploadCut`, `WaiterTimeout`, `WaiterFailed`, `Offline`, `NotProvided` |
+| **Stable** | A program may react to it. For the whole of a major version the code keeps its value and its meaning, and the failure it names keeps this code | 32 codes. 15 that the client makes: `Timeout`, `ConnectionError`, `Cancelled`, `ResponseTooLarge`, `ChecksumMismatch`, `NoCredentials`, `NoToken`, `CredentialsChanged`, `NoRegion`, `StreamEnded`, `UploadCut`, `WaiterTimeout`, `WaiterFailed`, `Offline`, `NotProvided`. And the 17 names of [an error response without a code](/guide/errors#status-codes), `NotFound`, `Forbidden`, `PreconditionFailed` and the others, which have the kind `Service` |
 | **Diagnostic** | It tells a person what went wrong, and a test what it provoked. A minor may rename it, split it or make the failure another code | The 47 others |
 
 A new code may appear in a minor. [Errors](/guide/errors#codes-made-on-this-side) lists every
 code with its promise.
+
+`e.failed_as(code)` matches a code the client made, and `e.is(code)` a code of a service, the 17
+names included.
 
 The codes of an error a service answers with are the service's own, and come from its model.
 `aws.Error.message` and what `describe()` prints are for people: their text is not covered.
@@ -225,8 +252,9 @@ These may change in any release:
 - the limits built in: how much of an error body is kept, the size of a piece, how deep a
   document may nest, how long a message of an event stream may be. [Limits](/project/limits#readers)
   has today's values;
-- what a reader does with an answer no service is meant to send. One case is known to differ
-  between two readers today: [a JSON member given twice](/project/limits#json-twice);
+- what a reader does with an answer no service is meant to send, where no page says it. What
+  the pages do say is covered: [a JSON member given twice](/project/limits#json-twice) and a union
+  with more than one member set are refused, by every reader;
 - how a date beyond what a timestamp holds is sent back. It is read as the end of the range, and
   `aws.is_far_future` and `aws.is_far_past` tell it: those two functions are covered.
 
@@ -338,6 +366,17 @@ That is what one maintainer can keep.
   derivers and the generated code use, and what the layers hand to each other. They are
   documented, [in the reference](/reference/api/), and they work. They may change in a minor, and
   the release notes say so.
+- **Members marked `Support.`** A field of a structure, a variant of an enum or an operation of a
+  service whose own doc comment starts with `Support.` is out of the promise, in a type that is
+  otherwise covered. In 1.0.0 these are `aws.Api.endpoint_params`, the fields `address`, `copy`,
+  `session` and `bucket_region` of `aws.Request`, `aws.Call.begin_events`, `aws.Call.frame` and
+  `aws.Signer.sign_event`. Each field has a default and each operation a body, so a literal and
+  a layer leave them out, and a wrapping layer passes the operations on with `..`.
+- **The functions of `aws.EventInput`, `aws.EventUnion` and `aws.RestOutput`.** The three traits
+  are promised as bounds only: a program may name one where a signature asks for it
+  (`aws.Duplex<I, O, E>`, `aws.Events<O, E>`, `aws.Upload<O>`), and gets its implementations from
+  generated code. Their functions are marked `Support.`: do not call them, and do not implement
+  the traits by hand.
 - **`aws.internal`.** It is what generated code calls. Do not call it. One case makes a program
   do so: [a JSON structure with a timestamp that is declared by hand](/guide/handwritten-service#timestamps).
 - **The rest of `aws.crt`**: everything but the four names [above](#covered).
@@ -359,9 +398,9 @@ That is what one maintainer can keep.
 
 | Check | Runs | What it holds |
 |---|---|---|
-| [`scripts/check-surface.sh`](/reference/scripts#check-surface) | In CI, on every push | The covered declarations of `aws`, `aws.crt` and `aws.s3transfer` are those in `api/surface.txt`. A change to one fails the build until the file is changed with it, so every such change is seen and decided |
-| [`scripts/check-generator-compat.sh`](/reference/scripts#check-generator-compat) | In CI, on every push | Clients written by the generators of the releases in `api/generator-compat.txt` type-check against the runtime. The list is empty until the tag of 1.0.0 is added, in the change that follows that release |
-| [`scripts/check-models-update.sh`](/reference/scripts#check-models-update) | By hand, when the pinned models move | Whether the update only adds, and so whether it may go in a patch |
+| [`scripts/check-surface.sh`](/reference/scripts#check-surface) | In CI, on every push | The covered declarations of `aws`, `aws.crt` and `aws.s3transfer` are those in `api/surface.txt`, with their modifiers, derived traits, implementations, defaults and the values of constants. A change to one fails the build until the file is changed with it, and the script says which kind of release the change needs. It also fails when a covered signature names a type that is not covered |
+| [`scripts/check-generator-compat.sh`](/reference/scripts#check-generator-compat) | In CI, on every push | Clients written by the generator of the commit under test, and by those of the releases in `api/generator-compat.txt`, type-check against the runtime: 26 clients that reach every name generated code uses. And the clients checked in at each listed release differ from today's only as a release of that kind may. The list is empty until the tag of 1.0.0 is added, in the change that follows that release |
+| [`scripts/check-models-update.sh`](/reference/scripts#check-models-update) | By hand, when the pinned models move. In CI through the check above, and its own test on every push | Whether the update only adds, and so whether it may go in a patch |
 | The test of the names | In `blood test` | The rules that name generated code give the names they gave |
 | [`scripts/check-consumer.sh`](/reference/scripts#check-consumer) | In CI, on Linux and macOS | A program outside the workspace that depends on the packages from Git is built and run |
 

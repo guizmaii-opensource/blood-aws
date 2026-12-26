@@ -37,7 +37,7 @@ output `O` with the events of its stream, each an `E`: see
 [Generated packages](/reference/generated-packages#streams). No attribute says so.
 
 Nor does one say that a request body is written piece by piece. An operation of a REST service that
-takes two parameters, its input structure and an `aws.UploadOptions`, and returns an
+takes two parameters, its input structure and an `aws.BodyOptions`, and returns an
 `aws.Upload<O>`, sends the request with what the input says and hands back the upload the body is
 written to; `finish` gives the output `O`, or `aws.NoOutput` for an operation that has none. Its
 `@aws.op` is that of the operation it is a variant of, `name` included: `put_object_upload` says
@@ -139,7 +139,7 @@ client. Among its messages:
   `checksum_algorithm`, `checksum_mode` and `checksum_answers` are refused there too: each names a
   header, and such a protocol has none of the operation's;
 - an operation that returns an `aws.Upload` does not take exactly its input structure and an
-  `aws.UploadOptions`, or is not in a REST service;
+  `aws.BodyOptions`, or is not in a REST service;
 - an operation whose answer is read as it arrives takes no input, returns an `aws.Streamed` outside
   the two REST protocols, or returns an `aws.Events` in a query protocol;
 - an operation that returns an `aws.Duplex` does not take exactly one input structure, or is not in

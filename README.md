@@ -132,7 +132,7 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
     let size = (object.output.content_length ?? 0).to_u64()
     let upload = aws.s3.S3.put_object_upload(
         aws.s3.PutObjectRequest { bucket: to.clone(), key: key.clone() },
-        aws.UploadOptions { length: .Some(size) },
+        aws.BodyOptions { length: .Some(size) },
     )?
     defer upload.close()
     loop {
@@ -217,7 +217,7 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
   against the runtime. A timestamp is Blood's own `std.time.Timestamp`. The names that 0.7.0
   got wrong are put right, `etag` for `e_tag` among them. Code written for 0.7.0 needs changes:
   [Upgrading from 0.7 to 1.0][site-upgrading] lists them.
-- **Tested.** 1,211 tests, AWS's SigV4 test vectors, Smithy's protocol tests, the 14,917 endpoint
+- **Tested.** 1,220 tests, AWS's SigV4 test vectors, Smithy's protocol tests, the 14,917 endpoint
   tests of AWS's models, 28 fuzz targets for everything that reads what a service sends, the C
   code under sanitizers, and sixteen example programs against AWS Emulator on every push.
 
@@ -289,10 +289,10 @@ eval "$(aws configure export-credentials --profile my-profile --format env)"
 | `examples.ec2.main` | Lists regions and zones; creates a VPC, a subnet and a security group with two ingress rules, finds them by tag and filter | Creates and deletes them. Starts no instance |
 | `examples.bedrock.main` | Asks a model on Amazon Bedrock a question with `ConverseStream` and with `InvokeModelWithResponseStream`, and reads both answers event by event; has a model that does not exist refused | No. Against AWS itself the two calls are paid for: name a model the account may use with `BLOOD_AWS_EXAMPLE_MODEL` |
 | `examples.eventbridgev2.main` | Creates an event bus with EventBridgeV2, an rpcv2Cbor service; waits for it, reads it back, lists it, tags it, puts an event on it, has a second bus of that name refused | Creates and deletes the event bus `blood-aws-example` |
-| `examples.signatures.main` | Sends eighteen requests signed by hand: the thirteen signed wrongly, changed after they were signed or past their time have to be refused, and the five left intact answered | No |
-| `examples.waits.main` | Calls generated pages and waiters of DynamoDB, S3, IAM, EC2, EventBridgeV2 and EventBridge Scheduler | Creates and deletes tables, a bucket, roles, a VPC, event buses and schedule groups named after `blood-aws-example-waits` |
-| `examples.s3checks.main` | Puts and gets with each checksum of S3, has a wrong one refused, catches a body that changed on the way, uploads a body of unknown length, and uses presigned URLs alone | Creates and deletes the bucket `blood-aws-example-s3checks`, or the one `BLOOD_AWS_EXAMPLE_BUCKET` names |
-| `examples.lambda.main` | Makes a Lambda function, invokes it, reads its answer as a stream of events, lists the functions, and sees a throttled call retried three times | Creates and deletes a role and a function named `blood-aws-example-lambda` |
+| `examples.signatures.main` | Sends 21 requests signed by hand: the fourteen signed wrongly, changed after they were signed, not signed or past their time have to be refused, and the seven others answered, six left intact and one that reads back an object whose changed upload was refused | Creates and deletes the bucket `blood-aws-example-signatures` |
+| `examples.waits.main` | Calls generated pages and waiters of DynamoDB, S3, IAM, EC2, EventBridgeV2 and EventBridge Scheduler, and waits for a bucket, a role and a VPC that do not come, which has to end as `WaiterTimeout` | Creates and deletes tables, a bucket, roles, a VPC, event buses and schedule groups named after `blood-aws-example-waits` |
+| `examples.s3checks.main` | Puts and gets with each checksum of S3, has a wrong one refused and catches a body that changed on the way for each of the five algorithms, uploads a body of unknown length, and uses presigned URLs alone | Creates and deletes the bucket `blood-aws-example-s3checks`, or the one `BLOOD_AWS_EXAMPLE_BUCKET` names |
+| `examples.lambda.main` | Makes two Lambda functions, invokes one, reads its answer as a stream of events, lists both over two pages, and sees a throttled call retried three times | Creates and deletes a role and two functions, `blood-aws-example-lambda` and `blood-aws-example-lambda-2` |
 | `examples.session.main` | Assumes a role with STS and signs with the temporary credentials; the same without the session token has to be refused | Creates and deletes the role `blood-aws-example-session` |
 
 `scripts/integration.sh` runs one more program, which is not in the package because its client
@@ -511,7 +511,7 @@ of an access point or a bucket on an outpost to `s3-outposts.{region}.amazonaws.
 | Endpoints | `blood run aws.conformance.main` | The 14,917 endpoint tests AWS's models carry pass on the models, and again on the rule sets the generated packages carry |
 | Fuzzing | `blood test aws`, `scripts/fuzz.sh` | 28 targets give the readers of CBOR, JSON, XML, event streams, headers, dates and endpoint rules inputs made by mutation, from a fixed seed in `blood test` and for as long as asked with the script. Three readers are held against decoders written apart from the library |
 | End to end | `scripts/integration.sh` | The sixteen examples, and a client generated on the spot, against [AWS Emulator](https://github.com/aws/aws-emulator), over TLS. Each protocol is spoken there, and generated pages and waiters are called in each. The emulator verifies every signature itself: of eighteen requests signed by hand it has to refuse the thirteen that are signed wrongly, changed or past their time, and answer the five left intact |
-| The public surface | `scripts/check-surface.sh`, `scripts/check-generator-compat.sh` | New in 1.0.0. The declarations the compatibility promise covers are those written down in `api/surface.txt`. Clients written by the generators of the releases listed in `api/generator-compat.txt` type-check against the runtime: the list is empty until the tag of 1.0.0 is added to it |
+| The public surface | `scripts/check-surface.sh`, `scripts/check-generator-compat.sh` | New in 1.0.0. The declarations the compatibility promise covers are those written down in `api/surface.txt`, and none of them names a type that is not covered. Clients written by the generator of the commit under test, and by those of the releases listed in `api/generator-compat.txt`, type-check against the runtime: the list is empty until the tag of 1.0.0 is added to it |
 | AWS itself, without an account | `scripts/check-real-aws.sh` | One request to the real Amazon SQS, signed with credentials AWS does not know. AWS answers over TLS, verified against the system's trust store, and refuses them |
 | From another project | `scripts/check-consumer.sh` | A program outside the workspace fetches the packages with `blood pkg add`, is refused until it grants their capabilities, then builds and sends a signed request |
 | The client of any service | `scripts/check-add-client.sh` | New in 0.7.0. The client of Amazon Kinesis is generated into a program outside the workspace, which then builds and runs as far as the connection, to a port nothing listens on. The refusals come with their exit statuses |
