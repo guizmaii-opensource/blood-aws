@@ -89,10 +89,10 @@ as one archive for each system and a file of their SHA-256 sums, `SHA256SUMS`. T
 fetches the archive of your system, checks it and installs it. It needs no clone, no CMake and no C
 build:
 
-<div class="language-sh"><pre><code>curl -fsSLO {{ $facts.repository.replace('github.com', 'raw.githubusercontent.com') }}/v0.7.0/scripts/install-crt.sh
-sh install-crt.sh --prebuilt --version v0.7.0</code></pre></div>
+<div class="language-sh"><pre><code>curl -fsSLO {{ $facts.repository.replace('github.com', 'raw.githubusercontent.com') }}/v1.0.0/scripts/install-crt.sh
+sh install-crt.sh --prebuilt --version v1.0.0</code></pre></div>
 
-In a clone it is `scripts/install-crt.sh --prebuilt --version v0.7.0`. Write no `sudo` in front. The
+In a clone it is `scripts/install-crt.sh --prebuilt --version v1.0.0`. Write no `sudo` in front. The
 script prepares everything as you, in a temporary directory only you can read, and asks for `sudo`
 once, for one fixed command that copies the checked files into place and makes them root's. Where
 the two directories are yours to write (Homebrew on an Intel Mac, a member of the group `staff` on
@@ -136,9 +136,9 @@ goes ahead on the SHA-256 alone. The last line the script prints then starts wit
 `BUILD PROVENANCE: NOT CHECKED`. Three options change that:
 
 ```sh
-scripts/install-crt.sh --prebuilt --version v0.7.0 --attestation require
-scripts/install-crt.sh --prebuilt --version v0.7.0 --source-digest <the 40 digits of the tag's commit>
-scripts/install-crt.sh --prebuilt --version v0.7.0 --sha256 <a sum you recorded>
+scripts/install-crt.sh --prebuilt --version v1.0.0 --attestation require
+scripts/install-crt.sh --prebuilt --version v1.0.0 --source-digest <the 40 digits of the tag's commit>
+scripts/install-crt.sh --prebuilt --version v1.0.0 --sha256 <a sum you recorded>
 ```
 
 - `--attestation require` stops when the provenance cannot be checked.
@@ -149,10 +149,10 @@ scripts/install-crt.sh --prebuilt --version v0.7.0 --sha256 <a sum you recorded>
 
 The same question can be asked of GitHub by hand, about a downloaded archive:
 
-<div class="language-sh"><pre><code>gh attestation verify blood-aws-crt-v0.7.0-linux-x86_64.tar.gz \
+<div class="language-sh"><pre><code>gh attestation verify blood-aws-crt-v1.0.0-linux-x86_64.tar.gz \
   --repo {{ $facts.package_source.replace('github:', '') }} \
   --signer-workflow {{ $facts.package_source.replace('github:', '') }}/.github/workflows/release-crt.yml \
-  --source-ref refs/tags/v0.7.0</code></pre></div>
+  --source-ref refs/tags/v1.0.0</code></pre></div>
 
 The script adds `--deny-self-hosted-runners`, and `--source-digest` when you gave one.
 
@@ -192,7 +192,7 @@ On Windows the archive has one use, and it is inside
 a clone of this repository. In Git Bash:
 
 ```sh
-scripts/install-crt.sh --prebuilt --version v0.7.0 --vendor
+scripts/install-crt.sh --prebuilt --version v1.0.0 --vendor
 ```
 
 That unpacks the checked archive into `aws/crt/vendor` of the clone, where `scripts/build-crt.sh`
@@ -444,7 +444,7 @@ writes nothing:
 
 ```text
 aws.codegen: `aws.sqs` is a package of this library already, and nothing was written. Depend on it:
-    blood pkg add github:guizmaii-opensource/blood-aws@v0.7.0 --path aws/sqs --name aws.sqs --caps Clock,Env,Random
+    blood pkg add github:guizmaii-opensource/blood-aws@v1.0.0 --path aws/sqs --name aws.sqs --caps Clock,Env,Random
 ```
 
 ### On Windows {#any-service-windows}
@@ -539,8 +539,8 @@ project is not read any more and can be deleted.
 - **Only the checked-in clients can be named.** The clients of the other services are not
   published. Since 0.7.0 [one command](#any-service) generates any of them into your project, and
   no fork is needed.
-- **A release is written against one Blood.** `v0.7.0` is written against Blood 0.0.23, and
-  pins it, as `v0.6.0`, `v0.5.0` and `v0.4.0` did. `v0.3.0` and `v0.2.0` were written against Blood
+- **A release is written against one Blood.** `v1.0.0` is written against Blood 0.0.23, and
+  pins it, as `v0.7.0`, `v0.6.0`, `v0.5.0` and `v0.4.0` did. `v0.3.0` and `v0.2.0` were written against Blood
   0.0.22. Blood 0.0.23 takes both as they are in a project of your own: with `v0.3.0` a program was
   checked, built and run there, and with `v0.2.0` it was checked. A clone of either tag pins 0.0.22,
   and Blood 0.0.23 refuses a pin older than itself until `BLOOD_TOOLCHAIN=0.0.22` names an installed

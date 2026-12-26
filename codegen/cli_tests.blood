@@ -104,7 +104,7 @@ priv const NEW_MANIFEST: str = "Package {
     version: \"0.1.0\"
     entry: \"app.main\"
     toolchain: \"0.0.23\"
-    deps: [Dep { name: \"aws\", source: .Git { url: \"https://github.com/guizmaii-opensource/blood-aws.git\", tag: \"v0.7.0\", path: \"aws\" }, caps: [.Clock, .Env, .Random] }]
+    deps: [Dep { name: \"aws\", source: .Git { url: \"https://github.com/guizmaii-opensource/blood-aws.git\", tag: \"v1.0.0\", path: \"aws\" }, caps: [.Clock, .Env, .Random] }]
 }
 "
 
@@ -124,8 +124,8 @@ priv const LOCK: str = "Lock {
     LockedDep {
       name: \"aws.crt\"
       url: \"https://github.com/guizmaii-opensource/blood-aws.git\"
-      version: \"0.7.1\"
-      ref: \"refs/tags/v0.7.0\"
+      version: \"1.0.1\"
+      ref: \"refs/tags/v1.0.0\"
       commit: \"85dbec34b7a5b6dae474a131cae3ff406459f467\"
       hash: \"blake3:7423a22d1ff829815c2a3f18a368f2bf81dd74dff46a00b5fc1884e2a6c50f21\"
       path: \"aws/crt\"
@@ -134,8 +134,8 @@ priv const LOCK: str = "Lock {
     LockedDep {
       name: \"aws\"
       url: \"https://github.com/guizmaii-opensource/blood-aws.git\"
-      version: \"0.7.0\"
-      ref: \"refs/tags/v0.7.0\"
+      version: \"1.0.0\"
+      ref: \"refs/tags/v1.0.0\"
       commit: \"85dbec34b7a5b6dae474a131cae3ff406459f467\"
       hash: \"blake3:7423a22d1ff829815c2a3f18a368f2bf81dd74dff46a00b5fc1884e2a6c50f21\"
       path: \"aws\"
@@ -146,8 +146,8 @@ priv const LOCK: str = "Lock {
 "
 
 test "the version a lock file records for a package is that of its own entry" {
-    assert locked_version(LOCK, "aws") == .Some("0.7.0")
-    assert locked_version(LOCK, "aws.crt") == .Some("0.7.1")
+    assert locked_version(LOCK, "aws") == .Some("1.0.0")
+    assert locked_version(LOCK, "aws.crt") == .Some("1.0.1")
     assert locked_version(LOCK, "aws.sqs") == .None
     assert locked_version("", "aws") == .None
     assert locked_version("Lock { deps: [] }", "aws") == .None
@@ -173,7 +173,7 @@ priv fn target_text(facts: ProjectFacts, runtime_checked: bool) -> str {
 }
 
 test "a workspace that holds the runtime gets the client as a package" {
-    let facts = ProjectFacts { workspace: true, runtime_manifest: "Package {\n    name: \"aws\"\n    version: \"0.7.0\"\n}\n", manifest: "", lock: "" }
+    let facts = ProjectFacts { workspace: true, runtime_manifest: "Package {\n    name: \"aws\"\n    version: \"1.0.0\"\n}\n", manifest: "", lock: "" }
     assert target_text(facts, true) == "member"
 }
 

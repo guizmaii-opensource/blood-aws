@@ -2,8 +2,8 @@
 # Packs a built AWS Common Runtime into the archive that `scripts/install-crt.sh --prebuilt`
 # installs: what `scripts/install-crt.sh` copies under /usr/local, and nothing else.
 #
-#   scripts/package-crt.sh v0.7.0 OUT            # pack aws/crt/vendor (or $CRT_PREFIX) as it is
-#   scripts/package-crt.sh --build v0.7.0 OUT    # build the way a release does, then pack
+#   scripts/package-crt.sh v1.0.0 OUT            # pack aws/crt/vendor (or $CRT_PREFIX) as it is
+#   scripts/package-crt.sh --build v1.0.0 OUT    # build the way a release does, then pack
 #
 # It writes OUT/blood-aws-crt-VERSION-PLATFORM.tar.gz and, over every archive OUT then holds,
 # OUT/SHA256SUMS. PLATFORM is linux-x86_64, linux-arm64, macos-arm64 or windows-x86_64: the
@@ -57,7 +57,7 @@ case $version in
 esac
 if ! printf '%s\n' "$version" |
   grep -E -q -x 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?'; then
-  echo "package-crt.sh: '$version' is not a version: write it as the tag is, v0.7.0 or v0.7.0-rc.1" >&2
+  echo "package-crt.sh: '$version' is not a version: write it as the tag is, v1.0.0 or v1.0.0-rc.1" >&2
   exit 2
 fi
 

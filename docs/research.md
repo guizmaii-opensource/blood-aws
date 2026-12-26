@@ -554,7 +554,7 @@ SigV4 test vectors and the signed examples of the Amazon S3 API reference.
   the checkout, is refused until it grants their capabilities, type-checks, builds against a
   CRT installed under `/usr/local`, and sends a signed request to a closed port. CI then
   does the same with the pushed commit, fetched from GitHub.
-- Sixteen examples, and a client generated on the spot, end to end against AWS's own local
+- Seventeen examples, and a client generated on the spot, end to end against AWS's own local
   emulator, below. Each protocol is spoken there by at least one of them, and since 1.0.0
   generated pages and waiters are called in each.
 - 28 fuzz targets for what reads the bytes of a service, new in 1.0.0:
@@ -608,7 +608,7 @@ scratch workspace, and `scripts/check-clients.sh` type-checks them. On the model
 above:
 
 - **All 459 services generate**: 20,978 operations, 76,038 structures and unions, 12,952
-  enums and 6,057 error codes, in 2.07 million lines of Blood. Going through all 459 models,
+  enums and 6,057 error codes, in 2.08 million lines of Blood. Going through all 459 models,
   187 MB of JSON, takes a few seconds.
 - **All 459 type-check**, together with the runtime, split over four jobs in CI. One package
   per service keeps that cost away from a program that uses three of them.
@@ -683,7 +683,7 @@ Known gaps in what is generated, beyond the protocols:
   cannot be sent back.
 - 4,227 structures in 352 services are a JSON body with a timestamp. Since 1.0.0 a timestamp is
   `std.time.Timestamp`, for which `std.Json` has no form, so the generator writes the `impl` of
-  each out, and the generated lines went from 1,883,709 to 2,071,657.
+  each out, and the generated lines went from 1,883,709 in 0.7.0 to 2,083,785, most of it for this.
 - A required member missing from a response decodes as its zero value, not as an error.
   Since 0.5.0 it decodes as the model's default where the model
   gives one that is not the zero value, except as a member of a REST output itself or of a

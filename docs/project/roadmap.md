@@ -17,14 +17,14 @@ without a second thought. Nothing to come has a date.
 | 0.5.0 | Typed errors, unions and defaults; the retry strategies of the SDKs, pagination and waiters; checksums and presigned URLs for Amazon S3; the endpoints of an account and endpoint discovery | <a :href="$facts.repository + '/issues/4'" target="_blank" rel="noreferrer">#4</a> and <a :href="$facts.repository + '/issues/5'" target="_blank" rel="noreferrer">#5</a>, and the parts of #6 and #7 named [below](#released-0-5-0). Released |
 | 0.6.0 | Every feature that is left: the rest of Amazon S3 and of signing, the rest of credentials and of endpoints | <a :href="$facts.repository + '/issues/6'" target="_blank" rel="noreferrer">#6</a> and <a :href="$facts.repository + '/issues/7'" target="_blank" rel="noreferrer">#7</a>, but for the two items named [below](#released-0-6-0). Released |
 | 0.7.0 | Distribution: every client one command away, the rule for versions, the CRT without building it by hand | <a :href="$facts.repository + '/issues/8'" target="_blank" rel="noreferrer">#8</a>, but for the two items named [below](#not-in-0-7-0). Released |
-| 1.0.0 | The promise: a public API that was reviewed and is written down, a policy on what a version may change, fuzzing, and every protocol against AWS's emulator | <a :href="$facts.repository + '/issues/9'" target="_blank" rel="noreferrer">#9</a>, but for what is said [below](#not-in-1-0-0) |
+| 1.0.0 | The promise: a public API that was reviewed and is written down, a policy on what a version may change, fuzzing, and every protocol against AWS's emulator | <a :href="$facts.repository + '/issues/9'" target="_blank" rel="noreferrer">#9</a>, but for what is said [below](#not-in-1-0-0). Released |
 
 The plan has fewer releases than it had. The issues were written when this work was planned as more
 versions, and what was left moved up twice: 0.5.0 was released as one version where four were
 planned, and 0.6.0 holds what issues #6 and #7 list, where each had a version of its own. An issue
 may still carry an older number in its title. This page is the plan.
 
-## 1.0.0 {#before-1-0-0}
+## Released in 1.0.0 {#before-1-0-0}
 
 *Issue #9.* 1.0.0 adds no feature. It is what a promise takes, and the breaking changes that had
 to come before one.
@@ -43,7 +43,7 @@ to come before one.
   update of the models only adds. [What is tested](/project/testing) has each.
 - **A reviewed public API.** What is covered and what is support is marked in the source. The
   names that were wrong are put right: `new` and `from_` for `of`, one retry layer under the short
-  name, and 437 generated names, `etag` for `e_tag` among them. The error codes the library makes are
+  name, and 599 generated names, `etag` for `e_tag` among them. The error codes the library makes are
   constants of one namespace, `aws.error`, fifteen of them stable. Every generated operation has
   a body, so a fake writes the operations it uses and a patch release can add one.
 - **What an instant is**, which was open since 0.6.0: a timestamp is Blood's own

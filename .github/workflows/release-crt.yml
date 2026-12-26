@@ -8,21 +8,21 @@ name: Release the CRT archives
 # scripts and the pins it uses are the ones of the tag, never those of a branch. It can be
 # run again by hand for a tag that has a release, should the first run fail:
 #
-#   gh workflow run release-crt.yml --ref v0.7.0
+#   gh workflow run release-crt.yml --ref v1.0.0
 #
 # The ref has to be the tag. A run started on a branch stops at its first job: what it built
 # would be signed as built from the branch, and the installer asks for the tag.
 #
 # What cannot be mended after a tag. The file that runs is this file as the tag has it, and
-# so are the scripts: a mistake in them found after v0.7.0 was tagged cannot be corrected
-# for v0.7.0, whatever is pushed to a branch afterwards. The signature names the tag
-# (refs/tags/v0.7.0), this file's path and the commit, and the installer of that tag asks
-# for exactly those, so archives built any other way are not taken as v0.7.0's, and moving
+# so are the scripts: a mistake in them found after v1.0.0 was tagged cannot be corrected
+# for v1.0.0, whatever is pushed to a branch afterwards. The signature names the tag
+# (refs/tags/v1.0.0), this file's path and the commit, and the installer of that tag asks
+# for exactly those, so archives built any other way are not taken as v1.0.0's, and moving
 # the tag would break every `--source-digest` and every project that pinned it. The way out
 # is the next version. So try all of it first on a tag that is allowed to fail: publish a
-# pre-release v0.7.0-rc.1 from the commit that is to become v0.7.0, see this workflow attach
-# and `scripts/install-crt.sh --prebuilt --version v0.7.0-rc.1 --attestation require`
-# install, and only then tag v0.7.0. Attestations cannot be deleted by this workflow either:
+# pre-release v1.0.0-rc.1 from the commit that is to become v1.0.0, see this workflow attach
+# and `scripts/install-crt.sh --prebuilt --version v1.0.0-rc.1 --attestation require`
+# install, and only then tag v1.0.0. Attestations cannot be deleted by this workflow either:
 # those of a rehearsal stay, under the name of the rehearsal's tag.
 #
 # What each job may do:
@@ -67,13 +67,13 @@ jobs:
       - name: The ref is a version tag
         run: |
           if [ "$GITHUB_REF_TYPE" != tag ]; then
-            echo "::error::this run is for $GITHUB_REF, which is no tag. Start it for the tag of a release: gh workflow run release-crt.yml --ref v0.7.0"
+            echo "::error::this run is for $GITHUB_REF, which is no tag. Start it for the tag of a release: gh workflow run release-crt.yml --ref v1.0.0"
             exit 1
           fi
           # As scripts/install-crt.sh and scripts/package-crt.sh read a version.
           if ! printf '%s\n' "$GITHUB_REF_NAME" |
             grep -E -q -x 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?'; then
-            echo "::error::the tag $GITHUB_REF_NAME is not a version: v0.7.0, or v0.7.0-rc.1"
+            echo "::error::the tag $GITHUB_REF_NAME is not a version: v1.0.0, or v1.0.0-rc.1"
             exit 1
           fi
       # Before the minutes of building: there has to be a release to attach to.

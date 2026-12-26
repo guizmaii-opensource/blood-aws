@@ -166,13 +166,13 @@ The mode reads no other file of the repository. The script alone is enough, as a
 standard input of `sh`:
 
 ```sh
-sh install-crt.sh --prebuilt --version v0.7.0
-sh -s -- --prebuilt --version v0.7.0 < install-crt.sh
+sh install-crt.sh --prebuilt --version v1.0.0
+sh -s -- --prebuilt --version v1.0.0 < install-crt.sh
 ```
 
 | Option | What it does |
 |---|---|
-| `--version TAG` | The tag of the release, `v0.7.0` or `v0.7.0-rc.1`. Required, and not guessed |
+| `--version TAG` | The tag of the release, `v1.0.0` or `v1.0.0-rc.1`. Required, and not guessed |
 | `--attestation auto` | The default. The build provenance is checked when `gh` is installed and `gh auth status` succeeds. Otherwise the install goes ahead on the SHA-256 alone |
 | `--attestation require` | Stops when the provenance cannot be checked |
 | `--attestation skip` | Never asks GitHub |
@@ -249,7 +249,7 @@ install-crt.sh: nothing was installed. Build the CRT from source instead, in a c
 ### Into a clone, with `--vendor` {#install-crt-vendor}
 
 ```sh
-scripts/install-crt.sh --prebuilt --version v0.7.0 --vendor
+scripts/install-crt.sh --prebuilt --version v1.0.0 --vendor
 ```
 
 The archive, checked as above, is unpacked into `aws/crt/vendor` of the checkout the script is in,
@@ -290,8 +290,8 @@ longer counts it among the system directories a package may name, and stops with
 *New in 0.7.0.*
 
 ```sh
-scripts/package-crt.sh v0.7.0 OUT            # pack aws/crt/vendor (or $CRT_PREFIX) as it is
-scripts/package-crt.sh --build v0.7.0 OUT    # build the way a release does, then pack
+scripts/package-crt.sh v1.0.0 OUT            # pack aws/crt/vendor (or $CRT_PREFIX) as it is
+scripts/package-crt.sh --build v1.0.0 OUT    # build the way a release does, then pack
 ```
 
 Packs a built CRT into the archive that `install-crt.sh --prebuilt` installs. It writes
@@ -334,10 +334,10 @@ too. `--build` needs what `build-crt.sh` needs.
 *New in 0.7.0.*
 
 ```sh
-scripts/package-crt.sh v0.7.0 OUT
-scripts/check-prebuilt.sh OUT v0.7.0                # the installer, into scratch directories
-scripts/check-prebuilt.sh --install OUT v0.7.0      # and the archive under /usr/local, for real
-scripts/check-prebuilt.sh --install OUT v0.7.0 github:OWNER/NAME COMMIT
+scripts/package-crt.sh v1.0.0 OUT
+scripts/check-prebuilt.sh OUT v1.0.0                # the installer, into scratch directories
+scripts/check-prebuilt.sh --install OUT v1.0.0      # and the archive under /usr/local, for real
+scripts/check-prebuilt.sh --install OUT v1.0.0 github:OWNER/NAME COMMIT
 ```
 
 Checks the archive that `package-crt.sh` made for this machine, and the installer that takes it.

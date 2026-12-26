@@ -2,10 +2,10 @@
 # Checks the archive of the CRT that scripts/package-crt.sh made for this machine, and the
 # installer that takes it: `scripts/install-crt.sh --prebuilt`.
 #
-#   scripts/package-crt.sh v0.7.0 OUT
-#   scripts/check-prebuilt.sh OUT v0.7.0                # the installer, into scratch directories
-#   scripts/check-prebuilt.sh --install OUT v0.7.0      # and the archive under /usr/local, for real
-#   scripts/check-prebuilt.sh --install OUT v0.7.0 github:OWNER/NAME COMMIT
+#   scripts/package-crt.sh v1.0.0 OUT
+#   scripts/check-prebuilt.sh OUT v1.0.0                # the installer, into scratch directories
+#   scripts/check-prebuilt.sh --install OUT v1.0.0      # and the archive under /usr/local, for real
+#   scripts/check-prebuilt.sh --install OUT v1.0.0 github:OWNER/NAME COMMIT
 #
 # Without --install nothing outside a temporary directory is touched: every install goes
 # into a directory of its own (CRT_INSTALL_ROOT), or with --vendor into a scratch copy of
@@ -361,7 +361,7 @@ mv "$work/renamed.tree/$base" "$work/renamed.tree/blood-aws-crt-v999.0.0-$platfo
 ) | gzip >"$work/renamed/blood-aws-crt-v999.0.0-$platform.tar.gz"
 sums "$work/renamed"
 attempt 1 "says it is of $version, not of v999.0.0" "an archive that is of another version" -- --version v999.0.0 --from "$work/renamed" --attestation skip
-for bad in v9.. v9 9.0.0 v1.2.3.4 v1.2.x v0.7.0-; do
+for bad in v9.. v9 9.0.0 v1.2.3.4 v1.2.x v1.0.0-; do
   attempt 2 "is not a version" "the version $bad" -- --version "$bad" --from "$dir" --attestation skip
 done
 attempt 2 "holds more than letters" "the version v1.2.3/.." -- --version "v1.2.3/.." --from "$dir" --attestation skip

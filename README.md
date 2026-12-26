@@ -208,9 +208,9 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
   `blood run aws.codegen.main -- add <service>` in a clone, `scripts/add-client.sh` in a project
   of your own. The model is fetched at a pinned commit and checked by size and SHA-256 against
   a catalog. The AWS Common Runtime built with each release, for Linux x86-64 and arm64, macOS
-  arm64 and Windows x86-64: `scripts/install-crt.sh --prebuilt --version v0.7.0` checks an
+  arm64 and Windows x86-64: `scripts/install-crt.sh --prebuilt --version v1.0.0` checks an
   archive and installs it. One rule for versions. No change of 0.7.0 breaks source code.
-- **In 1.0.0: a promise, and what stands behind it.** [Compatibility][site-compatibility] says
+- **New in 1.0.0: a promise, and what stands behind it.** [Compatibility][site-compatibility] says
   what a patch, a minor and a major version may change, and three checks hold the library to
   it: the public declarations are written down in `api/surface.txt`, a script says whether an
   update of AWS's models only adds, and clients written by earlier generators are compiled
@@ -312,11 +312,11 @@ package gets no capability it was not handed: every package here asks for `.Cloc
 
 ```sh
 # The CRT, where a fetched package finds it: /usr/local/{include,lib}/blood-aws-crt
-git clone --depth 1 --branch v0.7.0 https://github.com/guizmaii-opensource/blood-aws.git
+git clone --depth 1 --branch v1.0.0 https://github.com/guizmaii-opensource/blood-aws.git
 (cd blood-aws && scripts/build-crt.sh && sudo scripts/install-crt.sh)
 
 # In your project: the runtime, the binding to the CRT, and one line for each service
-REPO=github:guizmaii-opensource/blood-aws@v0.7.0
+REPO=github:guizmaii-opensource/blood-aws@v1.0.0
 blood pkg add $REPO --path aws     --caps Clock,Env,Random
 blood pkg add $REPO --path aws/crt --name aws.crt --caps Clock,Env,Random --allow-ffi
 blood pkg add $REPO --path aws/sqs --name aws.sqs --caps Clock,Env,Random
@@ -329,12 +329,12 @@ the archive of your system, checks it and installs it, with no CMake and no C bu
 
 ```sh
 # Linux, macOS. No sudo in front: the script asks for it once, for the copy.
-scripts/install-crt.sh --prebuilt --version v0.7.0
-scripts/install-crt.sh --prebuilt --version v0.7.0 --attestation require   # stop if the provenance cannot be checked
+scripts/install-crt.sh --prebuilt --version v1.0.0
+scripts/install-crt.sh --prebuilt --version v1.0.0 --attestation require   # stop if the provenance cannot be checked
 sudo scripts/install-crt.sh --remove
 
 # Linux, macOS, Windows (Git Bash): into aws/crt/vendor of a clone, in place of scripts/build-crt.sh
-scripts/install-crt.sh --prebuilt --version v0.7.0 --vendor
+scripts/install-crt.sh --prebuilt --version v1.0.0 --vendor
 ```
 
 The archive's SHA-256 has to be the one in the release's `SHA256SUMS`, and every file inside has
@@ -374,7 +374,7 @@ the models of 2026-12-22:
 | ec2Query | 1 | 869 | EC2 |
 | restXml | 4 | 462 | S3, S3 Control, CloudFront, Route 53 |
 | rpcv2Cbor | 8 | 320 | EventBridgeV2, CloudWatch Omni, AWS Context, AWS Assurance |
-| **Generated** | **459 of 459** | **20,978 of 20,978** | 2.07 million lines of Blood |
+| **Generated** | **459 of 459** | **20,978 of 20,978** | 2.08 million lines of Blood |
 
 No operation is left out. The 23 operations that only receive a stream of events are
 generated, Kinesis `SubscribeToShard` over HTTP/2 among them, and so are the 10 that send
@@ -453,7 +453,7 @@ writes every one. A fake in a test writes those it needs.
 | `aws/s3/`, `aws/sqs/`, ... | `aws.s3`, `aws.sqs`, ... | The twelve checked-in clients. Generated: do not edit. `aws/s3control/` is new in 0.6.0 |
 | `codegen/` | `aws.codegen` | The generator: Smithy JSON in, a Blood package out |
 | `conformance/` | `aws.conformance` | Runs the endpoint tests AWS's models carry |
-| `examples/` | `examples` | Sixteen runnable programs, and the snippets the website shows |
+| `examples/` | `examples` | Seventeen runnable programs, and the snippets the website shows |
 | `scripts/` | | Building the CRT, generating, fuzzing, and the checks below |
 | `api/` | | The public declarations the compatibility promise covers, written down, and the releases whose generated code is kept compiling |
 | `docs/` | | The [website][site], and the [research write-up](docs/research.md) that started this |

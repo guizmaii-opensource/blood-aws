@@ -129,7 +129,7 @@ the descriptors every ten seconds.
 | No answer went to the wrong task, and none was changed | A body follows from the task and the round that sent it, and each answer is compared with it: the text of a message, each attribute of an item, the SHA-256 and the checksum S3 states of an object, the keys and sizes of a listing |
 | A refusal leaves its connection fit for the next call | Six kinds of calls that have to be refused, one with no body and one on the pool of the answers read as they arrive, each refused with the code that was meant, between round trips that go on succeeding |
 | A call that is cut off costs the pool nothing | The calls cut off end as `Cancelled`, the others beside them succeed, 64 at once succeed afterwards, and the process then holds no more descriptors than a pool at rest |
-| Memory does not grow with the calls | The resident memory at rest after the steady part and at the end is within 32 MiB of what it was at rest twenty seconds in. The log says how small a leak that would have caught: with some 100,000 calls in between, a few hundred bytes a call |
+| Memory does not grow with the calls | The resident memory at rest after the steady part and at the end is within 32 MiB of what it was at rest twenty seconds in. The log says how small a leak that would have caught: with some 200,000 calls in between in a run of CI, less than 200 bytes a call |
 | Descriptors do not grow with the calls | The process stays under four descriptors a task, the sockets of two pools and 64, read from inside every ten seconds and by the script from outside |
 
 The checks were tried before they were trusted. Against a scripted peer, a body changed on the way

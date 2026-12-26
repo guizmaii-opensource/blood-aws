@@ -48,7 +48,7 @@ a release can take the same libraries from the release's archive in place of thi
 CMake and no C build. On Windows it is run in Git Bash:
 
 ```sh
-scripts/install-crt.sh --prebuilt --version v0.7.0 --vendor
+scripts/install-crt.sh --prebuilt --version v1.0.0 --vendor
 ```
 
 It checks the archive and unpacks it into `aws/crt/vendor`. The archive has to be of the libraries

@@ -12,11 +12,11 @@
 #
 # From the archive a release carries for this system, with no compiler and no build:
 #
-#   scripts/install-crt.sh --prebuilt --version v0.7.0
+#   scripts/install-crt.sh --prebuilt --version v1.0.0
 #
 # From the same archive into aws/crt/vendor of this clone, in place of scripts/build-crt.sh:
 #
-#   scripts/install-crt.sh --prebuilt --version v0.7.0 --vendor
+#   scripts/install-crt.sh --prebuilt --version v1.0.0 --vendor
 #
 # And away again:
 #
@@ -56,14 +56,14 @@
 # $CRT_REPOSITORY (default guizmaii-opensource/blood-aws), for linux-x86_64, linux-arm64,
 # macos-arm64 and windows-x86_64. scripts/package-crt.sh makes it and
 # .github/workflows/release-crt.yml attaches it. --version is not guessed: it is the tag your
-# project depends on (v0.7.0, or v0.7.0-rc.1 for a release before it), because the C file of
+# project depends on (v1.0.0, or v1.0.0-rc.1 for a release before it), because the C file of
 # aws.crt at that tag is compiled against these headers.
 #
 # This mode reads no other file of the repository, so this script is enough, as a file or on
 # the standard input of sh:
 #
-#   sh install-crt.sh --prebuilt --version v0.7.0
-#   sh -s -- --prebuilt --version v0.7.0 < install-crt.sh
+#   sh install-crt.sh --prebuilt --version v1.0.0
+#   sh -s -- --prebuilt --version v1.0.0 < install-crt.sh
 #
 # It is then this script that you trust to do the checking below: take it from the tag you
 # install, over HTTPS from the repository, and read it if you have doubts.
@@ -443,16 +443,16 @@ if [ "$mode" = remove ]; then
   exit 0
 fi
 
-# check_version: $version is the tag of a release, v0.7.0 or v0.7.0-rc.1, and
+# check_version: $version is the tag of a release, v1.0.0 or v1.0.0-rc.1, and
 # $source_digest, when given, a commit.
 check_version() {
   case $version in
-    '') echo "install-crt.sh: --version is needed: the tag your project depends on, as in --version v0.7.0" >&2; exit 2 ;;
+    '') echo "install-crt.sh: --version is needed: the tag your project depends on, as in --version v1.0.0" >&2; exit 2 ;;
     *[!A-Za-z0-9.+-]*) echo "install-crt.sh: '$version' holds more than letters, digits, '.', '+' and '-'" >&2; exit 2 ;;
   esac
   if ! printf '%s\n' "$version" |
     grep -E -q -x 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?'; then
-    echo "install-crt.sh: '$version' is not a version: write it as the tag is, v0.7.0 or v0.7.0-rc.1" >&2
+    echo "install-crt.sh: '$version' is not a version: write it as the tag is, v1.0.0 or v1.0.0-rc.1" >&2
     exit 2
   fi
   if [ -n "$source_digest" ]; then
