@@ -1,13 +1,14 @@
 /// Amazon Kinesis Data Streams, through a client that is not checked in: awsJson1_1.
 ///
 /// The client is generated first, and this file is compiled with it, which is what
-/// `scripts/integration-generated.sh` does:
+/// `scripts/integration.sh kinesis` does, in a copy of the workspace:
 ///
 ///     blood run aws.codegen.main -- add kinesis
 ///     AWS_REGION=us-east-1 blood run examples.kinesis.main
 ///
 /// It makes two streams named `blood-aws-example-kinesis-1` and `-2`, waits for them with the
-/// waiter of the model, puts three records and reads them back, lists the streams a page at a
+/// waiter of the model, waits three seconds for one of them to be gone while it is there
+/// (which has to look more than once and end as `WaiterTimeout`), puts three records and reads them back, lists the streams a page at a
 /// time, reads two failures by their codes, tries `SubscribeToShard`, deletes the streams and
 /// waits until they are gone. Point it at an emulator or at an account where that is fine.
 ///
@@ -81,12 +82,33 @@ priv fn subscribe(stream_arn: str, shard_id: str) needs { aws.kinesis.Kinesis, a
     }
 }
 
-priv fn run() needs { aws.kinesis.Kinesis, aws.Call, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn run() needs { aws.kinesis.Kinesis, aws.Call, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     // `DescribeStream` until `StreamDescription.StreamStatus` is `ACTIVE`.
     for n in 1..3 {
         aws.kinesis.waiters.stream_exists(aws.kinesis.DescribeStreamInput { stream_name: .Some(stream(n)) }, soon())?
     }
     examples.say("the waiter StreamExists saw both streams ACTIVE")
+
+    // A wait for what does not come. `StreamNotExists` waits for `ResourceNotFoundException`,
+    // and an answer that describes the stream is one it looks again after: with three seconds
+    // and a look every second, it looks more than once and ends as `WaiterTimeout`, with
+    // `ErrorKind.Wait`.
+    let before = examples.Tries.count()
+    let never = try aws.kinesis.waiters.stream_not_exists(
+        aws.kinesis.DescribeStreamInput { stream_name: .Some(stream(1)) },
+        aws.WaitOptions { max_wait_s: 3, min_delay_s: .Some(1), max_delay_s: .Some(1) },
+    )
+    let polls = examples.Tries.count() - before
+    match never {
+        .Ok(_) => fail examples.unexpected("StreamNotExists ended as if a stream that is there were gone"),
+        .Err(e) => {
+            if e.kind != .Wait || e.code != aws.error.WAITER_TIMEOUT { fail e.clone() }
+            examples.say("StreamNotExists for a stream that is there: ${e.code} after ${polls} calls, as expected: ${e.message}")
+        },
+    }
+    if polls < 2 {
+        fail examples.unexpected("StreamNotExists ran out of time after ${polls} call, and it was to look again every second for three")
+    }
 
     // The request is `POST /` with `X-Amz-Target: Kinesis_20131202.DescribeStreamSummary` and
     // `Content-Type: application/x-amz-json-1.1`.
@@ -149,7 +171,7 @@ priv fn run() needs { aws.kinesis.Kinesis, aws.Call, std.sys.Clock, std.sys.Stdi
     subscribe(summary.stream_arn, shard_id)
 }
 
-priv fn with_streams() needs { aws.kinesis.Kinesis, aws.Call, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn with_streams() needs { aws.kinesis.Kinesis, aws.Call, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     let made: Result<(), aws.Error> = try {
         for n in 1..3 {
             aws.kinesis.Kinesis.create_stream(aws.kinesis.CreateStreamInput { stream_name: stream(n), shard_count: .Some(1) })?

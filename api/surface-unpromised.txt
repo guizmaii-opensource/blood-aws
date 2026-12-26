@@ -1,0 +1,18 @@
+# Promised signatures that name a type that is not promised, known and still to be decided
+# before 1.0.0: see scripts/check-surface.sh, which prints them and fails on any other.
+# One `KIND NAME -> TYPE` a line. Promise the type, or mark the member or the type `Support.`,
+# and remove its line. The file goes when it is empty.
+field aws.Request.address -> aws.DiscoveredAddress
+field aws.Request.api -> aws.Api
+field aws.Request.bucket_region -> aws.BucketRegion
+field aws.Request.copy -> aws.PresignedCopy
+field aws.Request.session -> aws.S3ExpressSession
+fn aws.Duplex.answer -> aws.RestOutput
+fn aws.Duplex.send -> aws.EventInput
+fn aws.Events.next -> aws.EventUnion
+fn aws.Events.rest -> aws.EventUnion
+fn aws.Upload.finish -> aws.RestOutput
+op aws.Call.begin_events -> aws.EventsBegun
+op aws.Call.frame -> aws.EventChain
+op aws.Call.frame -> aws.EventFramed
+op aws.Signer.sign_event -> aws.EventSigned

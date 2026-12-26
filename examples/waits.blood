@@ -6,7 +6,11 @@
 ///
 /// Each part makes a few things, waits for them with the waiter of the model, lists them a
 /// page at a time with pages so small that there has to be more than one, deletes them and
-/// waits until they are gone. Everything is named `blood-aws-example-waits`, so point it at
+/// waits until they are gone. A waiter that is answered at its first look has waited for
+/// nothing, so each protocol with a waiter also waits, for three seconds, for something
+/// nobody made: that wait has to look more than once and end as `WaiterTimeout`. A table of
+/// DynamoDB takes a moment to be made and to go, so those waits have to look more than once
+/// too. Everything is named `blood-aws-example-waits`, so point it at
 /// an emulator (`scripts/integration.sh waits`) or at an account where that is fine. Bucket
 /// names are shared by all of AWS: against the real service name one that no bucket has,
 /// `BLOOD_AWS_EXAMPLE_BUCKET=some-name-nobody-has`.
@@ -20,6 +24,8 @@ priv const IAM_PATH: str = "/blood-aws-waits/"
 priv const TRUST: str = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
 /// The least EC2 takes as the size of a page is five, so six subnets make two pages.
 priv const SUBNETS: u64 = 6
+/// The id of a VPC nobody has.
+priv const NO_VPC: str = "vpc-0b10d0a5e0a11ce00"
 
 /// A wait of a minute at most, that looks every second or two.
 priv fn soon() -> aws.WaitOptions {
@@ -37,14 +43,31 @@ priv fn paged(what: str, found: u64, expected: u64, pages: u64) needs { std.sys.
     }
 }
 
-/// Whether `outcome` is the failure of a wait that ran out of time.
-priv fn timed_out(what: str, outcome: Result<(), aws.Error>) needs { std.sys.Stdio } fails { aws.Error } {
+/// A wait of three seconds, that looks every second: for what never comes.
+priv fn briefly() -> aws.WaitOptions {
+    aws.WaitOptions { max_wait_s: 3, min_delay_s: .Some(1), max_delay_s: .Some(1) }
+}
+
+/// Fails unless `outcome` is the failure of a wait that ran out of time, after `polls` calls
+/// of which there are two at least: the answer "not there" was one to look again after.
+priv fn timed_out(what: str, outcome: Result<(), aws.Error>, polls: u64) needs { std.sys.Stdio } fails { aws.Error } {
     match outcome {
         .Ok(_) => fail examples.unexpected("${what}: the wait ended as if it were there"),
         .Err(e) => {
             if e.kind != .Wait || e.code != aws.error.WAITER_TIMEOUT { fail e.clone() }
-            examples.say("${what}: ${e.code}, as expected: ${e.message}")
+            examples.say("${what}: ${e.code} after ${polls} calls, as expected: ${e.message}")
         },
+    }
+    if polls < 2 {
+        fail examples.unexpected("${what}: the wait ran out of time after ${polls} call, and it was to look again every second for three")
+    }
+}
+
+/// Fails unless a wait for something that takes a moment made `polls` calls, two at least.
+priv fn looked_again(what: str, polls: u64) needs { std.sys.Stdio } fails { aws.Error } {
+    examples.say("${what}: ${polls} calls")
+    if polls < 2 {
+        fail examples.unexpected("${what}: answered at the first look, so the waiter was not seen to look again")
     }
 }
 
@@ -54,10 +77,13 @@ priv fn table(n: u64) -> str {
     "${NAME}-${n}"
 }
 
-priv fn tables_run() needs { aws.dynamodb.DynamoDb, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
-    for n in 1..3 {
-        aws.dynamodb.waiters.table_exists(aws.dynamodb.DescribeTableInput { table_name: table(n) }, soon())?
-    }
+priv fn tables_run() needs { aws.dynamodb.DynamoDb, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+    // A table is CREATING for a moment (seconds at AWS, two in AWS Emulator), and the first
+    // look comes right after `CreateTable`: so the wait for the first table looks again.
+    let before = examples.Tries.count()
+    aws.dynamodb.waiters.table_exists(aws.dynamodb.DescribeTableInput { table_name: table(1) }, soon())?
+    looked_again("DynamoDB TableExists for a table just made", examples.Tries.count() - before)?
+    aws.dynamodb.waiters.table_exists(aws.dynamodb.DescribeTableInput { table_name: table(2) }, soon())?
     examples.say("DynamoDB: the waiter TableExists saw both tables ACTIVE")
 
     // The token of `ListTables` is the last name of a page.
@@ -88,7 +114,7 @@ priv fn tables_run() needs { aws.dynamodb.DynamoDb, std.sys.Clock, std.sys.Stdio
     paged("DynamoDB Scan", items, 3, scans)?
 }
 
-priv fn tables() needs { aws.dynamodb.DynamoDb, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn tables() needs { aws.dynamodb.DynamoDb, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     let made: Result<(), aws.Error> = try {
         for n in 1..3 {
             aws.dynamodb.DynamoDb.create_table(aws.dynamodb.CreateTableInput {
@@ -112,7 +138,10 @@ priv fn tables() needs { aws.dynamodb.DynamoDb, std.sys.Clock, std.sys.Stdio } f
                 if !e.is(aws.dynamodb.error.RESOURCE_NOT_FOUND_EXCEPTION) { fail e }
                 continue
             }
+            let before = examples.Tries.count()
             aws.dynamodb.waiters.table_not_exists(aws.dynamodb.DescribeTableInput { table_name: table(n) }, soon())?
+            // A table is DELETING for a moment as well.
+            looked_again("DynamoDB TableNotExists for a table just deleted", examples.Tries.count() - before)?
         }
     }
     examples.finish(outcome, gone, "the tables, and the waiter TableNotExists saw them go")?
@@ -124,7 +153,7 @@ priv fn object(n: u64) -> str {
     "waits/object ${n}.txt"
 }
 
-priv fn objects_run(bucket: str) needs { aws.s3.S3, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn objects_run(bucket: str) needs { aws.s3.S3, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     // HEAD answers with a status and no body: 200 is what `BucketExists` waits for.
     aws.s3.waiters.bucket_exists(aws.s3.HeadBucketRequest { bucket: bucket.clone() }, soon())?
     for n in 1..4 {
@@ -144,14 +173,12 @@ priv fn objects_run(bucket: str) needs { aws.s3.S3, std.sys.Clock, std.sys.Stdio
 
     // A wait for what never comes ends as `WaiterTimeout`, with `ErrorKind.Wait`: 404 is an
     // answer the waiter tries again after, until its time is up.
-    let never = try aws.s3.waiters.object_exists(
-        aws.s3.HeadObjectRequest { bucket: bucket.clone(), key: "waits/no such object" },
-        aws.WaitOptions { max_wait_s: 3, min_delay_s: .Some(1), max_delay_s: .Some(1) },
-    )
-    timed_out("S3 ObjectExists for an object that is not there", never)?
+    let before = examples.Tries.count()
+    let never = try aws.s3.waiters.object_exists(aws.s3.HeadObjectRequest { bucket: bucket.clone(), key: "waits/no such object" }, briefly())
+    timed_out("S3 ObjectExists for an object that is not there", never, examples.Tries.count() - before)?
 }
 
-priv fn objects(bucket: str, region_name: str) needs { aws.s3.S3, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn objects(bucket: str, region_name: str) needs { aws.s3.S3, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     // What follows deletes the bucket, so it has to be this run's own.
     let there = try aws.s3.S3.head_bucket(aws.s3.HeadBucketRequest { bucket: bucket.clone() })
     if there is .Ok(_) {
@@ -183,7 +210,7 @@ priv fn role(n: u64) -> str {
     "${NAME}-${n}"
 }
 
-priv fn roles_run() needs { aws.iam.Iam, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn roles_run() needs { aws.iam.Iam, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     for n in 1..3 {
         aws.iam.waiters.role_exists(aws.iam.GetRoleRequest { role_name: role(n) }, soon())?
     }
@@ -198,9 +225,15 @@ priv fn roles_run() needs { aws.iam.Iam, std.sys.Clock, std.sys.Stdio } fails { 
         found += page.roles.len()
     }
     paged("IAM ListRoles", found, 2, count)?
+
+    // The failure of awsQuery is an XML document, and its `<Code>` is what the waiter reads:
+    // `NoSuchEntity` is the one it looks again after.
+    let before = examples.Tries.count()
+    let never = try aws.iam.waiters.role_exists(aws.iam.GetRoleRequest { role_name: "${NAME}-nobody-made-it" }, briefly())
+    timed_out("IAM RoleExists for a role that is not there", never, examples.Tries.count() - before)?
 }
 
-priv fn roles() needs { aws.iam.Iam, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn roles() needs { aws.iam.Iam, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     let made: Result<(), aws.Error> = try {
         for n in 1..3 {
             let _ = aws.iam.Iam.create_role(aws.iam.CreateRoleRequest { path: .Some(IAM_PATH), role_name: role(n), assume_role_policy_document: TRUST })?
@@ -224,7 +257,7 @@ priv fn in_vpc(vpc_id: str) -> Option<Vec<aws.ec2.Filter>> {
     .Some([aws.ec2.Filter { name: .Some("vpc-id"), values: .Some([vpc_id.clone()]) }])
 }
 
-priv fn subnets_run(vpc_id: str, mut made: Vec<str>) needs { aws.ec2.Ec2, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn subnets_run(vpc_id: str, mut made: Vec<str>) needs { aws.ec2.Ec2, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     // `Vpcs[].State` of every VPC in the answer is what `VpcAvailable` reads, with JMESPath.
     aws.ec2.waiters.vpc_available(aws.ec2.DescribeVpcsRequest { vpc_ids: .Some([vpc_id.clone()]) }, soon())?
     for n in 0..SUBNETS {
@@ -242,9 +275,16 @@ priv fn subnets_run(vpc_id: str, mut made: Vec<str>) needs { aws.ec2.Ec2, std.sy
         found += (page.subnets ?? []).len()
     }
     paged("EC2 DescribeSubnets", found, SUBNETS, count)?
+
+    // The failure of ec2Query is `<Response><Errors><Error><Code>`, and that code is what the
+    // waiter reads: `InvalidVpcID.NotFound` is the one `VpcExists` looks again after. The id
+    // is written as EC2 writes them, and no VPC has it.
+    let before = examples.Tries.count()
+    let never = try aws.ec2.waiters.vpc_exists(aws.ec2.DescribeVpcsRequest { vpc_ids: .Some([NO_VPC]) }, briefly())
+    timed_out("EC2 VpcExists for a VPC that is not there", never, examples.Tries.count() - before)?
 }
 
-priv fn subnets() needs { aws.ec2.Ec2, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn subnets() needs { aws.ec2.Ec2, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     let vpc = aws.ec2.Ec2.create_vpc(aws.ec2.CreateVpcRequest { cidr_block: .Some("10.0.0.0/16") })?.vpc ?? aws.ec2.Vpc {}
     let vpc_id = vpc.vpc_id ?? ""
     let made: Vec<str> = []
@@ -329,7 +369,7 @@ priv fn groups() needs { aws.scheduler.Scheduler, std.sys.Stdio } fails { aws.Er
 
 /// Every part runs, whatever the one before it came to, so that one run says of each
 /// protocol whether its pages and its waiters work. The first failure is the one reported.
-priv fn run(bucket: str, region_name: str) needs { aws.dynamodb.DynamoDb, aws.s3.S3, aws.iam.Iam, aws.ec2.Ec2, aws.eventbridgev2.EventBridgeV2, aws.scheduler.Scheduler, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn run(bucket: str, region_name: str) needs { aws.dynamodb.DynamoDb, aws.s3.S3, aws.iam.Iam, aws.ec2.Ec2, aws.eventbridgev2.EventBridgeV2, aws.scheduler.Scheduler, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
     let parts: Vec<(str, Result<(), aws.Error>)> = []
     examples.say("== DynamoDB (awsJson1_0)")
     parts.push(("DynamoDB", try tables()))

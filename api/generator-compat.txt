@@ -1,11 +1,26 @@
 # The releases whose generator the runtime still has to serve: one tag a line.
 #
-# Within a major version the runtime keeps compiling what the generator of any earlier
-# release of that major wrote, because `scripts/add-client.sh` writes generated code into a
-# user's project, and that code is not generated again when the user moves to a newer
-# runtime. CI checks it (the job "Clients written by an earlier generator still build",
-# scripts/check-generator-compat.sh): for each tag below it builds that release's generator,
-# generates clients with it, and type-checks them against the runtime of this checkout.
+# The rule: within a major version, what generated code uses of the runtime only grows.
+# `scripts/add-client.sh` writes generated code into a user's project, and that code is not
+# generated again when the user moves to a newer runtime. So everything a generator of this
+# major has ever written a call to or an attribute for stays, with the signature and the
+# meaning it had: the functions and types of `aws.internal`, the derive attributes
+# (`@aws.api`, `@aws.op`, `@aws.Http`, `@aws.Xml`, `@aws.Query`, `@aws.Cbor`) with every key
+# and value they take, the traits those derive, and the items of the Support namespaces
+# generated code names (`aws.xml`, `aws.query`, `aws.cbor`, `aws.jmespath`, `aws.eventstream`,
+# `aws.rules`). A new generator may use something new, which is then added beside the old;
+# nothing an earlier generator used is renamed, removed or given another signature before the
+# next major. This is narrower than "Support may change in a minor version", which holds for
+# the rest of `aws.internal` and of the Support namespaces: what no generator of this major
+# ever wrote.
+#
+# CI checks it (the job "Clients written by an earlier generator still build",
+# scripts/check-generator-compat.sh): for each tag below, and for the commit under test, it
+# builds that generator, generates clients with it, and type-checks them against the runtime
+# of this checkout. The clients it generates are chosen so that together they use every such
+# name (`scripts/check-generator-compat.sh --coverage`, run in the job "Generate every
+# client"). It also compares the clients checked in at each tag with those of this checkout
+# (scripts/check-models-update.sh): a patch release may only add to them.
 #
 # It is empty until there is a release to be compatible with. Add `v1.0.0` in the change that
 # follows its release, and every later minor's tag in the change that follows that one. At

@@ -14,25 +14,39 @@
 # written by the same generator: a generator that names things differently is a change of the
 # generator, not of the models, and every renamed declaration would be reported here.
 #
-# It compares the public declarations: structures and their members, enums and their
-# variants, constants, the operations of the service, and functions. The exit status is the
+# It compares the public declarations as scripts/check-surface.sh writes them (the reader is
+# the same, scripts/blood_decls.py): types with their modifiers (`linear`, `shareable`) and
+# their `@derive` lists, the implementations of traits, members with their type and their
+# default, variants with what they hold, constants with their type and their value (the value
+# of an enum's constant is what goes on the wire), the operations of the service and the
+# functions with their whole signature, `needs` and `fails` included. The exit status is the
 # answer:
 #
 #   0  nothing changed, or the update only adds: a patch release may carry it.
-#        Adding is: a package, a type, a constant, a function, an operation of a service
-#        (every operation has a default body, so a layer that does not write it still
-#        builds), a member with a default (a literal that leaves it out still builds), a
-#        variant of an enum (the rule is to match with a `_` arm).
+#        Adding is: a package; a type; a constant; a function; an operation of a service that
+#        has a default body (a layer that does not write it still builds); a member with a
+#        default, which an optional member always has (a literal that leaves it out still
+#        builds); a variant of a union or of `error.Modeled` (the rule is to match with a `_`
+#        arm); a derived trait or an implementation of a trait; a default or a default body
+#        where there was none.
 #   1  the update changes or removes something a program may name: it needs a minor release,
 #      and its notes list every line this prints under "Changes or removes".
-#        That is: a package, type, member, variant, constant, operation or function that
-#        went; a member whose type changed (required to optional included); a member that
-#        lost its default or came without one; an operation or function whose signature
-#        changed.
-#   2  it could not compare: a directory is missing or holds no generated package.
+#        That is everything else: a package, type, member, variant, constant, operation,
+#        function, derived trait or implementation that went; a member whose type changed
+#        (required to optional included), that lost its default or whose default changed; a
+#        member that came without a default, which is what a new required member of an input
+#        is; a variant that holds another type; a constant whose type or value changed; a type
+#        that became `linear` or a service that is no longer `shareable`; an operation that
+#        came without a default body; an operation or function whose signature changed, its
+#        `needs` and its `fails` in either direction included.
+#   2  it could not compare: a directory is missing or holds no generated package, or a
+#      source is not what the reader knows.
 #
-# It reads the sources and builds nothing. It needs python3. CI does not run it: it is run by
-# hand when the pinned models move (codegen/index.blood), before the release is cut.
+# It reads the sources and builds nothing. It needs python3. CI runs --self-test, and, for
+# each release listed in api/generator-compat.txt, compares the checked-in clients of that
+# release with those of the commit under test (the job "Clients written by an earlier
+# generator still build"). When the pinned models move (codegen/index.blood) it is run by
+# hand on every client, before the release is cut.
 set -eu
 
 usage() {
@@ -54,9 +68,11 @@ if [ "${1:-}" = --self-test ]; then
     cat >"$dir/old/aws/demo/types.blood" <<'BLOOD'
 namespace aws.demo
 
+@derive(Eq, Default)
 pub struct PutInput {
     pub name: str
     pub tag: Option<str> = .None
+    pub limit: i32 = 10
 }
 
 pub struct PutOutput {
@@ -78,11 +94,14 @@ pub const Mode.FAST: Mode = Mode { value: "FAST" }
 pub fn Shape.area(s: Shape) -> u32 {
     0
 }
+
+pub fn wait(input: PutInput) needs { Demo } fails { aws.Error } {
+}
 BLOOD
     cat >"$dir/old/aws/demo/service.blood" <<'BLOOD'
 namespace aws.demo
 
-pub service Demo {
+pub shareable service Demo {
     fn put(input: PutInput) -> PutOutput fails { aws.Error } { fail aws.internal.not_provided("aws.demo.Demo.put") }
     fn drop(input: PutInput) fails { aws.Error } { fail aws.internal.not_provided("aws.demo.Demo.drop") }
 }
@@ -90,9 +109,11 @@ BLOOD
     cat >"$dir/adds/aws/demo/types.blood" <<'BLOOD'
 namespace aws.demo
 
+@derive(Eq, Default)
 pub struct PutInput {
     pub name: str
     pub tag: Option<str> = .None
+    pub limit: i32 = 10
     pub colour: Option<str> = .None
 }
 
@@ -125,11 +146,17 @@ pub fn Shape.area(s: Shape) -> u32 {
 pub fn Shape.sides(s: Shape) -> u32 {
     0
 }
+
+pub fn wait(input: PutInput) needs { Demo } fails { aws.Error } {
+}
+
+impl std.Json for Mode {
+}
 BLOOD
     cat >"$dir/adds/aws/demo/service.blood" <<'BLOOD'
 namespace aws.demo
 
-pub service Demo {
+pub shareable service Demo {
     fn put(input: PutInput) -> PutOutput fails { aws.Error } { fail aws.internal.not_provided("aws.demo.Demo.put") }
     fn drop(input: PutInput) fails { aws.Error } { fail aws.internal.not_provided("aws.demo.Demo.drop") }
     fn list(input: PutInput) -> PutOutput fails { aws.Error } { fail aws.internal.not_provided("aws.demo.Demo.list") }
@@ -145,8 +172,10 @@ BLOOD
     cat >"$dir/changes/aws/demo/types.blood" <<'BLOOD'
 namespace aws.demo
 
+@derive(Eq, Default)
 pub struct PutInput {
     pub name: Option<str> = .None
+    pub limit: i32 = 10
     pub size: u64
 }
 
@@ -166,31 +195,55 @@ pub struct Mode {
 pub fn Shape.area(s: Shape, scale: u32) -> u32 {
     0
 }
+
+pub fn wait(input: PutInput) needs { Demo } fails { aws.Error } {
+}
 BLOOD
     cat >"$dir/changes/aws/demo/service.blood" <<'BLOOD'
 namespace aws.demo
 
-pub service Demo {
+pub shareable service Demo {
     fn put(input: PutInput) -> PutResult fails { aws.Error } { fail aws.internal.not_provided("aws.demo.Demo.put") }
 }
 BLOOD
     failed=0
+    compared=0
     expect() {
         # expect STATUS OLD NEW TEXT...: the status, and every TEXT is a line of the output.
         want=$1 old=$2 new=$3
         shift 3
         status=0
+        compared=$((compared + 1))
         "$self" --adds "$dir/$old" "$dir/$new" >"$dir/out" 2>&1 || status=$?
         if [ "$status" -ne "$want" ]; then
             echo "self-test: $old -> $new ended with $status, not $want" >&2
+            sed 's/^/    /' "$dir/out" >&2
             failed=1
         fi
         for text in "$@"; do
             if ! grep -qxF -- "$text" "$dir/out"; then
                 echo "self-test: $old -> $new does not say: $text" >&2
+                sed 's/^/    /' "$dir/out" >&2
                 failed=1
             fi
         done
+    }
+    change() {
+        # change STATUS FILE SED TEXT: the old tree with one thing changed in FILE, which has
+        # to be said by the line TEXT, alone.
+        want=$1 file=$2 script=$3 text=$4
+        rm -rf "$dir/one"
+        cp -R "$dir/old" "$dir/one"
+        sed "$script" "$dir/old/aws/demo/$file" >"$dir/one/aws/demo/$file"
+        if cmp -s "$dir/old/aws/demo/$file" "$dir/one/aws/demo/$file"; then
+            echo "self-test: '$script' changes nothing in $file" >&2
+            failed=1
+        fi
+        if [ "$want" -eq 1 ]; then
+            expect 1 old one "$text" 'The update changes or removes 1 declaration: it needs a minor release, and its notes list them.'
+        else
+            expect 0 old one "$text" 'ok: the update only adds (1 addition): a patch release may carry it'
+        fi
     }
     expect 0 old old 'ok: nothing changed in 1 package'
     expect 0 old adds \
@@ -201,7 +254,8 @@ BLOOD
         '  new constant: aws.demo.Mode.SLOW' \
         '  new operation: aws.demo.Demo.list' \
         '  new function: aws.demo.Shape.sides' \
-        'ok: the update only adds (7 additions): a patch release may carry it'
+        '  new implementation: std.Json for aws.demo.Mode' \
+        'ok: the update only adds (8 additions): a patch release may carry it'
     expect 1 old changes \
         '  type removed: aws.demo.PutOutput' \
         '  member removed: aws.demo.PutInput.tag' \
@@ -210,13 +264,61 @@ BLOOD
         '  variant removed: aws.demo.Shape.Square' \
         '  constant removed: aws.demo.Mode.FAST' \
         '  operation removed: aws.demo.Demo.drop' \
-        '  operation changed: aws.demo.Demo.put: (input: PutInput) -> PutOutput  =>  (input: PutInput) -> PutResult' \
+        '  operation changed: aws.demo.Demo.put: (input: PutInput) -> PutOutput fails { aws.Error } { .. }  =>  (input: PutInput) -> PutResult fails { aws.Error } { .. }' \
         '  function changed: aws.demo.Shape.area: (s: Shape) -> u32  =>  (s: Shape, scale: u32) -> u32' \
         'The update changes or removes 9 declarations: it needs a minor release, and its notes list them.'
     expect 1 adds old '  package removed: aws.extra'
     expect 2 old missing
+    # One change at a time. What a variant holds.
+    change 1 types.blood 's/Circle(u32)/Circle(str)/' \
+        '  variant changed: aws.demo.Shape.Circle: (u32)  =>  (str)'
+    # Modifiers and derived traits.
+    change 1 types.blood 's/^pub struct PutOutput/pub linear struct PutOutput/' \
+        '  type changed: struct aws.demo.PutOutput  =>  linear struct aws.demo.PutOutput'
+    change 1 types.blood 's/@derive(Eq, Default)/@derive(Default)/' \
+        '  derived trait removed: aws.demo.PutInput: Eq'
+    change 1 types.blood 's/@derive(Eq, Default)/@derive(Eq)/' \
+        '  derived trait removed: aws.demo.PutInput: Default'
+    change 0 types.blood 's/@derive(Eq, Default)/@derive(Eq, Default, Copy)/' \
+        '  new derived trait: aws.demo.PutInput: Copy'
+    change 1 service.blood 's/pub shareable service/pub service/' \
+        '  type changed: shareable service aws.demo.Demo  =>  service aws.demo.Demo'
+    # Values and types of constants, defaults of members.
+    change 1 types.blood 's/value: "FAST"/value: "Fast"/' \
+        '  constant changed: aws.demo.Mode.FAST: Mode = Mode { value: "FAST" }  =>  Mode = Mode { value: "Fast" }'
+    change 1 types.blood 's/FAST: Mode = Mode {/FAST: Kind = Mode {/' \
+        '  constant changed: aws.demo.Mode.FAST: Mode = Mode { value: "FAST" }  =>  Kind = Mode { value: "FAST" }'
+    change 1 types.blood 's/pub limit: i32 = 10/pub limit: i32 = 20/' \
+        '  default of a member changed: aws.demo.PutInput.limit: 10  =>  20'
+    change 1 types.blood 's/pub limit: i32 = 10/pub limit: i32/' \
+        '  member lost its default: aws.demo.PutInput.limit'
+    change 0 types.blood 's/    pub name: str$/    pub name: str = ""/' \
+        '  member gained a default: aws.demo.PutInput.name'
+    change 1 types.blood 's/pub limit: i32 = 10/pub limit: i64 = 10/' \
+        '  member changed type: aws.demo.PutInput.limit: i32  =>  i64'
+    change 1 types.blood 's/pub id: Option<str> = .None/pub id: str/' \
+        '  optional member became required: aws.demo.PutOutput.id: str'
+    # What functions and operations need, and how they fail.
+    change 1 types.blood 's/needs { Demo } fails/needs { Demo, std.sys.Clock } fails/' \
+        '  function changed: aws.demo.wait: (input: PutInput) needs { Demo } fails { aws.Error }  =>  (input: PutInput) needs { Demo, std.sys.Clock } fails { aws.Error }'
+    change 1 types.blood 's/^pub fn Shape.area(s: Shape) -> u32 {/pub fn Shape.area(s: Shape) -> u32 needs { Demo } {/' \
+        '  function changed: aws.demo.Shape.area: (s: Shape) -> u32  =>  (s: Shape) -> u32 needs { Demo }'
+    change 1 service.blood 's/fn drop(input: PutInput) fails/fn drop(input: PutInput) needs { std.sys.Clock } fails/' \
+        '  operation changed: aws.demo.Demo.drop: (input: PutInput) fails { aws.Error } { .. }  =>  (input: PutInput) needs { std.sys.Clock } fails { aws.Error } { .. }'
+    change 1 service.blood 's/fn drop(input: PutInput) fails { aws.Error }/fn drop(input: PutInput) fails { aws.Error, std.os.Errno }/' \
+        '  operation changed: aws.demo.Demo.drop: (input: PutInput) fails { aws.Error } { .. }  =>  (input: PutInput) fails { aws.Error, std.os.Errno } { .. }'
+    # An operation without a default body breaks every layer of the service.
+    change 1 service.blood 's/^    fn drop\(.*\)$/    fn drop\1\
+    fn stop(input: PutInput) fails { aws.Error }/' \
+        '  new operation without a default body: aws.demo.Demo.stop(input: PutInput) fails { aws.Error }'
+    change 1 service.blood 's/^    fn drop(input: PutInput) fails { aws.Error } {.*$/    fn drop(input: PutInput) fails { aws.Error }/' \
+        '  operation changed: aws.demo.Demo.drop: (input: PutInput) fails { aws.Error } { .. }  =>  (input: PutInput) fails { aws.Error }'
+    # A member that is private and has no default: no literal of the structure builds.
+    change 1 types.blood 's/^    pub id: Option<str> = .None$/&\
+    priv spare: u64/' \
+        '  structure gained a private member without a default: aws.demo.PutOutput'
     [ "$failed" -eq 0 ] || exit 1
-    echo "ok: check-models-update.sh tells additions from changes (5 comparisons)"
+    echo "ok: check-models-update.sh tells additions from changes ($compared comparisons)"
     exit 0
 fi
 if [ "${1:-}" = --adds ]; then
@@ -228,8 +330,22 @@ for dir in "$1" "$2"; do
     [ -d "$dir/aws" ] || { echo "check-models-update.sh: no generated packages at $dir (no aws/ in it)" >&2; exit 2; }
 done
 
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+LC_ALL=C
+PYTHONUTF8=1
+PYTHONDONTWRITEBYTECODE=1
+PYTHONPATH=$here
+export LC_ALL PYTHONUTF8 PYTHONDONTWRITEBYTECODE PYTHONPATH
+
 ADDS=$adds python3 - "$1" "$2" <<'PY'
 import collections, os, re, sys
+
+from blood_decls import Unreadable, parts_of, surface
+
+TYPES = ('struct', 'enum', 'trait', 'service')
+WORD = {'field': 'member', 'variant': 'variant', 'const': 'constant', 'op': 'operation', 'fn': 'function',
+        'layer': 'layer', 'bundle': 'bundle', 'derive': 'derived trait', 'impl': 'implementation',
+        'member': 'member of a trait or service'}
 
 
 def packages(root):
@@ -238,127 +354,85 @@ def packages(root):
             if os.path.isfile(os.path.join(base, d, 'service.blood'))}
 
 
-class Surface:
-    def __init__(self):
-        self.structs = {}    # type -> {member: (type, has a default)}
-        self.enums = {}      # type -> {variant}
-        self.consts = set()
-        self.ops = {}        # Service.operation -> (parameters, result)
-        self.fns = {}        # function -> (parameters, result)
+def rest(line, name):
+    """What a line says after the name of its declaration."""
+    return line[line.index(name) + len(name):].lstrip(': ') if name else line
 
 
-def surface(directory):
-    s = Surface()
-    for name in sorted(os.listdir(directory)):
-        if not name.endswith('.blood') or name.endswith('_tests.blood') or name == 'package.blood':
-            continue
-        current = None
-        kind = None
-        namespace = ''
-        for line in open(os.path.join(directory, name), encoding='utf8'):
-            line = line.rstrip('\n')
-            m = re.match(r'namespace (\S+)', line)
-            if m:
-                namespace = m.group(1)
-                continue
-            m = re.match(r'pub (?:linear )?struct (\w+)', line)
-            if m:
-                current, kind = f'{namespace}.{m.group(1)}', 'struct'
-                s.structs[current] = {}
-                if line.endswith('}'):
-                    current = kind = None
-                continue
-            m = re.match(r'pub enum (\w+)', line)
-            if m:
-                current, kind = f'{namespace}.{m.group(1)}', 'enum'
-                s.enums[current] = set()
-                continue
-            m = re.match(r'pub (?:shareable )?service (\w+)', line)
-            if m:
-                current, kind = f'{namespace}.{m.group(1)}', 'service'
-                continue
-            if line == '}':
-                current = kind = None
-                continue
-            if kind == 'struct':
-                m = re.match(r'    pub (?:r#)?(\w+): (.*?)( = .*)?$', line)
-                if m:
-                    s.structs[current][m.group(1)] = (m.group(2), m.group(3) is not None)
-            elif kind == 'enum':
-                m = re.match(r'    (\w+)', line)
-                if m:
-                    s.enums[current].add(m.group(1))
-            elif kind == 'service':
-                m = re.match(r'    fn (?:r#)?(\w+)\((.*?)\)(?: -> (.*?))?(?: needs \{.*?\})? fails', line)
-                if m:
-                    s.ops[f'{current}.{m.group(1)}'] = (m.group(2), m.group(3) or '()')
-            m = re.match(r'pub const ([\w.]+):', line)
-            if m:
-                s.consts.add(f'{namespace}.{m.group(1)}')
-            m = re.match(r'pub fn (?:r#)?([\w.]+)((?:<[^(]*>)?\(.*\))(?: -> (.*?))?(?: needs| fails| \{)', line)
-            if m:
-                s.fns[f'{namespace}.{m.group(1)}'] = (m.group(2)[1:-1] if m.group(2).startswith('(') else m.group(2), m.group(3) or '()')
-    return s
+def owner_of(kind, name, line):
+    """The type a line belongs to: the lines of a type that came or went are said with it."""
+    if kind in ('field', 'variant', 'op', 'const', 'fn', 'layer'):
+        return name.rsplit('.', 1)[0]
+    if kind == 'impl':
+        return re.match(r'[\w.]+', line.rsplit(' for ', 1)[1]).group(0)
+    return name
 
 
 def compare(old, new, adds, breaks):
-    for t, members in old.structs.items():
-        if t not in new.structs:
-            breaks['type removed'].append(t)
+    before = {parts_of(line)[2]: line for line in old}
+    after = {parts_of(line)[2]: line for line in new}
+    types = lambda lines: {parts_of(line)[1] for line in lines if parts_of(line)[0] in TYPES}
+    gone, fresh = types(old) - types(new), types(new) - types(old)
+    for key in sorted(set(before) | set(after)):
+        was, now = before.get(key), after.get(key)
+        if was == now:
             continue
-        now = new.structs[t]
-        for member, (ty, default) in members.items():
-            if member not in now:
-                breaks['member removed'].append(f'{t}.{member}')
-                continue
-            new_ty, new_default = now[member]
-            if new_ty != ty:
+        kind, name, _ = parts_of(was or now)
+        shown = name if kind != 'impl' else (was or now)[len('impl '):]
+        if kind == 'derive':
+            shown = (was or now)[len('derive '):]
+        word = WORD.get(kind, kind)
+        if was and now:
+            a, b = rest(was, name), rest(now, name)
+            if kind in TYPES:
+                breaks['type changed'].append(f'{was}  =>  {now}')
+            elif kind == 'field':
+                (ty, _, default), (new_ty, _, new_default) = a.partition(' = '), b.partition(' = ')
                 if new_ty == f'Option<{ty}>':
-                    breaks['required member became optional'].append(f'{t}.{member}: {ty}')
+                    breaks['required member became optional'].append(f'{name}: {ty}')
                 elif ty == f'Option<{new_ty}>':
-                    breaks['optional member became required'].append(f'{t}.{member}: {new_ty}')
+                    breaks['optional member became required'].append(f'{name}: {new_ty}')
+                elif new_ty != ty:
+                    breaks['member changed type'].append(f'{name}: {ty}  =>  {new_ty}')
+                elif default and not new_default:
+                    breaks['member lost its default'].append(name)
+                elif new_default and not default:
+                    adds['member gained a default'].append(name)
                 else:
-                    breaks['member changed type'].append(f'{t}.{member}: {ty}  =>  {new_ty}')
-            elif default and not new_default:
-                breaks['member lost its default'].append(f'{t}.{member}')
-        for member, (ty, default) in now.items():
-            if member not in members:
-                if default:
-                    adds['new member with a default'].append(f'{t}.{member}')
+                    breaks['default of a member changed'].append(f'{name}: {default}  =>  {new_default}')
+            elif kind == 'op' and b == a + ' { .. }':
+                adds['operation gained a default body'].append(name)
+            elif kind == 'private':
+                continue
+            else:
+                breaks[f'{word} changed'].append(f'{name}: {a}  =>  {b}')
+        elif was:
+            if kind in TYPES:
+                breaks['type removed'].append(name)
+            elif owner_of(kind, name, was) in gone:
+                continue
+            elif kind == 'private':
+                adds['structure lost its private members without a default'].append(name)
+            else:
+                breaks[f'{word} removed'].append(shown)
+        else:
+            if kind in TYPES:
+                adds['new type'].append(name)
+            elif owner_of(kind, name, now) in fresh:
+                continue
+            elif kind == 'field':
+                if ' = ' in now:
+                    adds['new member with a default'].append(name)
                 else:
-                    breaks['new member without a default'].append(f'{t}.{member}: {ty}')
-    for t in new.structs:
-        if t not in old.structs:
-            adds['new type'].append(t)
-    for e, variants in old.enums.items():
-        if e not in new.enums:
-            breaks['type removed'].append(e)
-            continue
-        for v in sorted(variants - new.enums[e]):
-            breaks['variant removed'].append(f'{e}.{v}')
-        for v in sorted(new.enums[e] - variants):
-            adds['new variant'].append(f'{e}.{v}')
-    for e in new.enums:
-        if e not in old.enums:
-            adds['new type'].append(e)
-    for c in sorted(old.consts - new.consts):
-        # The constants of a type that went are said with the type.
-        owner = c.rsplit('.', 1)[0]
-        if owner in old.structs and owner not in new.structs:
-            continue
-        breaks['constant removed'].append(c)
-    for c in sorted(new.consts - old.consts):
-        adds['new constant'].append(c)
-    for table, what in ((lambda x: x.ops, 'operation'), (lambda x: x.fns, 'function')):
-        before, after = table(old), table(new)
-        for name, sig in before.items():
-            if name not in after:
-                breaks[f'{what} removed'].append(name)
-            elif after[name] != sig:
-                breaks[f'{what} changed'].append(f'{name}: ({sig[0]}) -> {sig[1]}  =>  ({after[name][0]}) -> {after[name][1]}')
-        for name in after:
-            if name not in before:
-                adds[f'new {what}'].append(name)
+                    breaks['new member without a default'].append(f'{name}: {rest(now, name)}')
+            elif kind == 'op' and not now.endswith(' { .. }'):
+                breaks['new operation without a default body'].append(f'{name}{rest(now, name)}')
+            elif kind == 'private':
+                breaks['structure gained a private member without a default'].append(name)
+            elif kind in ('support', 'member'):
+                breaks[f'new {word}'].append(now)
+            else:
+                adds[f'new {word}'].append(shown)
 
 
 old_root, new_root = sys.argv[1], sys.argv[2]
@@ -378,7 +452,12 @@ for name in new_packages:
         adds['new package'].append(f'aws.{name}')
 for name in old_packages:
     if name in new_packages:
-        compare(surface(old_packages[name]), surface(new_packages[name]), adds, breaks)
+        try:
+            compare(surface(old_packages[name], ('*.blood',), promise=False)[0],
+                    surface(new_packages[name], ('*.blood',), promise=False)[0], adds, breaks)
+        except Unreadable as e:
+            sys.stderr.write(f'check-models-update.sh: aws/{name}: {e}\n')
+            sys.exit(2)
 
 added = sum(len(v) for v in adds.values())
 broken = sum(len(v) for v in breaks.values())

@@ -4,13 +4,16 @@
 ///
 /// It makes a role and a function named `blood-aws-example-lambda`, waits for the function
 /// with the waiter of the model, invokes it, reads the same answer as a stream of events,
-/// lists the functions a page at a time, then leaves the function no concurrency at all, so
+/// makes a second function, `blood-aws-example-lambda-2`, so that the functions, listed one
+/// to a page, come in two pages at least, then leaves the function no concurrency at all, so
 /// that Lambda answers every `Invoke` with 429 `TooManyRequestsException`: the retry layer
-/// sends the call three times and gives up. It deletes the function and the role. Point it at
+/// sends the call three times and gives up. It deletes the functions and the role. Point it at
 /// an emulator (`scripts/integration.sh lambda`) or at an account where that is fine.
 namespace examples.lambda
 
 priv const NAME: str = "blood-aws-example-lambda"
+/// A second function, which is only listed.
+priv const SECOND: str = "blood-aws-example-lambda-2"
 priv const TRUST: str = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
 /// A zip archive of one file, `index.py`:
 ///
@@ -92,18 +95,21 @@ priv fn run() needs { aws.lambda.Lambda, aws.Call, examples.Tries, std.sys.Clock
     if !complete { fail examples.unexpected("InvokeWithResponseStream ended without its InvokeComplete event") }
     echoed("InvokeWithResponseStream, in ${pieces} pieces", std.text.from_utf8_lossy(streamed))?
 
-    // `Marker` in the query string, `NextMarker` in the answer.
-    let listed = false
+    // `Marker` in the query string, `NextMarker` in the answer. There are two functions and
+    // a page has one, so the second is only found by going on from the `NextMarker` of a page.
+    let listed: u64 = 0
     let count: u64 = 0
     let pages = aws.Pages.new(aws.lambda.ListFunctionsRequest { max_items: .Some(1) })
     while aws.lambda.pages.list_functions(mut pages)? is .Some(page) {
         count += 1
         for function in page.functions ?? [] {
-            if (function.function_name ?? "") == NAME { listed = true }
+            let name = function.function_name ?? ""
+            if name == NAME || name == SECOND { listed += 1 }
         }
     }
-    examples.say("ListFunctions: ${count} pages")
-    if !listed { fail examples.unexpected("the function is not among those listed") }
+    examples.say("ListFunctions: ${listed} of this example's functions in ${count} pages")
+    if listed != 2 { fail examples.unexpected("two functions were made, and ${listed} of them are among those listed in ${count} pages") }
+    if count < 2 { fail examples.unexpected("two functions came in ${count} page of one at most: the list was not cut, or not gone on with") }
 
     // No concurrency: Lambda throttles every invocation, which is a failure the retry layer
     // sends again. It gives up at the third try and hands the last answer over.
@@ -147,21 +153,38 @@ priv fn gone(deleted: Result<aws.lambda.DeleteFunctionResponse, aws.Error>, trie
     }
 }
 
-priv fn with_function(role_arn: str) needs { aws.lambda.Lambda, aws.Call, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn create(name: str, role_arn: str) needs { aws.lambda.Lambda, std.sys.Stdio } fails { aws.Error } {
     let created = aws.lambda.Lambda.create_function(aws.lambda.CreateFunctionRequest {
-        function_name: NAME,
+        function_name: name.clone(),
         runtime: .Some(aws.lambda.Runtime.PYTHON313),
         role: role_arn.clone(),
         handler: .Some("index.handler"),
         code: aws.lambda.FunctionCode { zip_file: .Some(package()?) },
     })?
     examples.say("created ${created.function_arn ?? "?"}")
+}
 
-    let outcome = try run()
+/// Deletes the function `name`, and says what that came to: see `gone`.
+priv fn delete(name: str) -> Result<(), aws.Error> needs { aws.lambda.Lambda, examples.Tries, std.sys.Stdio } {
     let before = examples.Tries.count()
-    let deleted = try aws.lambda.Lambda.delete_function(aws.lambda.DeleteFunctionRequest { function_name: NAME })
-    let tries = examples.Tries.count() - before
-    examples.finish(outcome, gone(deleted, tries), "the function")?
+    let deleted = try aws.lambda.Lambda.delete_function(aws.lambda.DeleteFunctionRequest { function_name: name.clone() })
+    gone(deleted, examples.Tries.count() - before)
+}
+
+priv fn with_function(role_arn: str) needs { aws.lambda.Lambda, aws.Call, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+    create(NAME, role_arn)?
+    // The second function is made, and whatever comes of that, the first is deleted.
+    let second = try create(SECOND, role_arn)
+    let outcome: Result<(), aws.Error> = if second is .Ok(_) { try run() } else { second }
+    // A second function that was not made is not there to delete, and that is no failure.
+    let other = delete(SECOND)
+    let other: Result<(), aws.Error> = match other {
+        .Ok(_) => .Ok(()),
+        .Err(e) => if e.is(aws.lambda.error.RESOURCE_NOT_FOUND_EXCEPTION) { .Ok(()) } else { .Err(e.clone()) },
+    }
+    let first = delete(NAME)
+    let deleted: Result<(), aws.Error> = if first is .Ok(_) { other } else { first }
+    examples.finish(outcome, deleted, "the functions")?
 }
 
 priv fn with_role() needs { aws.lambda.Lambda, aws.iam.Iam, aws.Call, examples.Tries, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {

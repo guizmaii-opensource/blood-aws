@@ -16,10 +16,14 @@
 #
 # Three of the names stand for more than `blood run`:
 #
-#   - kinesis is no checked-in example: its client is not checked in. The script generates
-#     the client into aws/kinesis the way from a clone, `blood run aws.codegen.main -- add
-#     kinesis`, which downloads one model from GitHub, puts scripts/emulator/kinesis.blood
-#     among the examples for the time of the run, and takes both away again.
+#   - kinesis is no checked-in example: its client is not checked in. The script copies the
+#     workspace (workspace.blood, aws, codegen, conformance, examples) into its temporary
+#     directory, generates the client there the way from a clone, `blood run aws.codegen.main
+#     -- add kinesis`, which downloads one model from GitHub, puts scripts/emulator/kinesis.blood
+#     among the examples of the copy and runs it. It is a copy, not the clone with a clean-up
+#     afterwards, because no clean-up runs when the script is killed outright: the clone
+#     would keep aws/kinesis, examples/kinesis.blood and a changed examples/package.blood.
+#     The price is one build of the examples away from the clone's cache.
 #   - s3checks is followed by curl: the example writes presigned URLs as files of curl
 #     options, curl puts an object with one and reads it back with another, and a URL that was
 #     good for one second has to be refused.
@@ -27,8 +31,11 @@
 #     DeleteFunction in a way the HTTP client of the examples refuses as a protocol error, so
 #     the script makes a second function with the AWS CLI, deletes it with curl, which signs
 #     the request itself, and prints the head of the answer and what follows it. A 204 that
-#     announces a body is the emulator's doing, and is said; an answer with nothing wrong in
-#     it would make the refusal the client's, and fails the run.
+#     announces a body is the emulator's doing, and is said. The run fails only when the
+#     example met the transport error and curl's answer has nothing wrong in it: the refusal
+#     is then the client's. When the example met no error and the answer is clean, the
+#     emulator no longer does it, which is said too, and the run passes: the example's
+#     allowance for it, and this look, can then go.
 #   - session is followed by the container credentials of the default chain: the script asks
 #     the emulator's STS for session credentials with the AWS CLI, serves them on
 #     $AWS_EMULATOR_CREDENTIALS_PORT (default 9298) the way a container agent does, and runs
@@ -39,6 +46,23 @@
 # session examples, python3 for the lambda and session examples, blood on PATH or in ~/.blood/bin, and the CRT
 # built by scripts/build-crt.sh. The emulator runs for the duration of the script, on
 # $AWS_EMULATOR_PORT (default 9297), with its telemetry off.
+#
+# Nothing of the caller's AWS configuration reaches the examples. The script sets AWS_REGION,
+# AWS_ENDPOINT_URL, AWS_CA_BUNDLE, AWS_SHARED_CREDENTIALS_FILE and AWS_CONFIG_FILE to the
+# emulator's, and unsets: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN,
+# AWS_SECURITY_TOKEN, AWS_CREDENTIAL_EXPIRATION, AWS_ACCOUNT_ID, AWS_PROFILE,
+# AWS_DEFAULT_PROFILE, AWS_DEFAULT_REGION, AWS_WEB_IDENTITY_TOKEN_FILE, AWS_ROLE_ARN,
+# AWS_ROLE_SESSION_NAME, AWS_EC2_METADATA_DISABLED, AWS_EC2_METADATA_SERVICE_ENDPOINT,
+# AWS_LOGIN_CACHE_DIRECTORY, AWS_USE_FIPS_ENDPOINT, AWS_USE_DUALSTACK_ENDPOINT,
+# AWS_IGNORE_CONFIGURED_ENDPOINT_URLS, AWS_ENDPOINT_DISCOVERY_ENABLED,
+# AWS_ACCOUNT_ID_ENDPOINT_MODE, AWS_STS_REGIONAL_ENDPOINTS,
+# AWS_S3_US_EAST_1_REGIONAL_ENDPOINT, AWS_S3_USE_ARN_REGION,
+# AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS, AWS_S3_DISABLE_EXPRESS_SESSION_AUTH,
+# AWS_SIGV4A_SIGNING_REGION_SET, AWS_REQUEST_CHECKSUM_CALCULATION,
+# AWS_RESPONSE_CHECKSUM_VALIDATION, AWS_RETRY_MODE, AWS_MAX_ATTEMPTS, AWS_PROXY_NO_VERIFY_PEER,
+# and every variable whose name starts with AWS_CONTAINER_, AWS_ENDPOINT_URL_ or
+# AWS_BEARER_TOKEN_. No secret is put on a command line: curl reads the emulator's key from a
+# file only the user can read, and a presigned URL is shown without its query.
 set -eu
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
@@ -59,19 +83,8 @@ ROLE_TRUST='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{
 # The emulator, once started; stopped when the script ends, however it ends: a signal that is
 # not turned into an exit would end the shell without the first of these two.
 emulator=
-# The server of container credentials, while it runs, and the generated client, while it is in
-# the clone: both go away with the script too.
+# The server of container credentials, while it runs: it goes away with the script too.
 served=
-generated=
-
-# put_back: takes the generated client and its example out of the clone again.
-put_back() {
-  if [ -n "$generated" ]; then
-    rm -rf "$ROOT/aws/$generated" "$ROOT/examples/$generated.blood"
-    if [ -f "$LOGS/package.blood" ]; then cp "$LOGS/package.blood" "$ROOT/examples/package.blood"; fi
-    generated=
-  fi
-}
 
 # stop_serving: stops the server of container credentials.
 stop_serving() {
@@ -82,7 +95,7 @@ stop_serving() {
   fi
 }
 
-trap 'put_back; stop_serving; if [ -n "$emulator" ]; then kill "$emulator" 2>/dev/null || true; wait "$emulator" 2>/dev/null || true; fi; rm -rf "$LOGS"' EXIT
+trap 'stop_serving; if [ -n "$emulator" ]; then kill "$emulator" 2>/dev/null || true; wait "$emulator" 2>/dev/null || true; fi; rm -rf "$LOGS"' EXIT
 trap 'exit 1' HUP INT QUIT PIPE TERM
 
 # taken PORT: true when something accepts connections on PORT.
@@ -128,8 +141,22 @@ start() {
   export AWS_CA_BUNDLE="$PUBLISHED/ca.pem"
   export AWS_SHARED_CREDENTIALS_FILE="$PUBLISHED/emulator_credentials"
   export AWS_CONFIG_FILE="$PUBLISHED/config"
-  unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE AWS_DEFAULT_REGION
+  # Everything else the runtime, the CRT's credential chain or the AWS CLI would read (the
+  # head of this file lists it): a role to assume, a container's address, an endpoint for
+  # one service or a profile of the caller's would send requests elsewhere than meant.
+  unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN AWS_CREDENTIAL_EXPIRATION
+  unset AWS_ACCOUNT_ID AWS_PROFILE AWS_DEFAULT_PROFILE AWS_DEFAULT_REGION
+  unset AWS_WEB_IDENTITY_TOKEN_FILE AWS_ROLE_ARN AWS_ROLE_SESSION_NAME
+  unset AWS_EC2_METADATA_DISABLED AWS_EC2_METADATA_SERVICE_ENDPOINT AWS_LOGIN_CACHE_DIRECTORY
   unset AWS_USE_FIPS_ENDPOINT AWS_USE_DUALSTACK_ENDPOINT AWS_IGNORE_CONFIGURED_ENDPOINT_URLS
+  unset AWS_ENDPOINT_DISCOVERY_ENABLED AWS_ACCOUNT_ID_ENDPOINT_MODE AWS_STS_REGIONAL_ENDPOINTS
+  unset AWS_S3_US_EAST_1_REGIONAL_ENDPOINT AWS_S3_USE_ARN_REGION AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS
+  unset AWS_S3_DISABLE_EXPRESS_SESSION_AUTH AWS_SIGV4A_SIGNING_REGION_SET
+  unset AWS_REQUEST_CHECKSUM_CALCULATION AWS_RESPONSE_CHECKSUM_VALIDATION AWS_RETRY_MODE AWS_MAX_ATTEMPTS
+  unset AWS_PROXY_NO_VERIFY_PEER
+  for name in $(env | sed -n 's/^\(AWS_CONTAINER_[A-Za-z0-9_]*\)=.*/\1/p; s/^\(AWS_ENDPOINT_URL_[A-Za-z0-9_]*\)=.*/\1/p; s/^\(AWS_BEARER_TOKEN_[A-Za-z0-9_]*\)=.*/\1/p'); do
+    unset "$name"
+  done
   NO_PROXY="127.0.0.1,localhost${NO_PROXY:+,$NO_PROXY}"
   no_proxy=$NO_PROXY
   export NO_PROXY no_proxy
@@ -161,34 +188,37 @@ refuses_forgery() {
   fi
 }
 
-# run_generated SERVICE: generates the client of SERVICE into the clone, runs
-# scripts/emulator/SERVICE.blood as examples.SERVICE, and puts the clone back as it was.
+# run_generated SERVICE: generates the client of SERVICE into a copy of the workspace and runs
+# scripts/emulator/SERVICE.blood there as examples.SERVICE. The clone itself is not written
+# to, so a run that is killed leaves nothing in it; the copy goes with $LOGS.
 run_generated() {
-  if [ -e "$ROOT/aws/$1" ] || [ -e "$ROOT/examples/$1.blood" ]; then
-    echo "aws/$1 or examples/$1.blood is there already: this script makes both and deletes them, so it leaves them alone" >&2
-    return 1
-  fi
-  cp "$ROOT/examples/package.blood" "$LOGS/package.blood"
-  generated=$1
+  copy=$LOGS/clone
+  rm -rf "$copy"
+  mkdir "$copy"
+  for part in workspace.blood aws codegen conformance examples; do
+    cp -R "$ROOT/$part" "$copy/"
+  done
+  # A client or an example of that name in the clone is somebody's own: here the script's are used.
+  rm -rf "$copy/aws/$1" "$copy/examples/$1.blood"
   code=0
-  if ! blood run aws.codegen.main -- add "$1" >"$LOGS/add-$1.log" 2>&1; then
+  if ! (cd "$copy" && blood run aws.codegen.main -- add "$1") >"$LOGS/add-$1.log" 2>&1; then
     echo "could not generate the client of $1:" >&2
     cat "$LOGS/add-$1.log" >&2
     code=1
   else
     sed -n '1p;$p' "$LOGS/add-$1.log"
-    cp "$ROOT/scripts/emulator/$1.blood" "$ROOT/examples/$1.blood"
+    cp "$ROOT/scripts/emulator/$1.blood" "$copy/examples/$1.blood"
     # The example package depends on the client the way it depends on the checked-in ones.
     sed "s|^\\( *\\)Dep { name: \"aws.ec2\", \\(.*\\)\$|&\\
-\\1Dep { name: \"aws.$1\", \\2|" "$LOGS/package.blood" >"$ROOT/examples/package.blood"
-    if ! grep -q "\"aws.$1\"" "$ROOT/examples/package.blood"; then
+\\1Dep { name: \"aws.$1\", \\2|" "$ROOT/examples/package.blood" >"$copy/examples/package.blood"
+    if ! grep -q "\"aws.$1\"" "$copy/examples/package.blood"; then
       echo "could not add aws.$1 to the dependencies of examples/package.blood" >&2
       code=1
     else
-      blood run "examples.$1.main" || code=$?
+      (cd "$copy" && blood run "examples.$1.main") || code=$?
     fi
   fi
-  put_back
+  rm -rf "$copy"
   return "$code"
 }
 
@@ -213,7 +243,9 @@ by_curl() {
     echo "== curl with the presigned URL of $name.curl: HTTP $got"
   else
     echo "== curl with the presigned URL of $name.curl: HTTP $got, and $expected was expected:" >&2
-    sed 's/X-Amz-Signature=[0-9a-f]*/X-Amz-Signature=.../' "$LOGS/presigned/$name.curl" >&2
+    # The query of a presigned URL is the whole of its authority (the key's id, the session
+    # token, the signature): none of it is shown.
+    sed 's/?[^"[:space:]]*/?<the query is not shown>/' "$LOGS/presigned/$name.curl" >&2
     if [ -f "$LOGS/presigned/$name.out" ]; then cat "$LOGS/presigned/$name.out" >&2; echo >&2; fi
     status=1
   fi
@@ -250,9 +282,14 @@ presigned_by_curl() {
 }
 
 # lambda_delete_by_curl: deletes a function of its own with curl and shows the answer as it
-# came. Sets `status` to 1 when the answer is one an HTTP/1.1 client has to take, since then
-# the client of the examples refused it wrongly.
+# came. Sets `status` to 1 when examples.lambda met the transport error ($LOGS/run-lambda.log
+# says so) and the answer is one an HTTP/1.1 client has to take, since then the client of the
+# examples refused it wrongly.
 lambda_delete_by_curl() {
+  # What the example prints when its DeleteFunction had to be sent again after an answer it
+  # could not read.
+  met=no
+  if grep -q 'DeleteFunction was sent' "$LOGS/run-lambda.log" 2>/dev/null; then met=yes; fi
   dir=$LOGS/lambda
   probe=blood-aws-example-lambda-probe
   mkdir "$dir"
@@ -270,15 +307,26 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
     status=1
     return 0
   fi
-  key=$(sed -n 's/^aws_access_key_id *= *//p' "$PUBLISHED/emulator_credentials")
-  secret=$(sed -n 's/^aws_secret_access_key *= *//p' "$PUBLISHED/emulator_credentials")
+  # The key goes from the emulator's file into a file of curl options that only this user can
+  # read, without passing through a command line, where `ps` would show it.
+  (
+    umask 077
+    {
+      printf 'user = "'
+      sed -n 's/^aws_access_key_id *= *//p' "$PUBLISHED/emulator_credentials" | tr -d '\r\n' | sed 's/[\\"]/\\&/g'
+      printf ':'
+      sed -n 's/^aws_secret_access_key *= *//p' "$PUBLISHED/emulator_credentials" | tr -d '\r\n' | sed 's/[\\"]/\\&/g'
+      printf '"\n'
+    } >"$dir/sign.curl"
+  )
   # The trace has every byte curl received, the ones after the head too, which curl itself
   # does not take for a body when the status is 204.
   got=$(curl --silent --show-error --noproxy '*' --max-time 30 --http1.1 --cacert "$PUBLISHED/ca.pem" \
-    --request DELETE --aws-sigv4 "aws:amz:$AWS_REGION:lambda" --user "$key:$secret" \
+    --request DELETE --aws-sigv4 "aws:amz:$AWS_REGION:lambda" --config "$dir/sign.curl" \
     --dump-header "$dir/head" --output "$dir/body" --trace-ascii "$dir/trace" \
     --write-out '%{http_code} %{size_download}' \
     "https://127.0.0.1:$EMULATOR_PORT/2015-03-31/functions/$probe" 2>"$dir/curl.err") || got="none 0 ($(cat "$dir/curl.err"))"
+  rm -f "$dir/sign.curl"
   AWS_PAGER='' aws iam delete-role --role-name "$probe" >/dev/null 2>&1 || true
   echo "== DeleteFunction by curl --http1.1: HTTP ${got% *}, and a body of ${got#* } bytes after this head:"
   sed 's/\r$//; s/^/     /' "$dir/head" 2>/dev/null || true
@@ -298,12 +346,19 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
   if [ "${got% *}" = 204 ] && { [ "${announced:-0}" != 0 ] || [ "$chunked" -ne 0 ]; }; then
     echo "== AWS Emulator answers DeleteFunction with 204 and announces a body (Content-Length: ${announced:-none}, Transfer-Encoding lines: $chunked)."
     echo "   RFC 9110 section 8.6 forbids that, and the CRT's HTTP/1.1 decoder refuses it as AWS_ERROR_HTTP_PROTOCOL_ERROR:"
-    echo "   the transport error of examples.lambda is the emulator's doing, not the client's."
+    if [ "$met" = yes ]; then
+      echo "   the transport error of examples.lambda is the emulator's doing, not the client's."
+    else
+      echo "   examples.lambda met no transport error this time, though the answer is still the one that is refused."
+    fi
   elif grep -q 'Excess found' "$dir/trace" 2>/dev/null; then
-    echo "== AWS Emulator sends bytes after an answer that has no body: the transport error of examples.lambda is the emulator's doing."
-  else
+    echo "== AWS Emulator sends bytes after an answer that has no body: a transport error of examples.lambda (met this time: $met) is the emulator's doing."
+  elif [ "$met" = yes ]; then
     echo "== nothing in this answer is against HTTP/1.1, and the client of examples.lambda refused the same answer as a protocol error: that is the client's to explain" >&2
     status=1
+  else
+    echo "== AWS Emulator no longer announces a body with the 204 of DeleteFunction, and examples.lambda met no transport error:"
+    echo "   the allowance for it in examples/lambda.blood (\`gone\`) and this look by curl (scripts/integration.sh, lambda_delete_by_curl) can go."
   fi
 }
 
@@ -419,6 +474,12 @@ for example in "$@"; do
   ran=0
   case $example in
     kinesis) run_generated kinesis || ran=$? ;;
+    lambda)
+      # Kept, for lambda_delete_by_curl, which has to know what the example met. Its errors
+      # come with the rest, in the order they were written.
+      blood run examples.lambda.main >"$LOGS/run-lambda.log" 2>&1 || ran=$?
+      cat "$LOGS/run-lambda.log"
+      ;;
     *) blood run "examples.$example.main" || ran=$? ;;
   esac
   # A failure is said where it happened: the log has many examples in it.

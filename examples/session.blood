@@ -78,12 +78,15 @@ priv fn is_the_session(arn: str, caller_arn: str) needs { std.sys.Stdio } fails 
     }
 }
 
-/// Fails unless `bare`, what came of a call signed without the session token, is a refusal.
+/// Fails unless `bare`, what came of a call signed without the session token, is the refusal
+/// STS has for a key it does not take: `InvalidClientTokenId`, with the status 403. Another
+/// refusal with that status, of a signature that does not fit or of a caller that may not
+/// call, would say that something else went wrong.
 priv fn is_refused(bare: Result<str, aws.Error>) needs { std.sys.Stdio } fails { aws.Error } {
     match bare {
         .Ok(arn) => fail examples.unexpected("the key of a session without its token was taken, as ${arn}"),
         .Err(e) => {
-            if e.status != 403 { fail e.clone() }
+            if !e.is("InvalidClientTokenId") || e.status != 403 { fail e.clone() }
             examples.say("without the session token: ${e.code} (HTTP ${e.status}), as expected: ${e.message}")
         },
     }

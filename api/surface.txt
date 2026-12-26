@@ -1,11 +1,11 @@
 # The public surface the compatibility promise covers: see scripts/check-surface.sh, which
 # writes this file (--update) and which CI runs to compare it with the sources.
-const aws.AUTH_BEARER: str
-const aws.AUTH_NONE: str
-const aws.AUTH_SIGV4: str
-const aws.STREAMING_EVENTS: str
-const aws.STREAMING_UNSIGNED_TRAILER: str
-const aws.UNSIGNED_PAYLOAD: str
+const aws.AUTH_BEARER: str = "bearer"
+const aws.AUTH_NONE: str = "none"
+const aws.AUTH_SIGV4: str = "sigv4"
+const aws.STREAMING_EVENTS: str = "STREAMING-AWS4-HMAC-SHA256-EVENTS"
+const aws.STREAMING_UNSIGNED_TRAILER: str = "STREAMING-UNSIGNED-PAYLOAD-TRAILER"
+const aws.UNSIGNED_PAYLOAD: str = "UNSIGNED-PAYLOAD"
 const aws.VERSION: str
 const aws.error.BAD_WAITER: str = "BadWaiter" diagnostic
 const aws.error.CANCELLED: str = "Cancelled" stable
@@ -69,9 +69,29 @@ const aws.error.UPLOAD_CLOSED: str = "UploadClosed" diagnostic
 const aws.error.UPLOAD_CUT: str = "UploadCut" stable
 const aws.error.WAITER_FAILED: str = "WaiterFailed" stable
 const aws.error.WAITER_TIMEOUT: str = "WaiterTimeout" stable
-const aws.s3transfer.MAX_PARTS: u64
-const aws.s3transfer.MAX_PART_SIZE: u64
-const aws.s3transfer.MIN_PART_SIZE: u64
+const aws.s3transfer.MAX_PARTS: u64 = 10_000
+const aws.s3transfer.MAX_PART_SIZE: u64 = 5_368_709_120
+const aws.s3transfer.MIN_PART_SIZE: u64 = 5_242_880
+derive aws.AccountIdEndpointMode: Copy
+derive aws.AccountIdEndpointMode: Eq
+derive aws.Blob: Default
+derive aws.Blob: Eq
+derive aws.Checksums: Copy
+derive aws.Checksums: Eq
+derive aws.EndpointDiscovery: Copy
+derive aws.EndpointDiscovery: Eq
+derive aws.ErrorKind: Copy
+derive aws.ErrorKind: Eq
+derive aws.Header: Eq
+derive aws.RegionalEndpoints: Copy
+derive aws.RegionalEndpoints: Eq
+derive aws.RetryPolicy: Copy
+derive aws.S3AddressingStyle: Copy
+derive aws.S3AddressingStyle: Eq
+derive aws.UnknownMember: Default
+derive aws.UnknownMember: Eq
+derive aws.s3transfer.ObjectChecksum: Copy
+derive aws.s3transfer.ObjectChecksum: Eq
 enum aws.AccountIdEndpointMode
 enum aws.Checksums
 enum aws.EndpointDiscovery
@@ -80,111 +100,110 @@ enum aws.RegionalEndpoints
 enum aws.S3AddressingStyle
 enum aws.s3transfer.ObjectChecksum
 enum aws.s3transfer.UploadAnswer
-extern service aws.crt.Native
 field aws.Blob.bytes: Vec<u8>
-field aws.Config.account_id_endpoint_mode: AccountIdEndpointMode = ..
-field aws.Config.app_id: str = ..
-field aws.Config.endpoint_discovery: EndpointDiscovery = ..
-field aws.Config.endpoint_url: str = ..
+field aws.Config.account_id_endpoint_mode: AccountIdEndpointMode = .Preferred
+field aws.Config.app_id: str = ""
+field aws.Config.endpoint_discovery: EndpointDiscovery = .Auto
+field aws.Config.endpoint_url: str = ""
 field aws.Config.region_name: str
-field aws.Config.request_checksums: Checksums = ..
-field aws.Config.response_checksums: Checksums = ..
-field aws.Config.s3_accelerate: bool = ..
-field aws.Config.s3_addressing_style: S3AddressingStyle = ..
-field aws.Config.s3_disable_express_session_auth: bool = ..
-field aws.Config.s3_disable_multiregion_access_points: bool = ..
-field aws.Config.s3_us_east_1_regional_endpoint: RegionalEndpoints = ..
-field aws.Config.s3_use_arn_region: Option<bool> = ..
-field aws.Config.sigv4a_signing_region_set: str = ..
-field aws.Config.sts_regional_endpoints: RegionalEndpoints = ..
-field aws.Config.use_dual_stack: bool = ..
-field aws.Config.use_fips: bool = ..
+field aws.Config.request_checksums: Checksums = .WhenSupported
+field aws.Config.response_checksums: Checksums = .WhenSupported
+field aws.Config.s3_accelerate: bool = false
+field aws.Config.s3_addressing_style: S3AddressingStyle = .Auto
+field aws.Config.s3_disable_express_session_auth: bool = false
+field aws.Config.s3_disable_multiregion_access_points: bool = false
+field aws.Config.s3_us_east_1_regional_endpoint: RegionalEndpoints = .Regional
+field aws.Config.s3_use_arn_region: Option<bool> = .None
+field aws.Config.sigv4a_signing_region_set: str = ""
+field aws.Config.sts_regional_endpoints: RegionalEndpoints = .Regional
+field aws.Config.use_dual_stack: bool = false
+field aws.Config.use_fips: bool = false
 field aws.Credentials.access_key_id: str
-field aws.Credentials.account_id: str = ..
+field aws.Credentials.account_id: str = ""
 field aws.Credentials.secret_access_key: str
-field aws.Credentials.session_token: str = ..
-field aws.Error.body: Vec<u8> = ..
+field aws.Credentials.session_token: str = ""
+field aws.Error.body: Vec<u8> = []
 field aws.Error.code: str
-field aws.Error.headers: Vec<Header> = ..
+field aws.Error.headers: Vec<Header> = []
 field aws.Error.kind: ErrorKind
 field aws.Error.message: str
-field aws.Error.request_id: str = ..
-field aws.Error.retryable: bool = ..
-field aws.Error.status: u16 = ..
+field aws.Error.request_id: str = ""
+field aws.Error.retryable: bool = false
+field aws.Error.status: u16 = 0
 field aws.Events.output: O
 field aws.Header.name: str
 field aws.Header.value: str
-field aws.HttpRequest.body: Vec<u8> = ..
-field aws.HttpRequest.headers: Vec<Header> = ..
-field aws.HttpRequest.http2: bool = ..
+field aws.HttpRequest.body: Vec<u8> = []
+field aws.HttpRequest.headers: Vec<Header> = []
+field aws.HttpRequest.http2: bool = false
 field aws.HttpRequest.method: str
-field aws.HttpRequest.payload: str = ..
-field aws.HttpRequest.streamed: bool = ..
+field aws.HttpRequest.payload: str = ""
+field aws.HttpRequest.streamed: bool = false
 field aws.HttpRequest.url: str
-field aws.HttpResponse.body: Vec<u8> = ..
-field aws.HttpResponse.headers: Vec<Header> = ..
+field aws.HttpResponse.body: Vec<u8> = []
+field aws.HttpResponse.headers: Vec<Header> = []
 field aws.HttpResponse.status: u16
-field aws.HttpResponse.stream: u64 = ..
-field aws.Pages.done: bool = ..
+field aws.HttpResponse.stream: u64 = 0
+field aws.Pages.done: bool = false
 field aws.Pages.input: I
-field aws.Presigned.headers: Vec<Header> = ..
+field aws.Presigned.headers: Vec<Header> = []
 field aws.Presigned.method: str
 field aws.Presigned.url: str
-field aws.Request.address: DiscoveredAddress = ..
+field aws.Request.address: DiscoveredAddress = DiscoveredAddress {}
 field aws.Request.api: Api
 field aws.Request.body: Vec<u8>
-field aws.Request.bucket: str = ..
-field aws.Request.bucket_region: Option<BucketRegion> = ..
-field aws.Request.checksum_algorithm: str = ..
-field aws.Request.checksum_answers: str = ..
-field aws.Request.checksum_mode: str = ..
-field aws.Request.checksum_required: bool = ..
-field aws.Request.copy: Option<PresignedCopy> = ..
+field aws.Request.bucket: str = ""
+field aws.Request.bucket_region: Option<BucketRegion> = .None
+field aws.Request.checksum_algorithm: str = ""
+field aws.Request.checksum_answers: str = ""
+field aws.Request.checksum_mode: str = ""
+field aws.Request.checksum_required: bool = false
+field aws.Request.copy: Option<PresignedCopy> = .None
 field aws.Request.headers: Vec<Header>
-field aws.Request.host_prefix: str = ..
-field aws.Request.http2: bool = ..
-field aws.Request.late_errors: bool = ..
+field aws.Request.host_prefix: str = ""
+field aws.Request.http2: bool = false
+field aws.Request.late_errors: bool = false
 field aws.Request.method: str
 field aws.Request.operation: str
 field aws.Request.path: str
-field aws.Request.payload: str = ..
-field aws.Request.session: Option<S3ExpressSession> = ..
-field aws.Request.streamed: bool = ..
-field aws.RetryPolicy.base_delay_ms: u64 = ..
-field aws.RetryPolicy.max_attempts: u32 = ..
-field aws.RetryPolicy.max_delay_ms: u64 = ..
-field aws.RetryPolicy.quota: u64 = ..
+field aws.Request.payload: str = ""
+field aws.Request.session: Option<S3ExpressSession> = .None
+field aws.Request.streamed: bool = false
+field aws.RetryPolicy.base_delay_ms: u64 = 500
+field aws.RetryPolicy.max_attempts: u32 = 3
+field aws.RetryPolicy.max_delay_ms: u64 = 20_000
+field aws.RetryPolicy.quota: u64 = 500
 field aws.Streamed.body: Body
 field aws.Streamed.output: O
-field aws.UnknownMember.name: str = ..
-field aws.UploadOptions.length: Option<u64> = ..
-field aws.UploadOptions.sha256: str = ..
-field aws.WaitOptions.max_delay_s: Option<u64> = ..
+field aws.UnknownMember.name: str = ""
+field aws.UploadOptions.length: Option<u64> = .None
+field aws.UploadOptions.sha256: str = ""
+field aws.WaitOptions.max_delay_s: Option<u64> = .None
 field aws.WaitOptions.max_wait_s: u64
-field aws.WaitOptions.min_delay_s: Option<u64> = ..
-field aws.crt.Options.ca_file: str = ..
-field aws.crt.Options.connect_timeout_ms: u32 = ..
-field aws.crt.Options.credentials_timeout_ms: u64 = ..
-field aws.crt.Options.max_connections: u32 = ..
-field aws.crt.Options.proxy_from_env: bool = ..
-field aws.crt.Options.request_timeout_ms: u64 = ..
-field aws.s3transfer.DownloadOptions.concurrency: u64 = ..
-field aws.s3transfer.DownloadOptions.range_size: u64 = ..
-field aws.s3transfer.DownloadOptions.verify: bool = ..
-field aws.s3transfer.Downloaded.checked: Option<aws.s3.ChecksumAlgorithm> = ..
-field aws.s3transfer.Downloaded.etag: str = ..
+field aws.WaitOptions.min_delay_s: Option<u64> = .None
+field aws.crt.Options.ca_file: str = ""
+field aws.crt.Options.connect_timeout_ms: u32 = 10_000
+field aws.crt.Options.credentials_timeout_ms: u64 = 30_000
+field aws.crt.Options.max_connections: u32 = 16
+field aws.crt.Options.proxy_from_env: bool = true
+field aws.crt.Options.request_timeout_ms: u64 = 60_000
+field aws.s3transfer.DownloadOptions.concurrency: u64 = DEFAULT_CONCURRENCY
+field aws.s3transfer.DownloadOptions.range_size: u64 = DEFAULT_PART_SIZE
+field aws.s3transfer.DownloadOptions.verify: bool = true
+field aws.s3transfer.Downloaded.checked: Option<aws.s3.ChecksumAlgorithm> = .None
+field aws.s3transfer.Downloaded.etag: str = ""
 field aws.s3transfer.Downloaded.head: aws.s3.HeadObjectOutput
-field aws.s3transfer.Downloaded.requests: u64 = ..
-field aws.s3transfer.Downloaded.size: u64 = ..
-field aws.s3transfer.UploadOptions.checksum: ObjectChecksum = ..
-field aws.s3transfer.UploadOptions.concurrency: u64 = ..
-field aws.s3transfer.UploadOptions.multipart_threshold: u64 = ..
-field aws.s3transfer.UploadOptions.part_size: u64 = ..
+field aws.s3transfer.Downloaded.requests: u64 = 0
+field aws.s3transfer.Downloaded.size: u64 = 0
+field aws.s3transfer.UploadOptions.checksum: ObjectChecksum = .FullObject
+field aws.s3transfer.UploadOptions.concurrency: u64 = DEFAULT_CONCURRENCY
+field aws.s3transfer.UploadOptions.multipart_threshold: u64 = DEFAULT_PART_SIZE
+field aws.s3transfer.UploadOptions.part_size: u64 = DEFAULT_PART_SIZE
 field aws.s3transfer.Uploaded.answer: UploadAnswer
-field aws.s3transfer.Uploaded.etag: Option<str> = ..
-field aws.s3transfer.Uploaded.parts: u64 = ..
-field aws.s3transfer.Uploaded.size: u64 = ..
-field aws.s3transfer.Uploaded.version_id: Option<str> = ..
+field aws.s3transfer.Uploaded.etag: Option<str> = .None
+field aws.s3transfer.Uploaded.parts: u64 = 0
+field aws.s3transfer.Uploaded.size: u64 = 0
+field aws.s3transfer.Uploaded.version_id: Option<str> = .None
 fn aws.AccountIdEndpointMode.text(mode: AccountIdEndpointMode) -> str
 fn aws.Blob.from_bytes(bytes: [u8]) -> Blob
 fn aws.Blob.from_text(text: str) -> Blob
@@ -238,6 +257,7 @@ fn aws.s3transfer.part_size_for(length: u64, asked: u64) -> u64 fails { aws.Erro
 fn aws.s3transfer.upload(input: aws.s3.PutObjectRequest, options: UploadOptions, length: Option<u64>, next: u64 -> Result<Vec<u8>, aws.Error>) -> Uploaded needs { aws.s3.S3, std.tasks.Tasks } fails { aws.Error }
 fn aws.s3transfer.upload_bytes(input: aws.s3.PutObjectRequest, options: UploadOptions, body: [u8]) -> Uploaded needs { aws.s3.S3, std.tasks.Tasks } fails { aws.Error }
 fn aws.s3transfer.upload_file(input: aws.s3.PutObjectRequest, options: UploadOptions, path: str) -> Uploaded needs { aws.s3.S3, std.tasks.Tasks, std.sys.Fs } fails { aws.Error }
+impl std.Json for aws.Blob
 layer aws.Call.Bearer(signing_name: str, token: str): Call needs { Call }
 layer aws.Call.Bearer.WithProvider(signing_name: str): Call needs { Call, TokenProvider }
 layer aws.Call.Discovery(config: Config): Call needs { Call, Signer, std.sys.Clock }
@@ -292,11 +312,16 @@ op aws.Transport.send(req: HttpRequest) -> HttpResponse fails { Error }
 op aws.Transport.streams() -> bool { .. }
 op aws.Transport.uploads() -> bool { .. }
 op aws.Transport.write(upload: u64, piece: Vec<u8>) -> bool fails { Error } { .. }
-service aws.Call
-service aws.CredentialsProvider
-service aws.Signer
-service aws.TokenProvider
-service aws.Transport
+private aws.Body: has private fields without a default, so no program writes a literal of it
+private aws.Duplex: has private fields without a default, so no program writes a literal of it
+private aws.Events: has private fields without a default, so no program writes a literal of it
+private aws.Upload: has private fields without a default, so no program writes a literal of it
+shareable extern service aws.crt.Native
+shareable service aws.Call
+shareable service aws.CredentialsProvider
+shareable service aws.Signer
+shareable service aws.TokenProvider
+shareable service aws.Transport
 struct aws.Blob
 struct aws.Config
 struct aws.Credentials

@@ -39,8 +39,16 @@ jobs:
         run: blood check
       - name: Run the unit tests
         run: blood test
+      # The check of the surface is itself checked first: on a small tree written for it,
+      # every kind of change a caller can meet has to be found and put in its class.
+      - name: The check of the public surface finds what it has to find
+        run: scripts/check-surface.sh --self-test
       - name: The public surface is the one written down in api/surface.txt
         run: scripts/check-surface.sh
+      # What compares the generated clients of two releases (run for real in the job
+      # "Clients written by an earlier generator still build"), on trees written for it.
+      - name: The comparison of generated clients finds what it has to find
+        run: scripts/check-models-update.sh --self-test
       - name: Lint
         run: |
           blood lint | tee "$RUNNER_TEMP/lint.out"
@@ -243,8 +251,11 @@ jobs:
   generator-compat:
     # `scripts/add-client.sh` writes generated code into a user's project, where it stays as
     # it was written when the user moves to a newer runtime. Within a major version the
-    # runtime keeps compiling it. api/generator-compat.txt lists the releases this holds for:
-    # it is empty until v1.0.0 is out, and the job then passes without checking anything.
+    # runtime keeps compiling it, and the checked-in clients only grow within a minor.
+    # api/generator-compat.txt lists the releases this holds for: it is empty until v1.0.0 is
+    # out, and the first step then passes without checking anything. So the second step runs
+    # the same check on the commit under test, whose generator has to write what its own
+    # runtime compiles: every part of the check runs on every push, before a release needs it.
     name: Clients written by an earlier generator still build
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-24.04
@@ -256,6 +267,9 @@ jobs:
           crt: "false"
       - name: Each listed release's generator writes clients, and this runtime compiles them
         run: scripts/check-generator-compat.sh
+      # A pull request's merge commit is in the checkout as well: `git archive` reads it there.
+      - name: The same for the generator of this commit
+        run: scripts/check-generator-compat.sh "$GITHUB_SHA"
 
   generate:
     name: Generate every client
@@ -296,6 +310,11 @@ jobs:
             exit 1
           fi
           test "$(grep -c '^generated' "$RUNNER_TEMP/clients/report.tsv")" -gt 0
+      # The check of earlier generators builds the clients of a few services only (SERVICES in
+      # scripts/check-generator-compat.sh). Here, where every client is at hand, that list is
+      # held against all of them: it has to reach everything generated code uses of the runtime.
+      - name: The services of the generator check reach everything generated code uses
+        run: scripts/check-generator-compat.sh --coverage "$RUNNER_TEMP/clients"
       # The models carry their own endpoint tests. They are run on the rule set of every
       # model and again on the rule set every generated package carries, and every generated
       # operation is asked where it goes the way `aws.Call.Live` asks.

@@ -6,8 +6,10 @@
 ///
 ///     AWS_REGION=us-east-1 blood run examples.signatures.main
 ///
-/// It creates nothing: the requests are `ListQueues` of Amazon SQS and `ListBuckets` of
-/// Amazon S3, which only read. They are written and signed here by hand, with the signer
+/// It creates nothing that stays: the requests are `ListQueues` of Amazon SQS and
+/// `ListBuckets` of Amazon S3, which only read, and one `PutObject` into a bucket made for it
+/// and deleted after it, `blood-aws-example-signatures` (name another with
+/// `BLOOD_AWS_EXAMPLE_BUCKET`). They are written and signed here by hand, with the signer
 /// written in Blood (`aws.sigv4`) and with the signer of the stack (`aws.Signer`, the CRT's),
 /// and sent with the transport alone, so that nothing between the signer and the service can
 /// put a changed request right.
@@ -36,6 +38,15 @@ priv fn unknown_key() -> Vec<str> {
 /// (HTTP 404) before anything looks at who sent it. It is a refusal all the same.
 priv fn unsigned() -> Vec<str> {
     ["AccessDenied", "MissingAuthenticationToken", "MissingAuthenticationTokenException", "UnknownService"]
+}
+
+/// A body that is not the one whose hash was signed. Amazon S3 signs the hash of the body it
+/// is told in `x-amz-content-sha256`, so the signature still fits the request: what does not
+/// fit is the body, and the refusal says so (`XAmzContentSHA256Mismatch`, HTTP 400). A
+/// service that hashes the body it received into the signature it computes says
+/// `SignatureDoesNotMatch` instead.
+priv fn other_body() -> Vec<str> {
+    ["XAmzContentSHA256Mismatch", "SignatureDoesNotMatch"]
 }
 
 /// Any refusal: the code is said, and is not held against a list.
@@ -155,6 +166,22 @@ priv fn list_buckets(endpoint: str) -> aws.HttpRequest fails { aws.Error } {
     aws.HttpRequest { method: "GET", url: "${endpoint}/", headers: [aws.Header { name: "host", value: host_of(endpoint)? }] }
 }
 
+/// A request of Amazon S3 with the address of the bucket in the path, and no body: `PUT
+/// /{bucket}` makes a bucket and `DELETE /{bucket}` deletes it, `PUT /{bucket}/{key}` is
+/// `PutObject` once it has a body, and `GET` and `DELETE` of the same path read and delete
+/// the object.
+priv fn to_bucket(method: str, endpoint: str, path: str) -> aws.HttpRequest fails { aws.Error } {
+    aws.HttpRequest { method: method.clone(), url: "${endpoint}/${path}", headers: [aws.Header { name: "host", value: host_of(endpoint)? }] }
+}
+
+/// Sends `req`, signed, and fails unless the answer has a status of success.
+priv fn sent(what: str, req: aws.HttpRequest, creds: aws.Credentials, place: str, now: std.time.Timestamp) needs { aws.Transport } fails { aws.Error } {
+    let resp = aws.Transport.send(aws.sigv4.sign(req, creds, place, "s3", now)?)?
+    if resp.status < 200 || resp.status > 299 {
+        fail examples.unexpected("could not ${what}: HTTP ${resp.status} ${code_of(resp)}: ${excerpt(resp)}")
+    }
+}
+
 /// `req` with another value in its header `name`, and nothing else touched.
 priv fn with_header(req: aws.HttpRequest, name: str, value: str) -> aws.HttpRequest {
     let headers: Vec<aws.Header> = []
@@ -206,7 +233,7 @@ priv fn before(now: std.time.Timestamp, seconds: i64) -> std.time.Timestamp {
     std.time.Timestamp { ns: now.ns - seconds * SECOND_NS }
 }
 
-priv fn run(config: aws.Config) needs { aws.Transport, aws.Signer, aws.CredentialsProvider, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+priv fn run(config: aws.Config) needs { aws.Transport, aws.Signer, aws.CredentialsProvider, std.sys.Clock, std.sys.Env, std.sys.Stdio } fails { aws.Error } {
     let place = config.region_name.clone()
     let sqs = config.endpoint("sqs")?
     let s3 = config.endpoint("s3")?
@@ -263,6 +290,44 @@ priv fn run(config: aws.Config) needs { aws.Transport, aws.Signer, aws.Credentia
     if check("the same, signed an hour ago", aws.sigv4.sign(buckets, creds, place, "s3", before(now, 3600))?, ["RequestTimeTooSkewed"]) { good += 1 }
     cases += 1
     if check("the same, signed with another secret", aws.sigv4.sign(buckets, other_secret, place, "s3", now)?, mismatch()) { good += 1 }
+
+    // ---- A body changed after it was signed, in the protocol of S3: the signature covers the
+    // header that states the hash of the body, and S3 holds the body against that hash.
+    let bucket = std.sys.Env.var_non_empty("BLOOD_AWS_EXAMPLE_BUCKET") ?? "blood-aws-example-signatures"
+    // us-east-1 takes `PUT /{bucket}` without a body; elsewhere the bucket says where it is.
+    let make = to_bucket("PUT", s3, bucket)?
+    if place != "us-east-1" {
+        make.body = std.bytes.of_str("<CreateBucketConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><LocationConstraint>${place}</LocationConstraint></CreateBucketConfiguration>")
+    }
+    sent("make the bucket ${bucket}", make, creds, place, now)?
+    let puts: Result<(u64, u64), aws.Error> = try {
+        let object = to_bucket("PUT", s3, "${bucket}/signed.txt")?
+        object.body = std.bytes.of_str("the body that was signed\n")
+        let put = aws.sigv4.sign(object, creds, place, "s3", now)?
+        let ok: u64 = 0
+        if check("S3 PutObject as it was signed (aws.sigv4)", put, []) { ok += 1 }
+        if check("the same, its body changed after it was signed", with_body(put, "another body, as long.\n\n"), other_body()) { ok += 1 }
+        // The object is the one that was signed: the changed body was not stored over it.
+        let got = aws.Transport.send(aws.sigv4.sign(to_bucket("GET", s3, "${bucket}/signed.txt")?, creds, place, "s3", now)?)?
+        let kept = got.status == 200 && std.text.from_utf8_lossy(got.body) == "the body that was signed\n"
+        if kept {
+            examples.say("ok      the object is still the body that was signed")
+            ok += 1
+        } else {
+            examples.say("FAILED  the object had to be the body that was signed, and GET answered HTTP ${got.status}: ${excerpt(got)}")
+        }
+        (ok, 3)
+    }
+    let emptied = try sent("delete the object", to_bucket("DELETE", s3, "${bucket}/signed.txt")?, creds, place, now)
+    let removed = try sent("delete the bucket ${bucket}", to_bucket("DELETE", s3, bucket)?, creds, place, now)
+    if emptied is .Err(e) { examples.say("could not delete the object: ${e.describe()}") }
+    if removed is .Err(e) {
+        if puts is .Ok(_) { fail e.clone() }
+        examples.say("could not delete the bucket ${bucket}: ${e.describe()}")
+    }
+    let (put_good, put_cases) = puts?
+    good += put_good
+    cases += put_cases
 
     // ---- The signature in the query string: a presigned URL, sent with no header of its own.
     let url = aws.sigv4.presign(buckets, creds, place, "s3", now, 60)?

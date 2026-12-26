@@ -6,11 +6,14 @@
 /// It makes the bucket `blood-aws-example-s3checks` (`BLOOD_AWS_EXAMPLE_BUCKET` names another,
 /// and has to against AWS, where a bucket name is everybody's), and in it:
 ///
-/// - puts an object with a checksum of each algorithm the client computes, and reads each
-///   back with the checksum S3 states of it, which the client holds the bytes against;
-/// - states a checksum that is not the one of the body, which S3 has to refuse as `BadDigest`;
-/// - reads an object through a transport that changes one byte of it on the way, which the
-///   client has to refuse as `ChecksumMismatch`, after trying again;
+/// - puts an object with a checksum of each algorithm the client computes (CRC32, CRC32C,
+///   CRC64NVME, SHA1, SHA256), and reads each back with the checksum S3 states of it, which
+///   the client holds the bytes against. The five checksums are written down here, computed
+///   by another program, so that the client's are held against something it did not make;
+/// - for each algorithm, states a checksum that is not the one of the body, which S3 has to
+///   refuse as `BadDigest`;
+/// - for each algorithm, reads an object through a transport that changes one byte of it on
+///   the way, which the client has to refuse as `ChecksumMismatch`, after trying again;
 /// - writes an object as it comes with a CRC64NVME behind the body;
 /// - hands the transfer manager a body of unknown length that turns out to be two parts;
 /// - puts and gets an object with presigned URLs alone.
@@ -29,10 +32,9 @@ namespace examples.s3checks
 
 priv const DEFAULT_BUCKET: str = "blood-aws-example-s3checks"
 priv const BODY: str = "Hello from Blood, with a checksum.\n"
-priv const OTHER_BODY: str = "Another body altogether.\n"
-/// The key the transport of this example changes a byte of.
-priv const GARBLED: str = "checks/garbled-on-the-way.txt"
-priv const REFUSED: str = "checks/refused.txt"
+/// The keys the transport of this example changes a byte of start with this.
+priv const GARBLED: str = "checks/garbled-on-the-way"
+priv const REFUSED: str = "checks/refused"
 priv const WRITTEN: str = "checks/written-as-it-came.bin"
 priv const UNKNOWN: str = "checks/of-unknown-length.bin"
 priv const PRESIGNED: str = "presigned/object.txt"
@@ -57,6 +59,34 @@ pub layer Garbling: aws.Transport needs { aws.Transport } {
     ..
 }
 
+/// The checksum of `BODY` in `algorithm`, in Base64 as S3 writes it. Not computed here: these
+/// are what Python's `zlib.crc32`, `hashlib.sha1` and `hashlib.sha256` give for those 35
+/// bytes, and a bitwise CRC with the polynomials of CRC-32C (0x82F63B78, reflected) and
+/// CRC-64/NVME (0x9A6C9329AC4BC9B5, reflected), the bytes of each in network order.
+priv fn expected(algorithm: str) -> str {
+    match algorithm {
+        "CRC32" => "RJ8kAA==",
+        "CRC32C" => "V325UQ==",
+        "CRC64NVME" => "jlco9/S9dQA=",
+        "SHA1" => "muWsjdVhDvdNattx3drp6w1WuGw=",
+        "SHA256" => "NGsid+X1BcJJfAXCyrsSC0IgjIZD9adArWDSV33eFts=",
+        _ => "",
+    }
+}
+
+/// The checksum in `algorithm` of another body than `BODY`, "Another body altogether.\n",
+/// from the same program.
+priv fn of_another_body(algorithm: str) -> str {
+    match algorithm {
+        "CRC32" => "qKowGw==",
+        "CRC32C" => "r173LQ==",
+        "CRC64NVME" => "2LI/UB9WmJI=",
+        "SHA1" => "cXWZKFF0aHkjyw8cWsBkItpiyA8=",
+        "SHA256" => "VShNiMT6Sqi+ndKLKO1cvMVaNR1Jd8Vy9kAwv8OXF/s=",
+        _ => "",
+    }
+}
+
 priv fn text_of(body: Option<aws.Blob>) -> str {
     let .Some(blob) = body else { return "" }
     std.text.from_utf8_lossy(blob.bytes)
@@ -78,7 +108,13 @@ priv fn stated(algorithm: str, crc32: Option<str>, crc32_c: Option<str>, crc64_n
 priv fn there_and_back(bucket: str, algorithm: aws.s3.ChecksumAlgorithm) needs { aws.s3.S3, std.sys.Stdio } fails { aws.Error } {
     let name = algorithm.value.clone()
     let key = "checks/${name}.txt"
-    let want = aws.checksum.of(name, std.bytes.of_str(BODY)) ?? ""
+    let want = expected(name)
+    // What the client computes is held against the value written down above first: S3 only
+    // ever sees the client's, so its agreement alone would say less.
+    let computed = aws.checksum.of(name, std.bytes.of_str(BODY)) ?? ""
+    if want.is_empty() || computed != want {
+        fail examples.unexpected("the ${name} of the body is ${want}, and the client computes `${computed}`")
+    }
 
     // The request names the algorithm, and the client computes the checksum and sends it in
     // `x-amz-checksum-...`. S3 holds the body against it and says in its answer what it kept.
@@ -104,48 +140,66 @@ priv fn there_and_back(bucket: str, algorithm: aws.s3.ChecksumAlgorithm) needs {
     examples.say("${name}: put with ${want}, kept and stated by S3, and the bytes that came back have it")
 }
 
-/// A checksum that is not the one of the body: S3 has to refuse the object.
-priv fn refused(bucket: str) needs { aws.s3.S3, std.sys.Stdio } fails { aws.Error } {
-    let wrong = aws.checksum.of("CRC32", std.bytes.of_str(OTHER_BODY)) ?? ""
+/// A checksum of `algorithm` that is not the one of the body: S3 has to refuse the object.
+priv fn refused(bucket: str, algorithm: aws.s3.ChecksumAlgorithm) needs { aws.s3.S3, std.sys.Stdio } fails { aws.Error } {
+    let name = algorithm.value.clone()
+    let key = "${REFUSED}-${name}.txt"
+    let wrong = of_another_body(name)
     // A checksum the caller states is sent as it is: the client computes none over it.
-    let put = try aws.s3.S3.put_object(aws.s3.PutObjectRequest {
-        bucket: bucket.clone(),
-        key: REFUSED,
-        body: .Some(aws.Blob.from_text(BODY)),
-        checksum_crc32: .Some(wrong.clone()),
-    })
+    let stated: Option<str> = .Some(wrong.clone())
+    let request = match name {
+        "CRC32" => aws.s3.PutObjectRequest { bucket: bucket.clone(), key: key.clone(), body: .Some(aws.Blob.from_text(BODY)), checksum_crc32: stated },
+        "CRC32C" => aws.s3.PutObjectRequest { bucket: bucket.clone(), key: key.clone(), body: .Some(aws.Blob.from_text(BODY)), checksum_crc32c: stated },
+        "CRC64NVME" => aws.s3.PutObjectRequest { bucket: bucket.clone(), key: key.clone(), body: .Some(aws.Blob.from_text(BODY)), checksum_crc64_nvme: stated },
+        "SHA1" => aws.s3.PutObjectRequest { bucket: bucket.clone(), key: key.clone(), body: .Some(aws.Blob.from_text(BODY)), checksum_sha1: stated },
+        _ => aws.s3.PutObjectRequest { bucket: bucket.clone(), key: key.clone(), body: .Some(aws.Blob.from_text(BODY)), checksum_sha256: stated },
+    }
+    let put = try aws.s3.S3.put_object(request)
     match put {
-        .Ok(_) => fail examples.unexpected("S3 took an object whose stated CRC32, ${wrong}, is the one of another body"),
+        .Ok(_) => fail examples.unexpected("S3 took an object whose stated ${name}, ${wrong}, is the one of another body"),
         .Err(e) => {
             if !e.is("BadDigest") || e.status != 400 { fail e }
-            examples.say("a CRC32 of another body is refused, as expected: ${e.code} (HTTP ${e.status}): ${e.message}")
+            examples.say("a ${name} of another body is refused, as expected: ${e.code} (HTTP ${e.status}): ${e.message}")
         },
     }
-    let head = try aws.s3.S3.head_object(aws.s3.HeadObjectRequest { bucket: bucket.clone(), key: REFUSED })
+    let head = try aws.s3.S3.head_object(aws.s3.HeadObjectRequest { bucket: bucket.clone(), key: key.clone() })
     match head {
-        .Ok(_) => fail examples.unexpected("the refused object is there all the same"),
+        .Ok(_) => fail examples.unexpected("the object refused for its ${name} is there all the same"),
         .Err(e) => {
             if e.status != 404 { fail e }
         },
     }
 }
 
-/// An object one byte of which changes on the way back: the client has to notice.
-priv fn garbled(bucket: str) needs { aws.s3.S3, examples.Tries, std.sys.Stdio } fails { aws.Error } {
-    let _ = aws.s3.S3.put_object(aws.s3.PutObjectRequest { bucket: bucket.clone(), key: GARBLED, body: .Some(aws.Blob.from_text(BODY)) })?
+/// An object put with a checksum of `algorithm`, one byte of which changes on the way back:
+/// the client has to notice, by that checksum.
+priv fn garbled(bucket: str, algorithm: aws.s3.ChecksumAlgorithm) needs { aws.s3.S3, examples.Tries, std.sys.Stdio } fails { aws.Error } {
+    let name = algorithm.value.clone()
+    let key = "${GARBLED}-${name}.txt"
+    let _ = aws.s3.S3.put_object(aws.s3.PutObjectRequest {
+        bucket: bucket.clone(),
+        key: key.clone(),
+        body: .Some(aws.Blob.from_text(BODY)),
+        checksum_algorithm: .Some(algorithm.clone()),
+    })?
     let before = examples.Tries.count()
-    let got = try aws.s3.S3.get_object(aws.s3.GetObjectRequest { bucket: bucket.clone(), key: GARBLED })
+    let got = try aws.s3.S3.get_object(aws.s3.GetObjectRequest { bucket: bucket.clone(), key: key.clone() })
     let tries = examples.Tries.count() - before
     match got {
-        .Ok(object) => fail examples.unexpected("an object whose first byte changed on the way was handed over: ${text_of(object.body)}"),
+        .Ok(object) => fail examples.unexpected("an object with a ${name} whose first byte changed on the way was handed over: ${text_of(object.body)}"),
         .Err(e) => {
             if e.code != aws.error.CHECKSUM_MISMATCH || e.kind != .Transport { fail e }
             examples.say("a byte changed on the way back: ${e.code} after ${tries} tries: ${e.message}")
+            // The checksum the answer was held against is the one the object was put with:
+            // the message has the value S3 stated, which is the body's in that algorithm.
+            if !std.text.contains(e.message, expected(name)) {
+                fail examples.unexpected("the changed byte was noticed, but not by the ${name} ${expected(name)} the object was put with: ${e.message}")
+            }
         },
     }
     // The failure is one to try again after, and every try met the same fault.
     if tries != ATTEMPTS.to_u64() {
-        fail examples.unexpected("a body with the wrong checksum was asked for ${tries} times, and the retry layer was to ask ${ATTEMPTS} times")
+        fail examples.unexpected("a body with the wrong ${name} was asked for ${tries} times, and the retry layer was to ask ${ATTEMPTS} times")
     }
 }
 
@@ -243,13 +297,22 @@ priv fn by_urls(bucket: str) needs { aws.Call, aws.Transport, std.sys.Stdio } fa
 }
 
 priv fn run(bucket: str) needs { aws.s3.S3, aws.Call, aws.Transport, examples.Tries, std.tasks.Tasks, std.sys.Stdio } fails { aws.Error } {
-    there_and_back(bucket, aws.s3.ChecksumAlgorithm.CRC32)?
-    there_and_back(bucket, aws.s3.ChecksumAlgorithm.CRC32C)?
-    there_and_back(bucket, aws.s3.ChecksumAlgorithm.CRC64_NVME)?
-    there_and_back(bucket, aws.s3.ChecksumAlgorithm.SHA1)?
-    there_and_back(bucket, aws.s3.ChecksumAlgorithm.SHA256)?
-    refused(bucket)?
-    garbled(bucket)?
+    let algorithms: Vec<aws.s3.ChecksumAlgorithm> = [
+        aws.s3.ChecksumAlgorithm.CRC32,
+        aws.s3.ChecksumAlgorithm.CRC32C,
+        aws.s3.ChecksumAlgorithm.CRC64_NVME,
+        aws.s3.ChecksumAlgorithm.SHA1,
+        aws.s3.ChecksumAlgorithm.SHA256,
+    ]
+    for algorithm in algorithms {
+        there_and_back(bucket, algorithm)?
+    }
+    for algorithm in algorithms {
+        refused(bucket, algorithm)?
+    }
+    for algorithm in algorithms {
+        garbled(bucket, algorithm)?
+    }
     written(bucket)?
     of_unknown_length(bucket)?
     by_urls(bucket)?

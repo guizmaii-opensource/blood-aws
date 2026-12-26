@@ -1,0 +1,113 @@
+name: Fuzz
+
+# The fuzz targets of scripts/fuzz.sh, run for longer than `blood test` runs them and from a
+# seed nobody chose: once a week, and by hand (Actions, "Fuzz", "Run workflow"). Not on a
+# push: `blood test` already runs every target for a moment there, from a fixed seed.
+#
+# A run that fails says which rule was broken, with the seed, the number of the case and the
+# input in hexadecimal, and the line that runs that one case again (`again: ...`). The same
+# lines are kept as the artifact `fuzz-failure-N` of the run.
+on:
+  schedule:
+    # Sundays at 03:17 UTC.
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      length:
+        description: How long each target runs, as scripts/fuzz.sh reads it (300s, 5m). A shard runs 7 targets in 50 minutes at most.
+        default: 5m
+      seed:
+        description: A seed for every target (a number). One is drawn for each shard when this is empty.
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # How many jobs share the targets; `fuzz.strategy.matrix.shard` lists them.
+  FUZZ_SHARDS: 4
+
+jobs:
+  fuzz:
+    name: Fuzz (${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    # Seven targets of five minutes, the two minutes scripts/fuzz.sh allows each beyond its
+    # length, and the build.
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # With the CRT: the target `crt.headers` runs in aws/crt.
+      - uses: ./.github/actions/setup
+      # Each shard takes every Nth target, so the list above has to name all N of them.
+      - name: The matrix lists every shard
+        run: test "${{ strategy.job-total }}" -eq "$FUZZ_SHARDS"
+      - name: Fuzz shard ${{ matrix.shard }} of ${{ env.FUZZ_SHARDS }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          # What was typed into the form is read as data, here and nowhere else.
+          LENGTH: ${{ inputs.length || '5m' }}
+          SEED: ${{ inputs.seed }}
+        run: |
+          case $LENGTH in
+            *[!0-9smh]* | '') echo "::error::a length is a number of cases, or a time as 90s, 20m or 2h"; exit 2 ;;
+          esac
+          case $SEED in
+            *[!0-9]*) echo "::error::a seed is a number"; exit 2 ;;
+          esac
+          # One seed for the shard, drawn here so that it is known before anything runs.
+          if [ -z "$SEED" ]; then
+            SEED=$(od -An -N7 -tu8 /dev/urandom | tr -d ' ')
+          fi
+          logs=$RUNNER_TEMP/fuzz
+          mkdir -p "$logs"
+          # `scripts/fuzz.sh` without arguments lists the targets, two spaces before each.
+          scripts/fuzz.sh | sed -n 's/^  //p' > "$logs/targets"
+          total=$(wc -l < "$logs/targets" | tr -d ' ')
+          test "$total" -gt 0
+          awk -v n="$FUZZ_SHARDS" -v k="$SHARD" 'NR % n == k % n' "$logs/targets" > "$logs/mine"
+          echo "seed $SEED, $LENGTH for each of $(wc -l < "$logs/mine" | tr -d ' ') of the $total targets: $(tr '\n' ' ' < "$logs/mine")"
+          {
+            echo "### Fuzz, shard $SHARD of $FUZZ_SHARDS"
+            echo
+            echo "Seed \`$SEED\`, \`$LENGTH\` for each target."
+            echo
+            echo '```text'
+          } >> "$GITHUB_STEP_SUMMARY"
+          failed=""
+          while read -r target; do
+            # A target that fails does not stop the ones after it.
+            if scripts/fuzz.sh "$target" "$LENGTH" "$SEED" 2>&1 | tee "$logs/$target.log"; then
+              tail -n 1 "$logs/$target.log" >> "$GITHUB_STEP_SUMMARY"
+              rm -f "$logs/$target.log"
+            else
+              failed="$failed $target"
+              cat "$logs/$target.log" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done < "$logs/mine"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$failed" ]; then
+            echo "::error::fuzz targets failed with the seed $SEED:$failed (the input of each is in the log and in the artifact fuzz-failure-$SHARD)"
+            exit 1
+          fi
+      # What the failed targets printed: the rule, the seed, the case, the input in
+      # hexadecimal and the command that runs that case again.
+      - name: Keep the failing inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failure-${{ matrix.shard }}
+          path: ${{ runner.temp }}/fuzz/*.log
+          if-no-files-found: ignore
+          retention-days: 30

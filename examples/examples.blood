@@ -38,9 +38,35 @@ priv fn shortened(text: str) -> str {
     "${text[0..cut]}... (${text.len()} bytes)"
 }
 
-/// The request id of an answer, as the services name it in their headers.
-priv fn request_id_of(headers: Vec<aws.Header>) -> str {
-    aws.find_header(headers, "x-amzn-requestid") ?? (aws.find_header(headers, "x-amz-request-id") ?? "")
+/// What stands between `open` and the next `close` in `text`, or nothing.
+priv fn between(text: str, open: str, close: str) -> str {
+    let .Some(start) = (try std.text.find(text, open)).ok() else { return "" }
+    let from = start + open.len()
+    let .Some(end) = (try std.text.find_from(text, close, from)).ok() else { return "" }
+    text[from..end].clone()
+}
+
+/// The request id of an answer. The services name it in a header, `x-amzn-requestid` or
+/// `x-amz-request-id`. Those of the Query protocols (IAM, STS, EC2) also write it into the
+/// document of the answer, `<RequestId>` or EC2's `<requestId>`, and an answer may have it
+/// there alone: the runtime reads that element for a failure (`aws.Error.request_id`) and
+/// hands an answer that is no failure over as it came, so here it is looked up in the text.
+/// An answer with neither says which headers it had instead, by their names.
+priv fn request_id_of(resp: aws.HttpResponse) -> str {
+    if aws.find_header(resp.headers, "x-amzn-requestid") is .Some(id) { return id.clone() }
+    if aws.find_header(resp.headers, "x-amz-request-id") is .Some(id) { return id.clone() }
+    if !resp.body.is_empty() && resp.body[0] == '<' {
+        let text = std.text.from_utf8_lossy(resp.body)
+        for name in ["RequestId", "requestId", "RequestID"] {
+            let id = std.text.trim(between(text, "<${name}>", "</${name}>"))
+            if !id.is_empty() { return id.clone() }
+        }
+    }
+    let names: Vec<str> = []
+    for h in resp.headers {
+        names.push(std.text.ascii_lower_str(h.name))
+    }
+    "none in the answer, whose headers are: ${std.text.join(names, ", ")}"
 }
 
 priv fn traced_failure(what: str, e: aws.Error) needs { std.sys.Stdio } {
@@ -87,7 +113,7 @@ pub layer Traced: aws.Call needs { aws.Call, Tries, std.sys.Stdio } {
         let result = try aws.Call.send(req)
         match result {
             .Ok(resp) => {
-                std.sys.Stdio.eprintln("  ${what} -> HTTP ${resp.status} [request ${request_id_of(resp.headers)}]")
+                std.sys.Stdio.eprintln("  ${what} -> HTTP ${resp.status} [request ${request_id_of(resp)}]")
                 resp
             },
             .Err(e) => {
