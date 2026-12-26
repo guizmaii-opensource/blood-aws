@@ -88,7 +88,7 @@ priv fn there_and_back(bucket: str, algorithm: aws.s3.ChecksumAlgorithm) needs {
         body: .Some(aws.Blob.from_text(BODY)),
         checksum_algorithm: .Some(algorithm.clone()),
     })?
-    let kept = stated(name, put.checksum_crc32, put.checksum_crc32_c, put.checksum_crc64_nvme, put.checksum_sha1, put.checksum_sha256)
+    let kept = stated(name, put.checksum_crc32, put.checksum_crc32c, put.checksum_crc64_nvme, put.checksum_sha1, put.checksum_sha256)
     if kept != want {
         fail examples.unexpected("PutObject with ${name}: the body has the checksum ${want}, and S3 says it kept `${kept}`")
     }
@@ -96,7 +96,7 @@ priv fn there_and_back(bucket: str, algorithm: aws.s3.ChecksumAlgorithm) needs {
     // `x-amz-checksum-mode: ENABLED` asks S3 to state the checksum next to the object. The
     // client holds the bytes against it before it hands them over.
     let got = aws.s3.S3.get_object(aws.s3.GetObjectRequest { bucket: bucket.clone(), key: key.clone(), checksum_mode: .Some(aws.s3.ChecksumMode.ENABLED) })?
-    let told = stated(name, got.checksum_crc32, got.checksum_crc32_c, got.checksum_crc64_nvme, got.checksum_sha1, got.checksum_sha256)
+    let told = stated(name, got.checksum_crc32, got.checksum_crc32c, got.checksum_crc64_nvme, got.checksum_sha1, got.checksum_sha256)
     if told != want {
         fail examples.unexpected("GetObject of the object put with ${name}: the body has the checksum ${want}, and S3 states `${told}`, so nothing held the bytes against it")
     }
@@ -139,7 +139,7 @@ priv fn garbled(bucket: str) needs { aws.s3.S3, examples.Tries, std.sys.Stdio } 
     match got {
         .Ok(object) => fail examples.unexpected("an object whose first byte changed on the way was handed over: ${text_of(object.body)}"),
         .Err(e) => {
-            if e.code != "ChecksumMismatch" || e.kind != .Transport { fail e }
+            if e.code != aws.error.CHECKSUM_MISMATCH || e.kind != .Transport { fail e }
             examples.say("a byte changed on the way back: ${e.code} after ${tries} tries: ${e.message}")
         },
     }
@@ -244,7 +244,7 @@ priv fn by_urls(bucket: str) needs { aws.Call, aws.Transport, std.sys.Stdio } fa
 
 priv fn run(bucket: str) needs { aws.s3.S3, aws.Call, aws.Transport, examples.Tries, std.tasks.Tasks, std.sys.Stdio } fails { aws.Error } {
     there_and_back(bucket, aws.s3.ChecksumAlgorithm.CRC32)?
-    there_and_back(bucket, aws.s3.ChecksumAlgorithm.CRC32_C)?
+    there_and_back(bucket, aws.s3.ChecksumAlgorithm.CRC32C)?
     there_and_back(bucket, aws.s3.ChecksumAlgorithm.CRC64_NVME)?
     there_and_back(bucket, aws.s3.ChecksumAlgorithm.SHA1)?
     there_and_back(bucket, aws.s3.ChecksumAlgorithm.SHA256)?
@@ -258,7 +258,7 @@ priv fn run(bucket: str) needs { aws.s3.S3, aws.Call, aws.Transport, examples.Tr
 /// Deletes every object of the bucket. The bucket is this example's own.
 priv fn empty(bucket: str) needs { aws.s3.S3 } fails { aws.Error } {
     let keys: Vec<str> = []
-    let pages = aws.Pages.of(aws.s3.ListObjectsV2Request { bucket: bucket.clone() })
+    let pages = aws.Pages.new(aws.s3.ListObjectsV2Request { bucket: bucket.clone() })
     while aws.s3.pages.list_objects_v2(mut pages)? is .Some(page) {
         for object in page.contents ?? [] {
             if object.key is .Some(key) { keys.push(key.clone()) }

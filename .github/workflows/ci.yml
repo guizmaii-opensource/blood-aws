@@ -39,6 +39,8 @@ jobs:
         run: blood check
       - name: Run the unit tests
         run: blood test
+      - name: The public surface is the one written down in api/surface.txt
+        run: scripts/check-surface.sh
       - name: Lint
         run: |
           blood lint | tee "$RUNNER_TEMP/lint.out"
@@ -238,6 +240,23 @@ jobs:
         if: success() || failure()
         run: scripts/integration.sh kinesis
 
+  generator-compat:
+    # `scripts/add-client.sh` writes generated code into a user's project, where it stays as
+    # it was written when the user moves to a newer runtime. Within a major version the
+    # runtime keeps compiling it. api/generator-compat.txt lists the releases this holds for:
+    # it is empty until v1.0.0 is out, and the job then passes without checking anything.
+    name: Clients written by an earlier generator still build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          crt: "false"
+      - name: Each listed release's generator writes clients, and this runtime compiles them
+        run: scripts/check-generator-compat.sh
+
   generate:
     name: Generate every client
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
@@ -332,7 +351,7 @@ jobs:
   ci:
     name: CI
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
-    needs: [core, platforms, archives, shim, integration, generate, clients]
+    needs: [core, platforms, archives, shim, integration, generator-compat, generate, clients]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

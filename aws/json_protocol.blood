@@ -30,7 +30,7 @@ priv fn decode_body<O: std.Json>(resp: aws.HttpResponse) -> O fails { aws.Error 
     } catch {
         std.json.Bad { at, expected, .. } => fail aws.Error {
             kind: .Serialization,
-            code: "MalformedResponse",
+            code: aws.error.MALFORMED_RESPONSE,
             message: "the response body is not the JSON the model describes: expected ${expected} at byte ${at}",
             status: resp.status,
             request_id: request_id(resp),

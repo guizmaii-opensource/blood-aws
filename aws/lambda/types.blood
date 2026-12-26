@@ -444,7 +444,7 @@ pub struct CapacityProviderScalingConfig {
     /// The maximum number of vCPUs that the capacity provider can provision across all compute
     /// instances.
     @std.Json(rename: "MaxVCpuCount", omit_empty: true)
-    pub max_v_cpu_count: Option<i32> = .None
+    pub max_vcpu_count: Option<i32> = .None
     /// The scaling mode that determines how the capacity provider responds to changes in demand.
     @std.Json(rename: "ScalingMode", omit_empty: true)
     pub scaling_mode: Option<CapacityProviderScalingMode> = .None
@@ -3853,18 +3853,18 @@ pub enum InvokeWithResponseStreamResponseEvent {
     /// An object that's returned when the stream has ended and all the payload chunks have been
     /// returned.
     InvokeComplete(InvokeWithResponseStreamCompleteEvent),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for InvokeWithResponseStreamResponseEvent {
-    fn default() -> InvokeWithResponseStreamResponseEvent { .Unknown("") }
+    fn default() -> InvokeWithResponseStreamResponseEvent { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventUnion for InvokeWithResponseStreamResponseEvent {
-    fn of_event(name: str, payload: [u8]) -> Option<InvokeWithResponseStreamResponseEvent> fails { aws.Error } {
+    fn from_event(name: str, payload: [u8]) -> Option<InvokeWithResponseStreamResponseEvent> fails { aws.Error } {
         match name {
             "PayloadChunk" => .Some(.PayloadChunk(InvokeResponseStreamUpdate { payload: .Some(aws.Blob.from_bytes(payload)) })),
             "InvokeComplete" => .Some(.InvokeComplete(aws.internal.event_json<InvokeWithResponseStreamCompleteEvent>(payload)?)),
@@ -3969,7 +3969,7 @@ pub struct LambdaManagedInstancesCapacityProviderConfig {
     /// instance.
     pub per_execution_environment_max_concurrency: Option<i32> = .None
     /// The amount of memory in GiB allocated per vCPU for execution environments.
-    pub execution_environment_memory_gi_b_per_v_cpu: Option<f64> = .None
+    pub execution_environment_memory_gib_per_vcpu: Option<f64> = .None
 }
 
 // Written out, not derived: `std.Json` cannot write a float that is no number.
@@ -3979,7 +3979,7 @@ impl std.Json for LambdaManagedInstancesCapacityProviderConfig {
         std.json.put(mut out, mut at, "{")
         aws.internal.json_member<str>(mut out, mut at, mut more, "CapacityProviderArn", x.capacity_provider_arn)
         aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "PerExecutionEnvironmentMaxConcurrency", x.per_execution_environment_max_concurrency)
-        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "ExecutionEnvironmentMemoryGiBPerVCpu", x.execution_environment_memory_gi_b_per_v_cpu)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "ExecutionEnvironmentMemoryGiBPerVCpu", x.execution_environment_memory_gib_per_vcpu)
         std.json.put(mut out, mut at, "}")
     }
 
@@ -3996,7 +3996,7 @@ impl std.Json for LambdaManagedInstancesCapacityProviderConfig {
             match key {
                 "CapacityProviderArn" => out.capacity_provider_arn = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
                 "PerExecutionEnvironmentMaxConcurrency" => out.per_execution_environment_max_concurrency = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "ExecutionEnvironmentMemoryGiBPerVCpu" => out.execution_environment_memory_gi_b_per_v_cpu = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "ExecutionEnvironmentMemoryGiBPerVCpu" => out.execution_environment_memory_gib_per_vcpu = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

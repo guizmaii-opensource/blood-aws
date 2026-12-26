@@ -1,0 +1,12 @@
+# The releases whose generator the runtime still has to serve: one tag a line.
+#
+# Within a major version the runtime keeps compiling what the generator of any earlier
+# release of that major wrote, because `scripts/add-client.sh` writes generated code into a
+# user's project, and that code is not generated again when the user moves to a newer
+# runtime. CI checks it (the job "Clients written by an earlier generator still build",
+# scripts/check-generator-compat.sh): for each tag below it builds that release's generator,
+# generates clients with it, and type-checks them against the runtime of this checkout.
+#
+# It is empty until there is a release to be compatible with. Add `v1.0.0` in the change that
+# follows its release, and every later minor's tag in the change that follows that one. At
+# 2.0.0, start again: remove the 1.x tags.

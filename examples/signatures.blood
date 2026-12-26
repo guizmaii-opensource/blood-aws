@@ -129,7 +129,7 @@ priv fn check(name: str, req: aws.HttpRequest, refused_with: Vec<str>) -> bool n
 /// port of its scheme. A signer signs it, so the request carries it before it is signed.
 priv fn host_of(url: str) -> str fails { aws.Error } {
     let parsed = try { std.url.parse(url)? } catch {
-        std.Malformed { .. } => fail aws.Error { kind: .Config, code: "InvalidEndpoint", message: "`${url}` is not a URL" },
+        std.Malformed { .. } => fail aws.Error { kind: .Config, code: aws.error.INVALID_ENDPOINT, message: "`${url}` is not a URL" },
     }
     let host = parsed.host.clone()
     if parsed.port is .Some(p) { host.push(":${p}") }

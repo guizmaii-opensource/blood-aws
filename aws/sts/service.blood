@@ -17,7 +17,7 @@ pub shareable service Sts {
     /// Errors: `ExpiredTokenException`, `InvalidContextAssertion`, `MalformedPolicyDocument`,
     /// `PackedPolicyTooLarge`, `RegionDisabledException`.
     @aws.op(name: "AssumeRole")
-    fn assume_role(input: AssumeRoleRequest) -> AssumeRoleResponse fails { aws.Error }
+    fn assume_role(input: AssumeRoleRequest) -> AssumeRoleResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.assume_role") }
 
     /// Returns a set of temporary security credentials for users who have been authenticated via a
     /// SAML authentication response. This operation provides a mechanism for tying an enterprise
@@ -29,7 +29,7 @@ pub shareable service Sts {
     /// Errors: `ExpiredTokenException`, `IDPRejectedClaim`, `InvalidIdentityToken`,
     /// `MalformedPolicyDocument`, `PackedPolicyTooLarge`, `RegionDisabledException`.
     @aws.op(name: "AssumeRoleWithSAML", auth: "none")
-    fn assume_role_with_saml(input: AssumeRoleWithSAMLRequest) -> AssumeRoleWithSAMLResponse fails { aws.Error }
+    fn assume_role_with_saml(input: AssumeRoleWithSAMLRequest) -> AssumeRoleWithSAMLResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.assume_role_with_saml") }
 
     /// Returns a set of temporary security credentials for users who have been authenticated in a
     /// mobile or web application with a web identity provider. Example providers include the OAuth
@@ -40,7 +40,7 @@ pub shareable service Sts {
     /// `InvalidIdentityToken`, `MalformedPolicyDocument`, `PackedPolicyTooLarge`,
     /// `RegionDisabledException`.
     @aws.op(name: "AssumeRoleWithWebIdentity", auth: "none")
-    fn assume_role_with_web_identity(input: AssumeRoleWithWebIdentityRequest) -> AssumeRoleWithWebIdentityResponse fails { aws.Error }
+    fn assume_role_with_web_identity(input: AssumeRoleWithWebIdentityRequest) -> AssumeRoleWithWebIdentityResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.assume_role_with_web_identity") }
 
     /// Returns a set of short term credentials you can use to perform privileged tasks on a member
     /// account in your organization. You must use credentials from an Organizations management
@@ -49,22 +49,22 @@ pub shareable service Sts {
     ///
     /// Errors: `ExpiredTokenException`, `RegionDisabledException`.
     @aws.op(name: "AssumeRoot")
-    fn assume_root(input: AssumeRootRequest) -> AssumeRootResponse fails { aws.Error }
+    fn assume_root(input: AssumeRootRequest) -> AssumeRootResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.assume_root") }
 
     /// Decodes additional information about the authorization status of a request from an encoded
     /// message returned in response to an Amazon Web Services request.
     ///
     /// Errors: `InvalidAuthorizationMessageException`.
     @aws.op(name: "DecodeAuthorizationMessage")
-    fn decode_authorization_message(input: DecodeAuthorizationMessageRequest) -> DecodeAuthorizationMessageResponse fails { aws.Error }
+    fn decode_authorization_message(input: DecodeAuthorizationMessageRequest) -> DecodeAuthorizationMessageResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.decode_authorization_message") }
 
     /// Returns the account identifier for the specified access key ID.
     @aws.op(name: "GetAccessKeyInfo")
-    fn get_access_key_info(input: GetAccessKeyInfoRequest) -> GetAccessKeyInfoResponse fails { aws.Error }
+    fn get_access_key_info(input: GetAccessKeyInfoRequest) -> GetAccessKeyInfoResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.get_access_key_info") }
 
     /// Returns details about the IAM user or role whose credentials are used to call the operation.
     @aws.op(name: "GetCallerIdentity")
-    fn get_caller_identity(input: GetCallerIdentityRequest) -> GetCallerIdentityResponse fails { aws.Error }
+    fn get_caller_identity(input: GetCallerIdentityRequest) -> GetCallerIdentityResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.get_caller_identity") }
 
     /// Returns an X.509 SPIFFE Verifiable Identity Document (X509-SVID) for the workload identity
     /// of the calling session. Your workload can use the certificate to prove its identity to
@@ -75,7 +75,7 @@ pub shareable service Sts {
     /// Errors: `MalformedCertificateSigningRequestException`, `RegionalSignerUnavailableException`,
     /// `SignerNotConfiguredException`.
     @aws.op(name: "GetCertificate")
-    fn get_certificate(input: GetCertificateRequest) -> GetCertificateResponse fails { aws.Error }
+    fn get_certificate(input: GetCertificateRequest) -> GetCertificateResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.get_certificate") }
 
     /// Exchanges a trade-in token for temporary Amazon Web Services credentials with the
     /// permissions associated with the assumed principal. This operation allows you to obtain
@@ -84,7 +84,7 @@ pub shareable service Sts {
     ///
     /// Errors: `ExpiredTradeInTokenException`, `PackedPolicyTooLarge`, `RegionDisabledException`.
     @aws.op(name: "GetDelegatedAccessToken")
-    fn get_delegated_access_token(input: GetDelegatedAccessTokenRequest) -> GetDelegatedAccessTokenResponse fails { aws.Error }
+    fn get_delegated_access_token(input: GetDelegatedAccessTokenRequest) -> GetDelegatedAccessTokenResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.get_delegated_access_token") }
 
     /// Returns a set of temporary security credentials (consisting of an access key ID, a secret
     /// access key, and a security token) for a user. A typical use is in a proxy application that
@@ -93,7 +93,7 @@ pub shareable service Sts {
     ///
     /// Errors: `MalformedPolicyDocument`, `PackedPolicyTooLarge`, `RegionDisabledException`.
     @aws.op(name: "GetFederationToken")
-    fn get_federation_token(input: GetFederationTokenRequest) -> GetFederationTokenResponse fails { aws.Error }
+    fn get_federation_token(input: GetFederationTokenRequest) -> GetFederationTokenResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.get_federation_token") }
 
     /// Returns a set of temporary security credentials that are scoped down from the caller's
     /// existing temporary security credentials. GetScopedCredentials preserves the caller's
@@ -102,7 +102,7 @@ pub shareable service Sts {
     /// Errors: `InsufficientSessionLifetime`, `InvalidSubjectCredentials`,
     /// `MalformedPolicyDocument`, `PackedPolicyTooLarge`.
     @aws.op(name: "GetScopedCredentials")
-    fn get_scoped_credentials(input: GetScopedCredentialsRequest) -> GetScopedCredentialsResponse fails { aws.Error }
+    fn get_scoped_credentials(input: GetScopedCredentialsRequest) -> GetScopedCredentialsResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.get_scoped_credentials") }
 
     /// Returns a set of temporary credentials for an Amazon Web Services account or IAM user. The
     /// credentials consist of an access key ID, a secret access key, and a security token.
@@ -111,7 +111,7 @@ pub shareable service Sts {
     ///
     /// Errors: `RegionDisabledException`.
     @aws.op(name: "GetSessionToken")
-    fn get_session_token(input: GetSessionTokenRequest) -> GetSessionTokenResponse fails { aws.Error }
+    fn get_session_token(input: GetSessionTokenRequest) -> GetSessionTokenResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.get_session_token") }
 
     /// Returns the trust bundles for a workload identity provider. Relying parties use a trust
     /// bundle to verify the X509-SVIDs and JWT-SVIDs of the workloads of that provider. For more
@@ -119,7 +119,7 @@ pub shareable service Sts {
     ///
     /// Errors: `ResourceNotFoundException`.
     @aws.op(name: "GetTrustBundles")
-    fn get_trust_bundles(input: GetTrustBundlesRequest) -> GetTrustBundlesResponse fails { aws.Error }
+    fn get_trust_bundles(input: GetTrustBundlesRequest) -> GetTrustBundlesResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.get_trust_bundles") }
 
     /// Returns a signed JSON Web Token (JWT) that represents the calling Amazon Web Services
     /// identity or, if you set SubjectMode to OriginIdentity, the human user or workload on whose
@@ -131,7 +131,7 @@ pub shareable service Sts {
     /// `RegionalSignerUnavailableException`, `SessionDurationEscalationException`,
     /// `SignerNotConfiguredException`.
     @aws.op(name: "GetWebIdentityToken")
-    fn get_web_identity_token(input: GetWebIdentityTokenRequest) -> GetWebIdentityTokenResponse fails { aws.Error }
+    fn get_web_identity_token(input: GetWebIdentityTokenRequest) -> GetWebIdentityTokenResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.get_web_identity_token") }
 
     /// Issues a workload identity context for a workload that an Amazon Web Services service runs
     /// for you. The service passes the context to AssumeRole in ProvidedContexts to get temporary
@@ -141,5 +141,5 @@ pub shareable service Sts {
     ///
     /// Errors: `InvalidAttestationDocument`, `InvalidWorkloadIdentityConfiguration`.
     @aws.op(name: "IssueWorkloadIdentityContext")
-    fn issue_workload_identity_context(input: IssueWorkloadIdentityContextRequest) -> IssueWorkloadIdentityContextResponse fails { aws.Error }
+    fn issue_workload_identity_context(input: IssueWorkloadIdentityContextRequest) -> IssueWorkloadIdentityContextResponse fails { aws.Error } { fail aws.internal.not_provided("aws.sts.Sts.issue_workload_identity_context") }
 }

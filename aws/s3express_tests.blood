@@ -84,7 +84,7 @@ priv fn zone_request() -> Request {
 }
 
 test "Call.Live signs with a session of the bucket of the call and with no other" {
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(Config { region_name: "ap-south-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(Config { region_name: "ap-south-1" }) } {
         let zone = with_session(zone_request(), test_session(1))
         let _ = Call.send(zone)?
         assert (TapeCtl.sent()[0].header("x-signed-for") ?? "") == "session SESSIONKEY1 ap-south-1/ledger-zone"
@@ -93,12 +93,12 @@ test "Call.Live signs with a session of the bucket of the call and with no other
         let other = zone.clone()
         other.session = .Some(S3ExpressSession { bucket: "elsewhere--use1-az4--x-s3", creds: test_session(2) })
         let refused = try Call.send(other)
-        assert refused is .Err(e) && e.kind == .Config && e.code == NO_S3EXPRESS_SESSION
+        assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert refused is .Err(e) && e.message == "Ledger Audit carries a session that is not one of its bucket (`Request.session`), and a call is signed with a session of its own bucket only"
         assert refused is .Err(e) && !std.text.contains(e.message, "sessionSecret") && !std.text.contains(e.message, "session-token")
         other.payload = UNSIGNED_PAYLOAD
         let begun = try Call.begin(other)
-        assert begun is .Err(e) && e.code == NO_S3EXPRESS_SESSION
+        assert begun is .Err(e) && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert TapeCtl.sent().len() == 1 && TapeCtl.signed() == 1
     }
 }
@@ -151,7 +151,7 @@ test "a call of an operation without a discovered endpoint is not sent to an add
 }
 
 test "a signer that signs with its own credentials alone says so without naming the key of the session" {
-    provide { std.sys.Random.Fixed, OnlyV4, Call.Live(Config { region_name: "ap-south-1" }) } {
+    provide { std.sys.Random.Fixed, OnlyV4, std.sys.Clock.Test, Call.Live(Config { region_name: "ap-south-1" }) } {
         let refused = try Call.send(with_session(zone_request(), test_session(1)))
         assert refused is .Err(e) && e.kind == .Config && e.code == "NoSessionSigning"
         assert refused is .Err(e) && e.message == "this signer signs with its own credentials and not with those of an S3 Express session (POST for ledger-zone in ap-south-1): `aws.Signer.SigV4` and the layers of `aws.crt` sign with both"

@@ -128,7 +128,7 @@ priv fn pieces(mut body: Body, most: u64) -> str needs { Call } fails { Error } 
 
 /// Reads the body of `resp` to its end, `most` bytes at a time, closes it and says what came.
 priv fn drained(move resp: HttpResponse, most: u64) -> str needs { Call } fails { Error } {
-    let body = Body.of(move resp)
+    let body = Body.new(move resp)
     defer body.close()
     let seen = pieces(mut body, most)?
     // The end is the end, as often as it is asked for.
@@ -140,7 +140,7 @@ priv fn drained(move resp: HttpResponse, most: u64) -> str needs { Call } fails 
 /// here: the body is closed on the path that fails, and by `rest` on the other, and the compiler
 /// refuses the function when one of the two is missing.
 priv fn head_then_rest(move resp: HttpResponse, head: u64) -> str needs { Call } fails { Error } {
-    let body = Body.of(move resp)
+    let body = Body.new(move resp)
     let first = try body.read(head)
     match first {
         .Ok(piece) => {
@@ -156,7 +156,7 @@ priv fn head_then_rest(move resp: HttpResponse, head: u64) -> str needs { Call }
 
 test "a body that came whole is read from memory, piece by piece" {
     provide { Canned("abcdefghij") } {
-        let body = Body.of(Call.send(fetch(true))?)
+        let body = Body.new(Call.send(fetch(true))?)
         defer body.close()
         assert pieces(mut body, 4)? == "abcd|efgh|ij"
         // The end is the end, as often as it is asked for.
@@ -167,10 +167,10 @@ test "a body that came whole is read from memory, piece by piece" {
 
 test "a body of bytes a test wrote reads like any other" {
     provide { Canned("") } {
-        let body = Body.of_bytes(std.bytes.of_str("hello"))
+        let body = Body.from_bytes(std.bytes.of_str("hello"))
         assert std.text.from_utf8_lossy(body.rest()?) == "hello"
 
-        let empty = Body.of_bytes([])
+        let empty = Body.from_bytes([])
         defer empty.close()
         assert empty.next()? is .None
 
@@ -178,12 +178,12 @@ test "a body of bytes a test wrote reads like any other" {
         // nothing was.
         assert head_then_rest(HttpResponse { status: 200, body: std.bytes.of_str("hello") }, 2)? == "he+llo"
         assert head_then_rest(HttpResponse { status: 200, body: std.bytes.of_str("hello") }, 5)? == "hello+"
-        assert Body.of(HttpResponse { status: 200 }).rest()?.is_empty()
+        assert Body.new(HttpResponse { status: 200 }).rest()?.is_empty()
     }
 }
 
 test "an open response is read through the transport and closed once" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), Call.Live(there()) } {
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), std.sys.Clock.Test, Call.Live(there()) } {
         let resp = Call.send(fetch(true))?
         assert resp.stream == REEL
         assert resp.body.is_empty()
@@ -199,26 +199,26 @@ test "an open response is read through the transport and closed once" {
 }
 
 test "a call that asks for nothing is answered whole" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), Call.Live(there()) } {
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), std.sys.Clock.Test, Call.Live(there()) } {
         let resp = Call.send(fetch(false))?
         assert resp.stream == 0
         assert !ReelCtl.sent()[0].streamed
-        assert std.text.from_utf8_lossy(Body.of(move resp).rest()?) == "abcdefghij"
+        assert std.text.from_utf8_lossy(Body.new(move resp).rest()?) == "abcdefghij"
         assert ReelCtl.reads() == 0
         assert ReelCtl.closed().is_empty()
     }
 }
 
 test "the rest of a body is read to its end, and the body closed" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), Call.Live(there()) } {
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), std.sys.Clock.Test, Call.Live(there()) } {
         assert head_then_rest(Call.send(fetch(true))?, 2)? == "ab+cdefghij"
         assert ReelCtl.closed() == [REEL]
     }
 }
 
 test "a body that breaks hands over what came before, and then the failure" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 4, 3), Call.Live(there()) } {
-        let body = Body.of(Call.send(fetch(true))?)
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 4, 3), std.sys.Clock.Test, Call.Live(there()) } {
+        let body = Body.new(Call.send(fetch(true))?)
         defer body.close()
         assert std.text.from_utf8_lossy(body.next()? ?? []) == "abcd"
         assert std.text.from_utf8_lossy(body.next()? ?? []) == "efg"
@@ -233,24 +233,24 @@ test "a body that breaks hands over what came before, and then the failure" {
 }
 
 test "the rest of a body is not kept beyond what is kept at once, and the body is closed" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 4, 0), Call.Live(there()) } {
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 4, 0), std.sys.Clock.Test, Call.Live(there()) } {
         // Ten bytes, of which eight may be kept: the third piece is one too many.
-        let kept = try Body.of(Call.send(fetch(true))?).rest_within(8)
+        let kept = try Body.new(Call.send(fetch(true))?).rest_within(8)
         assert kept is .Err(e) && e.kind == .Transport && e.code == "ResponseTooLarge" && e.request_id == "reel-1"
         assert ReelCtl.closed() == [REEL]
     }
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 4, 0), Call.Live(there()) } {
-        assert std.text.from_utf8_lossy(Body.of(Call.send(fetch(true))?).rest_within(10)?) == "abcdefghij"
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 4, 0), std.sys.Clock.Test, Call.Live(there()) } {
+        assert std.text.from_utf8_lossy(Body.new(Call.send(fetch(true))?).rest_within(10)?) == "abcdefghij"
         assert ReelCtl.closed() == [REEL]
     }
     // A body that came whole is held to the same bound, from where it was read to.
     provide { Canned("abc") } {
-        let whole = Body.of_bytes(std.bytes.of_str("abcdefghij"))
+        let whole = Body.from_bytes(std.bytes.of_str("abcdefghij"))
         let first = try whole.read(4)
         let kept = try whole.rest_within(5)
         assert first is .Ok(.Some(four)) && std.text.from_utf8_lossy(four) == "abcd"
         assert kept is .Err(e) && e.code == "ResponseTooLarge"
-        let fits = Body.of_bytes(std.bytes.of_str("abcdefghij"))
+        let fits = Body.from_bytes(std.bytes.of_str("abcdefghij"))
         let again = try fits.read(4)
         let rest = try fits.rest_within(6)
         assert again is .Ok(.Some(_)) && rest is .Ok(six) && std.text.from_utf8_lossy(six) == "efghij"
@@ -258,16 +258,16 @@ test "the rest of a body is not kept beyond what is kept at once, and the body i
 }
 
 test "the rest of a body that breaks fails, and the body is closed all the same" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 4, 3), Call.Live(there()) } {
-        let rest = try Body.of(Call.send(fetch(true))?).rest()
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 4, 3), std.sys.Clock.Test, Call.Live(there()) } {
+        let rest = try Body.new(Call.send(fetch(true))?).rest()
         assert rest is .Err(e) && e.code == "ConnectionError"
         assert ReelCtl.closed() == [REEL]
     }
 }
 
 test "a read of no bytes is refused" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abc", 3, 0), Call.Live(there()) } {
-        let body = Body.of(Call.send(fetch(true))?)
+    provide { std.sys.Random.Fixed, Reeled(200, "abc", 3, 0), std.sys.Clock.Test, Call.Live(there()) } {
+        let body = Body.new(Call.send(fetch(true))?)
         defer body.close()
         let none = try body.read(0)
         // Nothing was asked of the response, so the failure is not one of it.
@@ -277,7 +277,7 @@ test "a read of no bytes is refused" {
 }
 
 test "an error response that comes open is closed, and fails as the error it is" {
-    provide { std.sys.Random.Fixed, Reeled(503, "", 3, 0), Call.Live(there()) } {
+    provide { std.sys.Random.Fixed, Reeled(503, "", 3, 0), std.sys.Clock.Test, Call.Live(there()) } {
         let out = try Call.send(fetch(true))
         assert out is .Err(e) && e.kind == .Service && e.status == 503
         assert ReelCtl.closed() == [REEL]
@@ -298,7 +298,7 @@ test "the layers around a Call hand its open responses through" {
         std.sys.Clock.Fixed,
         Reeled(200, "abcdefghij", 5, 0),
         Call.Live(there()),
-        Call.Retry(RetryPolicy {}),
+        Call.Retry.Simple(RetryPolicy {}),
         Call.Bearer("other", "secret"),
     } {
         assert drained(Call.send(fetch(true))?, 64)? == "abcde|fghij"
@@ -311,8 +311,8 @@ priv struct Listing {
 }
 
 test "a streamed answer reads and closes as its body does" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 6, 0), Call.Live(there()) } {
-        let answer = Streamed { output: Listing { count: 10 }, body: Body.of(Call.send(fetch(true))?) }
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 6, 0), std.sys.Clock.Test, Call.Live(there()) } {
+        let answer = Streamed { output: Listing { count: 10 }, body: Body.new(Call.send(fetch(true))?) }
         defer answer.close()
         assert answer.output.count == 10
         assert std.text.from_utf8_lossy(answer.next()? ?? []) == "abcdef"
@@ -323,8 +323,8 @@ test "a streamed answer reads and closes as its body does" {
 }
 
 test "the rest of a streamed answer closes it" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 6, 0), Call.Live(there()) } {
-        let answer = Streamed.of(Listing { count: 10 }, Body.of(Call.send(fetch(true))?))
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 6, 0), std.sys.Clock.Test, Call.Live(there()) } {
+        let answer = Streamed.new(Listing { count: 10 }, Body.new(Call.send(fetch(true))?))
         assert std.text.from_utf8_lossy(answer.rest()?) == "abcdefghij"
         assert ReelCtl.closed() == [REEL]
     }
@@ -357,7 +357,7 @@ priv layer StampedOn: Transport needs { Transport } {
 priv fn through_a_stamp() -> str needs { Call, ReelCtl } fails { Error } {
     let resp = Call.send(fetch(true))?
     let open = resp.stream != 0
-    let body = Body.of(move resp)
+    let body = Body.new(move resp)
     let first = try body.next()
     body.close()
     let sent = ReelCtl.sent()[0]
@@ -370,12 +370,12 @@ priv fn through_a_stamp() -> str needs { Call, ReelCtl } fails { Error } {
 }
 
 test "a layer over the transport that passes on `send` alone is asked for whole responses" {
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), Stamped, Call.Live(there()) } {
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), Stamped, std.sys.Clock.Test, Call.Live(there()) } {
         assert !Call.streams()
         // No response came back open, so none is left that the layer neither reads nor closes.
         assert through_a_stamp()? == "stamped=1 asked=false open=false first=abcdefghij reads=0 closed=0"
     }
-    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), StampedOn, Call.Live(there()) } {
+    provide { std.sys.Random.Fixed, Reeled(200, "abcdefghij", 3, 0), StampedOn, std.sys.Clock.Test, Call.Live(there()) } {
         assert Call.streams()
         assert through_a_stamp()? == "stamped=1 asked=true open=true first=abc reads=1 closed=1"
     }
@@ -451,7 +451,7 @@ priv layer FlakyNet(fail_first: u64): Transport, Signer, FlakyCtl {
 /// A call that is answered open, and one read of its body: how often the call had been sent
 /// when its answer came, how the read ended, and what the transport counted in the end.
 priv fn open_then_read() -> str needs { Call, FlakyCtl } fails { Error } {
-    let body = Body.of(Call.send(fetch(true))?)
+    let body = Body.new(Call.send(fetch(true))?)
     let sends = FlakyCtl.sends()
     let read = try body.next()
     body.close()
@@ -463,7 +463,7 @@ priv fn open_then_read() -> str needs { Call, FlakyCtl } fails { Error } {
 }
 
 test "Retry sends a call again until its response has begun, and never a read of it" {
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, LogTape, FlakyNet(2), Call.Live(there()), Call.Retry(RetryPolicy {}), Call.Logged } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, LogTape, FlakyNet(2), Call.Live(there()), Call.Retry.Simple(RetryPolicy {}), Call.Logged } {
         // Two tries timed out and the third was answered. The read that then broke says that
         // another try can succeed, and nothing made one: half an answer cannot be sent again.
         assert open_then_read()? == "sends=3 ConnectionError retryable=true request=r-9 reads=1 sends=3 closed=1"
@@ -474,12 +474,12 @@ test "Retry sends a call again until its response has begun, and never a read of
         assert std.text.starts_with(lines[0].fields, "service=Demo operation=Fetch status=200 ")
     }
     // `Logged` under `Retry` writes a line for each try.
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, LogTape, FlakyNet(2), Call.Live(there()), Call.Logged, Call.Retry(RetryPolicy {}) } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, LogTape, FlakyNet(2), Call.Live(there()), Call.Logged, Call.Retry.Simple(RetryPolicy {}) } {
         assert open_then_read()? == "sends=3 ConnectionError retryable=true request=r-9 reads=1 sends=3 closed=1"
         assert LogCtl.lines().len() == 3
     }
     // A call whose every try times out fails as that, with nothing left open.
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, FlakyNet(9), Call.Live(there()), Call.Retry(RetryPolicy {}) } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, FlakyNet(9), Call.Live(there()), Call.Retry.Simple(RetryPolicy {}) } {
         let called = try Call.send(fetch(true))
         assert called is .Err(e) && e.code == "Timeout"
         assert FlakyCtl.sends() == 3 && FlakyCtl.closed() == 0

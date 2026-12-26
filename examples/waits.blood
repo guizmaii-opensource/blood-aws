@@ -42,7 +42,7 @@ priv fn timed_out(what: str, outcome: Result<(), aws.Error>) needs { std.sys.Std
     match outcome {
         .Ok(_) => fail examples.unexpected("${what}: the wait ended as if it were there"),
         .Err(e) => {
-            if e.kind != .Wait || e.code != aws.WAITER_TIMEOUT { fail e.clone() }
+            if e.kind != .Wait || e.code != aws.error.WAITER_TIMEOUT { fail e.clone() }
             examples.say("${what}: ${e.code}, as expected: ${e.message}")
         },
     }
@@ -63,7 +63,7 @@ priv fn tables_run() needs { aws.dynamodb.DynamoDb, std.sys.Clock, std.sys.Stdio
     // The token of `ListTables` is the last name of a page.
     let found: u64 = 0
     let count: u64 = 0
-    let pages = aws.Pages.of(aws.dynamodb.ListTablesInput { limit: .Some(1) })
+    let pages = aws.Pages.new(aws.dynamodb.ListTablesInput { limit: .Some(1) })
     while aws.dynamodb.pages.list_tables(mut pages)? is .Some(page) {
         count += 1
         for name in page.table_names ?? [] {
@@ -80,7 +80,7 @@ priv fn tables_run() needs { aws.dynamodb.DynamoDb, std.sys.Clock, std.sys.Stdio
     }
     let items: u64 = 0
     let scans: u64 = 0
-    let scan = aws.Pages.of(aws.dynamodb.ScanInput { table_name: table(1), limit: .Some(1), consistent_read: .Some(true) })
+    let scan = aws.Pages.new(aws.dynamodb.ScanInput { table_name: table(1), limit: .Some(1), consistent_read: .Some(true) })
     while aws.dynamodb.pages.scan(mut scan)? is .Some(page) {
         scans += 1
         items += (page.items ?? []).len()
@@ -135,7 +135,7 @@ priv fn objects_run(bucket: str) needs { aws.s3.S3, std.sys.Clock, std.sys.Stdio
 
     let found: u64 = 0
     let count: u64 = 0
-    let pages = aws.Pages.of(aws.s3.ListObjectsV2Request { bucket: bucket.clone(), prefix: .Some("waits/"), max_keys: .Some(1) })
+    let pages = aws.Pages.new(aws.s3.ListObjectsV2Request { bucket: bucket.clone(), prefix: .Some("waits/"), max_keys: .Some(1) })
     while aws.s3.pages.list_objects_v2(mut pages)? is .Some(page) {
         count += 1
         found += (page.contents ?? []).len()
@@ -192,7 +192,7 @@ priv fn roles_run() needs { aws.iam.Iam, std.sys.Clock, std.sys.Stdio } fails { 
     // `Marker` of an answer is `Marker` of the next request, while `IsTruncated` says so.
     let found: u64 = 0
     let count: u64 = 0
-    let pages = aws.Pages.of(aws.iam.ListRolesRequest { path_prefix: .Some(IAM_PATH), max_items: .Some(1) })
+    let pages = aws.Pages.new(aws.iam.ListRolesRequest { path_prefix: .Some(IAM_PATH), max_items: .Some(1) })
     while aws.iam.pages.list_roles(mut pages)? is .Some(page) {
         count += 1
         found += page.roles.len()
@@ -236,7 +236,7 @@ priv fn subnets_run(vpc_id: str, mut made: Vec<str>) needs { aws.ec2.Ec2, std.sy
 
     let found: u64 = 0
     let count: u64 = 0
-    let pages = aws.Pages.of(aws.ec2.DescribeSubnetsRequest { filters: in_vpc(vpc_id), max_results: .Some(5) })
+    let pages = aws.Pages.new(aws.ec2.DescribeSubnetsRequest { filters: in_vpc(vpc_id), max_results: .Some(5) })
     while aws.ec2.pages.describe_subnets(mut pages)? is .Some(page) {
         count += 1
         found += (page.subnets ?? []).len()
@@ -269,7 +269,7 @@ priv fn buses_run(arns: Vec<str>) needs { aws.eventbridgev2.EventBridgeV2, std.s
 
     let found: u64 = 0
     let count: u64 = 0
-    let pages = aws.Pages.of(aws.eventbridgev2.ListEventBusesRequest { name_prefix: .Some(NAME), max_results: .Some(1) })
+    let pages = aws.Pages.new(aws.eventbridgev2.ListEventBusesRequest { name_prefix: .Some(NAME), max_results: .Some(1) })
     while aws.eventbridgev2.pages.list_event_buses(mut pages)? is .Some(page) {
         count += 1
         found += (page.event_buses ?? []).len()
@@ -301,7 +301,7 @@ priv fn groups_run() needs { aws.scheduler.Scheduler, std.sys.Stdio } fails { aw
     // The token travels in the query string here: `GET /schedule-groups?MaxResults=1&NextToken=`.
     let found: u64 = 0
     let count: u64 = 0
-    let pages = aws.Pages.of(aws.scheduler.ListScheduleGroupsInput { name_prefix: .Some(NAME), max_results: .Some(1) })
+    let pages = aws.Pages.new(aws.scheduler.ListScheduleGroupsInput { name_prefix: .Some(NAME), max_results: .Some(1) })
     while aws.scheduler.pages.list_schedule_groups(mut pages)? is .Some(page) {
         count += 1
         found += page.schedule_groups.len()

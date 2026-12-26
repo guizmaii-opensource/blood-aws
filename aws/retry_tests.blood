@@ -123,7 +123,7 @@ priv fn rt_repeat(n: u64, answer: Result<HttpResponse, Error>) -> Vec<Result<Htt
 }
 
 test "the standard backoff is anywhere below a bound that doubles and is capped" {
-    let strategy = RetryStrategy {}
+    let strategy = RetryPolicy {}
     assert strategy.max_attempts == 3 && strategy.base_delay_ms == 500 && strategy.max_delay_ms == 20_000 && strategy.quota == 500
     // The bound: 500 ms, 1 s, 2 s, ..., and 20 s from the seventh retry on.
     assert strategy.backoff_ms(0, 499) == 499
@@ -138,7 +138,7 @@ test "the standard backoff is anywhere below a bound that doubles and is capped"
         }
     }
     // A strategy that never pauses.
-    assert RetryStrategy { base_delay_ms: 0 }.backoff_ms(3, 77) == 0
+    assert RetryPolicy { base_delay_ms: 0 }.backoff_ms(3, 77) == 0
 
     // What the service asks for counts when it is longer, and the cap holds for it too.
     assert strategy.pause_ms(0, 100, 0) == 100
@@ -147,12 +147,12 @@ test "the standard backoff is anywhere below a bound that doubles and is capped"
     assert strategy.pause_ms(0, 100, 60_000) == 20_000
 }
 
-test "Call.Retry.Standard sends a failed call again after a jittered pause, and says which try it is" {
+test "Call.Retry sends a failed call again after a jittered pause, and says which try it is" {
     provide {
         std.sys.Clock.Test,
         RtDice(1_000_750),
         RtScripted([rt_failed(503, "ServiceUnavailable"), rt_timeout(), rt_ok()]),
-        Call.Retry.Standard(RetryStrategy {}),
+        Call.Retry(RetryPolicy {}),
     } {
         assert rt_try("Demo") == "ok"
         let sent = RtCtl.sent()
@@ -176,7 +176,7 @@ test "the headers of a try are there when the request is signed" {
         std.sys.Random.Fixed,
         Taped([reply(503, ""), reply(200, "{\"Message\":\"again\"}")]),
         Call.Live(eu()),
-        Call.Retry.Standard(RetryStrategy {}),
+        Call.Retry(RetryPolicy {}),
         Demo.Live,
     } {
         assert Demo.echo(EchoInput { message: "x" })?.message == "again"
@@ -194,12 +194,12 @@ test "the headers of a try are there when the request is signed" {
     }
 }
 
-test "Call.Retry.Standard gives up at max_attempts and never repeats a client error" {
-    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_failed(503, "ServiceUnavailable")]), Call.Retry.Standard(RetryStrategy { max_attempts: 4 }) } {
+test "Call.Retry gives up at max_attempts and never repeats a client error" {
+    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_failed(503, "ServiceUnavailable")]), Call.Retry(RetryPolicy { max_attempts: 4 }) } {
         assert rt_try("Demo") == "ServiceUnavailable"
         assert RtCtl.sent().len() == 4
     }
-    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_failed(400, "ValidationException")]), Call.Retry.Standard(RetryStrategy {}) } {
+    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_failed(400, "ValidationException")]), Call.Retry(RetryPolicy {}) } {
         assert rt_try("Demo") == "ValidationException"
         assert RtCtl.sent().len() == 1
         assert rt_ms() == 0
@@ -213,7 +213,7 @@ test "a retry costs 5 tokens of the quota, an empty quota stops retries, and suc
     script.push(down.clone())
     script.push(rt_ok())
     script.push(down.clone())
-    provide { std.sys.Clock.Test, RtDice(0), RtScripted(script), Call.Retry.Standard(RetryStrategy { max_attempts: 2, quota: 15 }) } {
+    provide { std.sys.Clock.Test, RtDice(0), RtScripted(script), Call.Retry(RetryPolicy { max_attempts: 2, quota: 15 }) } {
         // Three calls retry once each: 15 tokens, 5 a retry.
         for _ in 0..3 { assert rt_try("Demo") == "ServiceUnavailable" }
         assert RtCtl.sent().len() == 6
@@ -239,7 +239,7 @@ test "a retry costs 5 tokens of the quota, an empty quota stops retries, and suc
 }
 
 test "a retry after a timeout or a failure to connect costs 10 tokens, and a throttled one 5" {
-    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_timeout()]), Call.Retry.Standard(RetryStrategy { max_attempts: 2, quota: 20 }) } {
+    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_timeout()]), Call.Retry(RetryPolicy { max_attempts: 2, quota: 20 }) } {
         assert rt_try("Demo") == "Timeout"
         assert rt_try("Demo") == "Timeout"
         assert RtCtl.sent().len() == 4
@@ -247,11 +247,11 @@ test "a retry after a timeout or a failure to connect costs 10 tokens, and a thr
         assert RtCtl.sent().len() == 5
     }
     // A timeout the service reports costs the same.
-    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_failed(400, "RequestTimeout")]), Call.Retry.Standard(RetryStrategy { max_attempts: 2, quota: 20 }) } {
+    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_failed(400, "RequestTimeout")]), Call.Retry(RetryPolicy { max_attempts: 2, quota: 20 }) } {
         for _ in 0..3 { assert rt_try("Demo") == "RequestTimeout" }
         assert RtCtl.sent().len() == 5
     }
-    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_failed(400, "ThrottlingException")]), Call.Retry.Standard(RetryStrategy { max_attempts: 2, quota: 20 }) } {
+    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_failed(400, "ThrottlingException")]), Call.Retry(RetryPolicy { max_attempts: 2, quota: 20 }) } {
         for _ in 0..5 { assert rt_try("Demo") == "ThrottlingException" }
         assert RtCtl.sent().len() == 9
     }
@@ -261,7 +261,7 @@ test "a success gives back what the last retry took, and the quota never holds m
     let script: Vec<Result<HttpResponse, Error>> = [rt_timeout(), rt_failed(503, "ServiceUnavailable"), rt_ok()]
     for _ in 0..40 { script.push(rt_ok()) }
     for _ in 0..8 { script.push(rt_timeout()) }
-    provide { std.sys.Clock.Test, RtDice(0), RtScripted(script), Call.Retry.Standard(RetryStrategy { max_attempts: 3, quota: 20 }) } {
+    provide { std.sys.Clock.Test, RtDice(0), RtScripted(script), Call.Retry(RetryPolicy { max_attempts: 3, quota: 20 }) } {
         // 20 - 10 - 5, and 5 back: 10.
         assert rt_try("Demo") == "ok"
         // Forty successes give forty tokens, of which the quota keeps what it lacks: 20.
@@ -276,28 +276,28 @@ test "a success gives back what the last retry took, and the quota never holds m
 }
 
 test "without a quota every retry is made" {
-    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_timeout()]), Call.Retry.Standard(RetryStrategy { max_attempts: 2, quota: 0 }) } {
+    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_timeout()]), Call.Retry(RetryPolicy { max_attempts: 2, quota: 0 }) } {
         for _ in 0..100 { assert rt_try("Demo") == "Timeout" }
         assert RtCtl.sent().len() == 200
     }
 }
 
 test "the pause a service asks for is kept, up to the longest pause" {
-    provide { std.sys.Clock.Test, RtDice(100), RtScripted([rt_asked("x-amz-retry-after", "1500"), rt_ok()]), Call.Retry.Standard(RetryStrategy {}) } {
+    provide { std.sys.Clock.Test, RtDice(100), RtScripted([rt_asked("x-amz-retry-after", "1500"), rt_ok()]), Call.Retry(RetryPolicy {}) } {
         assert rt_try("Demo") == "ok"
         assert rt_ms() == 1_500
     }
     // `Retry-After` counts seconds.
-    provide { std.sys.Clock.Test, RtDice(100), RtScripted([rt_asked("Retry-After", "2"), rt_ok()]), Call.Retry.Standard(RetryStrategy {}) } {
+    provide { std.sys.Clock.Test, RtDice(100), RtScripted([rt_asked("Retry-After", "2"), rt_ok()]), Call.Retry(RetryPolicy {}) } {
         assert rt_try("Demo") == "ok"
         assert rt_ms() == 2_000
     }
-    provide { std.sys.Clock.Test, RtDice(100), RtScripted([rt_asked("Retry-After", "3600"), rt_ok()]), Call.Retry.Standard(RetryStrategy { max_delay_ms: 5_000 }) } {
+    provide { std.sys.Clock.Test, RtDice(100), RtScripted([rt_asked("Retry-After", "3600"), rt_ok()]), Call.Retry(RetryPolicy { max_delay_ms: 5_000 }) } {
         assert rt_try("Demo") == "ok"
         assert rt_ms() == 5_000
     }
     // A shorter one than the backoff, or one that is no number, changes nothing.
-    provide { std.sys.Clock.Test, RtDice(100), RtScripted([rt_asked("x-amz-retry-after", "20"), rt_asked("Retry-After", "Wed, 21 Oct 2026 07:28:00 GMT"), rt_ok()]), Call.Retry.Standard(RetryStrategy {}) } {
+    provide { std.sys.Clock.Test, RtDice(100), RtScripted([rt_asked("x-amz-retry-after", "20"), rt_asked("Retry-After", "Wed, 21 Oct 2026 07:28:00 GMT"), rt_ok()]), Call.Retry(RetryPolicy {}) } {
         assert rt_try("Demo") == "ok"
         assert rt_ms() == 200
     }
@@ -404,7 +404,7 @@ test "Call.Retry.Adaptive sleeps for a token in slices of at most max_delay_ms" 
         RtNapping(longest),
         RtDice(0),
         RtScripted([rt_failed(400, "ThrottlingException"), rt_ok()]),
-        Call.Retry.Adaptive(RetryStrategy { max_delay_ms: 300 }),
+        Call.Retry.Adaptive(RetryPolicy { max_delay_ms: 300 }),
     } {
         // The token of the second try takes two seconds to come: seven sleeps, none longer
         // than the longest pause, and the try is sent when the token is there.
@@ -419,8 +419,8 @@ test "two retry layers, one above the other, send each of the two headers once" 
         std.sys.Clock.Test,
         RtDice(0),
         RtScripted([rt_failed(503, "ServiceUnavailable"), rt_failed(503, "ServiceUnavailable"), rt_ok()]),
-        Call.Retry.Standard(RetryStrategy { max_attempts: 2 }),
-        Call.Retry.Adaptive(RetryStrategy { max_attempts: 5 }),
+        Call.Retry(RetryPolicy { max_attempts: 2 }),
+        Call.Retry.Adaptive(RetryPolicy { max_attempts: 5 }),
     } {
         let call = rt_call("Demo")
         call.headers.push(Header { name: "Amz-Sdk-Request", value: "attempt=9; max=9" })
@@ -449,7 +449,7 @@ test "Call.Retry.Adaptive makes tries wait once a service throttles" {
         std.sys.Clock.Test,
         RtDice(0),
         RtScripted([rt_ok()]),
-        Call.Retry.Adaptive(RetryStrategy {}),
+        Call.Retry.Adaptive(RetryPolicy {}),
     } {
         // A service that never throttled is sent to at once.
         for _ in 0..50 { assert rt_try("Calm") == "ok" }
@@ -459,7 +459,7 @@ test "Call.Retry.Adaptive makes tries wait once a service throttles" {
         std.sys.Clock.Test,
         RtDice(0),
         RtScripted([rt_failed(400, "ThrottlingException"), rt_ok()]),
-        Call.Retry.Adaptive(RetryStrategy {}),
+        Call.Retry.Adaptive(RetryPolicy {}),
     } {
         // The first try is throttled, which turns the limit on at its lowest rate, one token
         // in two seconds: the second try waits that long, the jitter of this test being 0.
@@ -482,7 +482,7 @@ test "the calls of several tasks share one quota" {
         std.sys.Clock.Test,
         RtDice(0),
         RtScripted([rt_failed(503, "ServiceUnavailable")]),
-        Call.Retry.Standard(RetryStrategy { max_attempts: 2, quota: 10 }),
+        Call.Retry(RetryPolicy { max_attempts: 2, quota: 10 }),
     } {
         let codes = scope {
             let a: std.tasks.Task<str, std.tasks.NoError> = fork { rt_try("Demo") }
@@ -506,13 +506,13 @@ test "the calls of several tasks share one quota" {
 }
 
 test "the SDK strategies send a streamed call again until its response has begun, and never a read of it" {
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, FlakyNet(2), Call.Live(there()), Call.Retry.Standard(RetryStrategy {}) } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, FlakyNet(2), Call.Live(there()), Call.Retry(RetryPolicy {}) } {
         assert open_then_read()? == "sends=3 ConnectionError retryable=true request=r-9 reads=1 sends=3 closed=1"
     }
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, FlakyNet(2), Call.Live(there()), Call.Retry.Adaptive(RetryStrategy {}) } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, FlakyNet(2), Call.Live(there()), Call.Retry.Adaptive(RetryPolicy {}) } {
         assert open_then_read()? == "sends=3 ConnectionError retryable=true request=r-9 reads=1 sends=3 closed=1"
     }
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, FlakyNet(9), Call.Live(there()), Call.Retry.Standard(RetryStrategy {}) } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, FlakyNet(9), Call.Live(there()), Call.Retry(RetryPolicy {}) } {
         let called = try Call.send(fetch(true))
         assert called is .Err(e) && e.code == "Timeout"
         assert FlakyCtl.sends() == 3 && FlakyCtl.closed() == 0
@@ -525,8 +525,8 @@ test "the SDK strategies hand an open response, an upload and a call that goes b
         std.sys.Clock.Test,
         Reeled(200, "abcdefghij", 5, 0),
         Call.Live(there()),
-        Call.Retry.Standard(RetryStrategy {}),
-        Call.Retry.Adaptive(RetryStrategy {}),
+        Call.Retry(RetryPolicy {}),
+        Call.Retry.Adaptive(RetryPolicy {}),
     } {
         assert drained(Call.send(fetch(true))?, 64)? == "abcde|fghij"
         assert ReelCtl.closed() == [REEL]
@@ -536,8 +536,8 @@ test "the SDK strategies hand an open response, an upload and a call that goes b
         std.sys.Clock.Test,
         Taker(true, 503, "", 0),
         Call.Live(here()),
-        Call.Retry.Standard(RetryStrategy {}),
-        Call.Retry.Adaptive(RetryStrategy {}),
+        Call.Retry(RetryPolicy {}),
+        Call.Retry.Adaptive(RetryPolicy {}),
     } {
         let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abc"])
         assert out is .Err(e) && e.kind == .Service && e.status == 503 && e.retryable
@@ -545,7 +545,7 @@ test "the SDK strategies hand an open response, an upload and a call that goes b
         // An upload carries neither of the headers of a try: the layers did not touch it.
         assert TakerCtl.begun()[0].header("amz-sdk-request") is .None
     }
-    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_ok()]), Call.Retry.Standard(RetryStrategy {}), Call.Retry.Adaptive(RetryStrategy {}), Call.Retry(RetryPolicy {}) } {
+    provide { std.sys.Clock.Test, RtDice(0), RtScripted([rt_ok()]), Call.Retry(RetryPolicy {}), Call.Retry.Adaptive(RetryPolicy {}), Call.Retry.Simple(RetryPolicy {}) } {
         assert Call.uploads()
         let upload = try Call.begin(rt_call("Demo"))
         assert upload is .Err(e) && e.retryable

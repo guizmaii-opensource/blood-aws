@@ -299,7 +299,7 @@ test "EventBridgeV2 refuses an answer that is not the CBOR its model describes" 
     }
 }
 
-priv fn eventbridgev2_goes(config: aws.Config, bus: str) -> str needs { std.sys.Random } {
+priv fn eventbridgev2_goes(config: aws.Config, bus: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.eventbridgev2.EventBridgeV2.Live } {
@@ -309,7 +309,7 @@ priv fn eventbridgev2_goes(config: aws.Config, bus: str) -> str needs { std.sys.
 }
 
 test "EventBridgeV2 goes where the rule set of its model sends it" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         // The model binds the bus to the rules' `EventBusArn`. With the endpoints of an account
         // turned off the call goes to the regional one.
         assert aws.eventbridgev2.endpoint.describe_event_bus(aws.eventbridgev2.DescribeEventBusRequest { event_bus_arn: ORDERS_BUS }).len() == 1

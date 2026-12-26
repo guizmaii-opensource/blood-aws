@@ -330,7 +330,7 @@ test "IAM simulate_principal_policy sends each union as the pairs of the member 
         let refused = try aws.iam.Iam.simulate_principal_policy(aws.iam.SimulatePrincipalPolicyRequest {
             policy_source_arn: "arn:aws:iam::123456789012:user/Jill",
             action_names: ["s3:GetObject"],
-            policy_exclusion_list: .Some([.Unknown("PolicyTag")]),
+            policy_exclusion_list: .Some([.Unknown(aws.UnknownMember { name: "PolicyTag" })]),
         })
         assert refused is .Err(e) && e.code == "InvalidRequest" && e.message == "the member `PolicyTag` of the union `PolicyIdentifier` is one this client does not know: it cannot be sent"
     }

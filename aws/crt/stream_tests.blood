@@ -713,7 +713,7 @@ priv fn demo_fetch() -> aws.Request {
 
 /// The response in halves as a generated client reads it: through `aws.Call`, as an `aws.Body`.
 priv fn body_in_halves(read: std.sync.Atomic<u64>) -> str needs { aws.Call } fails { aws.Error } {
-    let body = aws.Body.of(aws.Call.send(demo_fetch())?)
+    let body = aws.Body.new(aws.Call.send(demo_fetch())?)
     defer body.close()
     let first = body.next()?
     read.store(1, std.sync.Ordering.SeqCst)
@@ -779,7 +779,7 @@ priv struct TailEvents {
 }
 
 impl aws.EventUnion for TailEvents {
-    fn of_event(name: str, payload: [u8]) -> Option<TailEvents> fails { aws.Error } {
+    fn from_event(name: str, payload: [u8]) -> Option<TailEvents> fails { aws.Error } {
         match name {
             "line" => .Some(TailEvents { line: .Some(aws.internal.event_json<TailLine>(payload)?) }),
             _ => .None,

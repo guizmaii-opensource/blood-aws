@@ -1,8 +1,8 @@
 /// Unions. The generator writes a union of the model as an `enum`: one variant for each
-/// member, with the member's value, and `Unknown` with the name of a member the service sent
-/// that this client does not know. `Unknown("")` is a union of which no member was set, and
-/// what `std.Default` gives. The generator writes the `impl` of each body format out with the
-/// functions here; nothing here is meant to be called by hand.
+/// member, with the member's value, and `Unknown` with an `aws.UnknownMember`: the name of a
+/// member the service sent that this client does not know. An empty name is a union of which
+/// no member was set, and what `std.Default` gives. The generator writes the `impl` of each
+/// body format out with the functions here; nothing here is meant to be called by hand.
 ///
 /// An `Unknown` cannot be sent, and the functions that write a body cannot fail. So each
 /// format leaves a mark where the value would have been, and the call that sends the body
@@ -27,7 +27,7 @@ priv fn shown_name(name: str) -> str {
     shown
 }
 
-/// Why a value of the union `union` that is `Unknown(name)` cannot be sent.
+/// Why a value of the union `union` that is `Unknown` with the name `name` cannot be sent.
 priv fn union_refusal(union: str, name: str) -> str {
     if name.is_empty() { return "a value of the union `${union}` has no member set: there is nothing to send" }
     "the member `${shown_name(name)}` of the union `${union}` is one this client does not know: it cannot be sent"
@@ -35,10 +35,10 @@ priv fn union_refusal(union: str, name: str) -> str {
 
 /// The failure of a call whose input holds a union that cannot be sent.
 pub fn unsendable(reason: str) -> aws.Error {
-    aws.Error { kind: .Config, code: "InvalidRequest", message: reason.clone() }
+    aws.Error { kind: .Config, code: aws.error.INVALID_REQUEST, message: reason.clone() }
 }
 
-/// The failure to send an event that is `Unknown(name)`.
+/// The failure to send an event that is `Unknown` with the name `name`.
 pub fn unknown_event(union: str, name: str) -> aws.Error {
     unsendable(union_refusal(union, name))
 }

@@ -37,14 +37,14 @@ priv struct Requests {
 
 /// A member of `PutObjectRequest` that a multipart upload has no place for.
 priv fn no_place(member: str, why: str) -> aws.Error {
-    refuse("InvalidRequest", "the body is uploaded in parts, and `${member}` ${why}: leave it unset, or raise `multipart_threshold` above the length of the body")
+    refuse(aws.error.INVALID_REQUEST, "the body is uploaded in parts, and `${member}` ${why}: leave it unset, or raise `multipart_threshold` above the length of the body")
 }
 
 /// The one checksum of the whole body that `input` states, as its algorithm and its value.
 priv fn stated_checksum(input: aws.s3.PutObjectRequest) -> Option<(str, str)> fails { aws.Error } {
     let found: Vec<(str, str)> = []
     if input.checksum_crc32 is .Some(v) { found.push((aws.checksum.CRC32, v.clone())) }
-    if input.checksum_crc32_c is .Some(v) { found.push((aws.checksum.CRC32C, v.clone())) }
+    if input.checksum_crc32c is .Some(v) { found.push((aws.checksum.CRC32C, v.clone())) }
     if input.checksum_crc64_nvme is .Some(v) { found.push((aws.checksum.CRC64NVME, v.clone())) }
     if input.checksum_sha1 is .Some(v) { found.push((aws.checksum.SHA1, v.clone())) }
     if input.checksum_sha256 is .Some(v) { found.push((aws.checksum.SHA256, v.clone())) }
@@ -65,13 +65,13 @@ priv fn plan_for(input: aws.s3.PutObjectRequest, checksum: ObjectChecksum) -> Pl
     let stated = stated_checksum(input)?
     let named = if input.checksum_algorithm is .Some(a) { std.text.ascii_upper_str(a.value) } else { "" }
     if stated is .Some((of, _)) && !named.is_empty() && named != of {
-        fail refuse("InvalidRequest", "the request names the checksum algorithm ${named} and states a checksum of ${of}")
+        fail refuse(aws.error.INVALID_REQUEST, "the request names the checksum algorithm ${named} and states a checksum of ${of}")
     }
     let algorithm = if stated is .Some((of, _)) { of.clone() } else { named }
     match checksum {
         ObjectChecksum.None => {
             if !named.is_empty() {
-                fail refuse("InvalidRequest", "the request names the checksum algorithm ${named}, and `ObjectChecksum.None` states none")
+                fail refuse(aws.error.INVALID_REQUEST, "the request names the checksum algorithm ${named}, and `ObjectChecksum.None` states none")
             }
             if stated is .Some((of, _)) {
                 fail no_place("checksum_*", "states a ${of} of the whole body, and `ObjectChecksum.None` states no checksum")
@@ -81,7 +81,7 @@ priv fn plan_for(input: aws.s3.PutObjectRequest, checksum: ObjectChecksum) -> Pl
         .FullObject => {
             let algorithm = if algorithm.is_empty() { aws.checksum.CRC32 } else { algorithm }
             if !sums_whole(algorithm) {
-                fail refuse("InvalidRequest", "the body is uploaded in parts, and Amazon S3 has no ${algorithm} of the whole of an object that was: name CRC32, CRC32C or CRC64NVME, or ask for `ObjectChecksum.Composite`")
+                fail refuse(aws.error.INVALID_REQUEST, "the body is uploaded in parts, and Amazon S3 has no ${algorithm} of the whole of an object that was: name CRC32, CRC32C or CRC64NVME, or ask for `ObjectChecksum.Composite`")
             }
             Plan { algorithm, full_object: true, stated: if stated is .Some((_, value)) { value.clone() } else { "" } }
         },
@@ -91,10 +91,10 @@ priv fn plan_for(input: aws.s3.PutObjectRequest, checksum: ObjectChecksum) -> Pl
             }
             let algorithm = if algorithm.is_empty() { aws.checksum.CRC32 } else { algorithm }
             if algorithm == aws.checksum.CRC64NVME {
-                fail refuse("InvalidRequest", "the body is uploaded in parts, and CRC64NVME is always a checksum of the whole object: ask for `ObjectChecksum.FullObject`, or name another algorithm")
+                fail refuse(aws.error.INVALID_REQUEST, "the body is uploaded in parts, and CRC64NVME is always a checksum of the whole object: ask for `ObjectChecksum.FullObject`, or name another algorithm")
             }
             if !aws.checksum.known(algorithm) {
-                fail refuse("InvalidRequest", "the body is uploaded in parts, and this client does not compute the ${algorithm} of a part: name CRC32, CRC32C, SHA1, SHA256 or SHA512")
+                fail refuse(aws.error.INVALID_REQUEST, "the body is uploaded in parts, and this client does not compute the ${algorithm} of a part: name CRC32, CRC32C, SHA1, SHA256 or SHA512")
             }
             Plan { algorithm }
         },
@@ -144,7 +144,7 @@ priv fn multipart_requests(input: aws.s3.PutObjectRequest, plan: Plan) -> Reques
         content_type,
         checksum_algorithm: _,
         checksum_crc32: _,
-        checksum_crc32_c: _,
+        checksum_crc32c: _,
         checksum_crc64_nvme: _,
         checksum_sha1: _,
         checksum_sha256: _,
@@ -275,7 +275,7 @@ priv fn with_object_checksum(mut complete: aws.s3.CompleteMultipartUploadRequest
     if algorithm == aws.checksum.CRC32 {
         complete.checksum_crc32 = .Some(value.clone())
     } else if algorithm == aws.checksum.CRC32C {
-        complete.checksum_crc32_c = .Some(value.clone())
+        complete.checksum_crc32c = .Some(value.clone())
     } else if algorithm == aws.checksum.CRC64NVME {
         complete.checksum_crc64_nvme = .Some(value.clone())
     }
@@ -284,14 +284,14 @@ priv fn with_object_checksum(mut complete: aws.s3.CompleteMultipartUploadRequest
 /// What the completion says of one part: its number, the ETag S3 answered the part with, and
 /// the checksum of `algorithm` that it answered with, where it did.
 priv fn completed_part(number: u64, algorithm: str, stored: aws.s3.UploadPartOutput) -> aws.s3.CompletedPart fails { aws.Error } {
-    let .Some(e_tag) = stored.e_tag else {
-        fail aws.Error { kind: .Serialization, code: "NoETag", message: "Amazon S3 answered UploadPart for part ${number} without an ETag, and the upload cannot be completed without it" }
+    let .Some(etag) = stored.etag else {
+        fail aws.Error { kind: .Serialization, code: aws.error.NO_ETAG, message: "Amazon S3 answered UploadPart for part ${number} without an ETag, and the upload cannot be completed without it" }
     }
-    let part = aws.s3.CompletedPart { e_tag: .Some(e_tag.clone()), part_number: .Some(number.to_i32()) }
+    let part = aws.s3.CompletedPart { etag: .Some(etag.clone()), part_number: .Some(number.to_i32()) }
     if algorithm == aws.checksum.CRC32 {
         part.checksum_crc32 = stored.checksum_crc32.clone()
     } else if algorithm == aws.checksum.CRC32C {
-        part.checksum_crc32_c = stored.checksum_crc32_c.clone()
+        part.checksum_crc32c = stored.checksum_crc32c.clone()
     } else if algorithm == aws.checksum.CRC64NVME {
         part.checksum_crc64_nvme = stored.checksum_crc64_nvme.clone()
     } else if algorithm == aws.checksum.SHA1 {
@@ -353,10 +353,10 @@ priv fn reads(input: aws.s3.GetObjectRequest, verify: bool) -> Reads fails { aws
         checksum_mode,
     } = input.clone()
     if range.is_some() {
-        fail refuse("InvalidRequest", "a download is of the whole object, and the request names a `range`: `aws.s3.S3.get_object` reads a range")
+        fail refuse(aws.error.INVALID_REQUEST, "a download is of the whole object, and the request names a `range`: `aws.s3.S3.get_object` reads a range")
     }
     if part_number.is_some() {
-        fail refuse("InvalidRequest", "a download is of the whole object, and the request names a `part_number`: `aws.s3.S3.get_object` reads a part")
+        fail refuse(aws.error.INVALID_REQUEST, "a download is of the whole object, and the request names a `part_number`: `aws.s3.S3.get_object` reads a part")
     }
     let asked: Option<aws.s3.ChecksumMode> = if checksum_mode.is_some() {
         checksum_mode.clone()
@@ -413,7 +413,7 @@ priv fn stated_of(head: aws.s3.HeadObjectOutput, algorithm: str) -> Option<str> 
     let value: Option<str> = if algorithm == aws.checksum.CRC32 {
         head.checksum_crc32.clone()
     } else if algorithm == aws.checksum.CRC32C {
-        head.checksum_crc32_c.clone()
+        head.checksum_crc32c.clone()
     } else if algorithm == aws.checksum.CRC64NVME {
         head.checksum_crc64_nvme.clone()
     } else {

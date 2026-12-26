@@ -20,7 +20,7 @@ priv struct Spec {
     last_part: u64 = 0
     /// The object that is there to be read, its ETag, and the checksum S3 states of it.
     object: Vec<u8> = []
-    e_tag: str = "\"v1\""
+    etag: str = "\"v1\""
     checksum_crc32: str = ""
     checksum_type: str = ""
     /// Not 0: after this many `GetObject` the object has another ETag.
@@ -141,7 +141,7 @@ priv layer FakeWorld(spec: Spec): Fake {
             s.events.push("put")
             s.puts.push(input.clone())
         }
-        aws.s3.PutObjectOutput { e_tag: .Some("\"whole\""), version_id: .Some("v-1") }
+        aws.s3.PutObjectOutput { etag: .Some("\"whole\""), version_id: .Some("v-1") }
     }
 
     fn create_multipart_upload(input: aws.s3.CreateMultipartUploadRequest) -> aws.s3.CreateMultipartUploadOutput fails { aws.Error } {
@@ -182,7 +182,7 @@ priv layer FakeWorld(spec: Spec): Fake {
         }
         if spec.late_part != 0 && spec.late_part + 1 == number { next_part_answered.count_down() }
         if spec.fail_part == number { fail refused(500, "InternalError") }
-        let stored = aws.s3.UploadPartOutput { e_tag: .Some("\"p${number}\"") }
+        let stored = aws.s3.UploadPartOutput { etag: .Some("\"p${number}\"") }
         // S3 answers a part with the checksum the part was sent with. Here it is the name of
         // the algorithm and the number of the part, which is enough to follow it.
         if input.checksum_algorithm is .Some(named) {
@@ -198,7 +198,7 @@ priv layer FakeWorld(spec: Spec): Fake {
             s.completes.push(input.clone())
         }
         if !spec.fail_complete.is_empty() { fail failing(spec.fail_complete) }
-        aws.s3.CompleteMultipartUploadOutput { e_tag: .Some("\"whole-2\""), version_id: .Some("v-2") }
+        aws.s3.CompleteMultipartUploadOutput { etag: .Some("\"whole-2\""), version_id: .Some("v-2") }
     }
 
     fn abort_multipart_upload(input: aws.s3.AbortMultipartUploadRequest) -> aws.s3.AbortMultipartUploadOutput fails { aws.Error } {
@@ -225,7 +225,7 @@ priv layer FakeWorld(spec: Spec): Fake {
             content_type: .Some("text/plain"),
             version_id: .Some("v-seen"),
         }
-        if !spec.no_e_tag { head.e_tag = .Some(spec.e_tag.clone()) }
+        if !spec.no_e_tag { head.etag = .Some(spec.etag.clone()) }
         // As S3, the fake states a checksum only where it is asked for one.
         if input.checksum_mode is .Some(_) {
             if !spec.checksum_crc32.is_empty() { head.checksum_crc32 = .Some(spec.checksum_crc32.clone()) }
@@ -253,7 +253,7 @@ priv layer FakeWorld(spec: Spec): Fake {
         }
         world.with { mut s => s.under_way -= 1 }
         if spec.late_first > 0 && first != 0 { others_answered.count_down() }
-        let current = if spec.changes_after > 0 && nth > spec.changes_after { "\"v2\"" } else { spec.e_tag.clone() }
+        let current = if spec.changes_after > 0 && nth > spec.changes_after { "\"v2\"" } else { spec.etag.clone() }
         if input.if_match is .Some(wanted) && wanted != current {
             fail refused(412, "PreconditionFailed")
         }
@@ -263,7 +263,7 @@ priv layer FakeWorld(spec: Spec): Fake {
         }
         aws.s3.GetObjectOutput {
             body: .Some(aws.Blob { bytes }),
-            e_tag: .Some(current),
+            etag: .Some(current),
             content_range: if input.range.is_some() { .Some("bytes ${first}-${last}/${size}") } else { .None },
         }
     }
@@ -277,9 +277,9 @@ priv layer FakeWorld(spec: Spec): Fake {
     }
 }
 
-/// `aws.s3.S3` answered by the fake. Every operation the fake does not have goes on to the
-/// layer below, which in these tests is `aws.Call.Offline` and fails.
-priv layer FakeS3(): aws.s3.S3 needs { aws.s3.S3, Fake } {
+/// `aws.s3.S3` answered by the fake. An operation the fake does not have fails as
+/// `aws.error.NOT_PROVIDED`, which is the body every generated operation has.
+priv layer FakeS3(): aws.s3.S3 needs { Fake } {
     fn put_object(input: aws.s3.PutObjectRequest) -> aws.s3.PutObjectOutput fails { aws.Error } {
         Fake.put_object(input)?
     }
@@ -307,7 +307,6 @@ priv layer FakeS3(): aws.s3.S3 needs { aws.s3.S3, Fake } {
     fn get_object(input: aws.s3.GetObjectRequest) -> aws.s3.GetObjectOutput fails { aws.Error } {
         Fake.get_object(input)?
     }
-    ..
 }
 
 /// `size` bytes that differ from place to place: `abc...z` again and again.

@@ -43,7 +43,7 @@ priv fn put_and_read(bucket: str) needs { aws.s3.S3, std.sys.Stdio } fails { aws
         content_type: .Some("text/plain; charset=utf-8"),
         metadata: .Some(meta),
     })?
-    examples.say("put ${HELLO}, ETag ${put.e_tag ?? "?"}")
+    examples.say("put ${HELLO}, ETag ${put.etag ?? "?"}")
 
     // HEAD answers with headers only: the size, the type, the metadata.
     let head = aws.s3.S3.head_object(aws.s3.HeadObjectRequest { bucket: bucket.clone(), key: HELLO })?
@@ -97,7 +97,7 @@ priv fn tag_and_copy(bucket: str) needs { aws.s3.S3, std.sys.Stdio } fails { aws
         key: COPY,
         copy_source: "${bucket}/${HELLO}",
     })?
-    examples.say("copied to `${COPY}`, ETag ${(copied.copy_object_result ?? aws.s3.CopyObjectResult {}).e_tag ?? "?"}")
+    examples.say("copied to `${COPY}`, ETag ${(copied.copy_object_result ?? aws.s3.CopyObjectResult {}).etag ?? "?"}")
 }
 
 /// One object from two parts: the answer to each part is an ETag, and the list of them is
@@ -134,14 +134,14 @@ priv fn upload_in_parts(bucket: str) -> str needs { aws.s3.S3, std.sys.Stdio } f
             upload_id: upload_id.clone(),
             multipart_upload: .Some(aws.s3.CompletedMultipartUpload {
                 parts: .Some([
-                    aws.s3.CompletedPart { part_number: .Some(1), e_tag: first.e_tag.clone() },
-                    aws.s3.CompletedPart { part_number: .Some(2), e_tag: second.e_tag.clone() },
+                    aws.s3.CompletedPart { part_number: .Some(1), etag: first.etag.clone() },
+                    aws.s3.CompletedPart { part_number: .Some(2), etag: second.etag.clone() },
                 ]),
             }),
         })?
     }
     match outcome {
-        .Ok(done) => examples.say("completed `${done.key ?? "?"}`, ETag ${done.e_tag ?? "?"}"),
+        .Ok(done) => examples.say("completed `${done.key ?? "?"}`, ETag ${done.etag ?? "?"}"),
         .Err(e) => {
             // Parts that are never completed are kept, and paid for, until they are aborted.
             let aborted = try aws.s3.S3.abort_multipart_upload(aws.s3.AbortMultipartUploadRequest { bucket: bucket.clone(), key: BIG, upload_id })
@@ -210,7 +210,7 @@ priv fn write_as_it_comes(bucket: str) needs { aws.s3.S3, aws.Call, std.sys.Stdi
         left -= size
     }
     let put = upload.finish()?
-    examples.say("wrote `${WRITTEN}` as it came: ${WRITTEN_SIZE} bytes in ${pieces} pieces, ETag ${put.e_tag ?? "?"}")
+    examples.say("wrote `${WRITTEN}` as it came: ${WRITTEN_SIZE} bytes in ${pieces} pieces, ETag ${put.etag ?? "?"}")
 
     // Read back the same way, it is what was written.
     let object = aws.s3.S3.get_object_stream(aws.s3.GetObjectRequest { bucket: bucket.clone(), key: WRITTEN })?
@@ -248,7 +248,7 @@ priv fn transfer(bucket: str) needs { aws.s3.S3, std.tasks.Tasks, std.sys.Stdio 
         options,
         body,
     )?
-    examples.say("transferred `${MANAGED}`: ${stored.size} bytes in ${stored.parts} parts, ETag ${stored.e_tag ?? "?"}")
+    examples.say("transferred `${MANAGED}`: ${stored.size} bytes in ${stored.parts} parts, ETag ${stored.etag ?? "?"}")
 
     // The pieces come in the order of the object, whichever range was answered first.
     let read = std.crypto.Sha256.new()

@@ -1,3 +1,5 @@
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
 namespace aws.rules
 
 // An interpreter of Smithy's endpoint rules, version 1.0 and the functions of 1.1.
@@ -82,14 +84,8 @@ pub struct Endpoint {
     pub headers: Vec<aws.Header> = []
 }
 
-/// The code of the error a rule set ends in: no endpoint exists for these parameters.
-pub const NO_ENDPOINT: str = "NoEndpoint"
-
-/// The code of the error of a rule set this interpreter cannot evaluate.
-pub const INVALID_RULES: str = "InvalidEndpointRules"
-
 priv fn broken(why: str) -> aws.Error {
-    aws.Error { kind: .Config, code: INVALID_RULES, message: "the endpoint rules cannot be evaluated: ${why}" }
+    aws.Error { kind: .Config, code: aws.error.INVALID_ENDPOINT_RULES, message: "the endpoint rules cannot be evaluated: ${why}" }
 }
 
 // --- the functions of the standard library ----------------------------------------------------
@@ -657,7 +653,7 @@ priv fn rule_of(rule: std.json.DocNode) -> Rule {
 /// set it writes next to a client; a rule set as the model has it carries none.
 pub const OPERATION_PARAMS: str = "operationParams"
 
-/// Reads the rule set `rules`, a JSON document. Fails with `INVALID_RULES` when it is not
+/// Reads the rule set `rules`, a JSON document. Fails with `aws.error.INVALID_ENDPOINT_RULES` when it is not
 /// JSON; what else is wrong with it shows when a call is resolved.
 pub fn RuleSet.parse(rules: str) -> RuleSet fails { aws.Error } {
     let doc = try { std.json.Doc.parse(rules)? } catch {
@@ -830,8 +826,8 @@ priv fn RuleSet.fixed_for(set: RuleSet, operation: str, name: str, scope: Scope)
 /// `built_ins` by the name of the built-in the rule set binds it to (`AWS::Region`,
 /// `SDK::Endpoint`); else it has its default, or none.
 ///
-/// Fails with the code `NO_ENDPOINT` and the rule set's own message when the rules end in an
-/// error (`Invalid Configuration: Missing Region`), and with `INVALID_RULES` when the rule
+/// Fails with the code `aws.error.NO_ENDPOINT` and the rule set's own message when the rules end in an
+/// error (`Invalid Configuration: Missing Region`), and with `aws.error.INVALID_ENDPOINT_RULES` when the rule
 /// set cannot be evaluated.
 pub fn RuleSet.resolve(set: RuleSet, operation: str, params: Vec<Param>, built_ins: Vec<Param>) -> Endpoint fails { aws.Error } {
     let scope = Scope {}
@@ -845,7 +841,7 @@ pub fn RuleSet.resolve(set: RuleSet, operation: str, params: Vec<Param>, built_i
         if value is .Unset { value = literal(declared.default, scope)? }
         if value is .Unset {
             if declared.required {
-                fail aws.Error { kind: .Config, code: NO_ENDPOINT, message: "the endpoint rules need a value for `${declared.name}`" }
+                fail aws.Error { kind: .Config, code: aws.error.NO_ENDPOINT, message: "the endpoint rules need a value for `${declared.name}`" }
             }
             continue
         }
@@ -854,7 +850,7 @@ pub fn RuleSet.resolve(set: RuleSet, operation: str, params: Vec<Param>, built_i
     let .Some(top) = set.rules else { fail broken("they have no rules") }
     match first(top, mut scope)? {
         Outcome.Found { endpoint } => endpoint,
-        Outcome.Refused { message } => fail aws.Error { kind: .Config, code: NO_ENDPOINT, message },
+        Outcome.Refused { message } => fail aws.Error { kind: .Config, code: aws.error.NO_ENDPOINT, message },
         Outcome.NoMatch => fail broken("no rule matched"),
     }
 }

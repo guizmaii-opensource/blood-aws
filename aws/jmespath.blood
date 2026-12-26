@@ -1,3 +1,6 @@
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
+///
 /// JMESPath, as far as the models of AWS use it: the language a waiter's acceptor names a part
 /// of an answer in (`Table.TableStatus`, `Reservations[].Instances[].State.Name`,
 /// `length(services[?!(runningCount == desiredCount)]) == `0``), and an operation names the
@@ -39,7 +42,7 @@ pub fn Members.done(move m: Members) -> Value {
 }
 
 /// The value a JSON document says.
-pub fn Value.of_json(json: std.json.Value) -> Value {
+pub fn Value.from_json(json: std.json.Value) -> Value {
     match json {
         .Null => .Null,
         .Bool { value } => .Bool(value),
@@ -48,14 +51,14 @@ pub fn Value.of_json(json: std.json.Value) -> Value {
         .List { items } => {
             let out: Vec<Value> = []
             for i in 0..items.len() {
-                out.push(Value.of_json(items[i]))
+                out.push(Value.from_json(items[i]))
             }
             .List(out)
         }
         .Object { keys, values } => {
             let m = Members {}
             for i in 0..keys.len() {
-                m.put(keys[i], Value.of_json(values[i]))
+                m.put(keys[i], Value.from_json(values[i]))
             }
             m.done()
         }
@@ -417,7 +420,7 @@ priv fn Parser.first(mut p: Parser) -> Expr fails { Bad } {
         .Literal => {
             let json = try std.json.Value.parse(token.text)
             match json {
-                .Ok(value) => .Literal(Value.of_json(value)),
+                .Ok(value) => .Literal(Value.from_json(value)),
                 .Err(_) => fail bad(token.at, "the literal between the backticks is not JSON"),
             }
         }

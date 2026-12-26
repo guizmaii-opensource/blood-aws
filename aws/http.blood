@@ -112,7 +112,7 @@ pub shareable service Transport {
     fn read(stream: u64, most: u64) -> Vec<u8> fails { Error } {
         fail Error {
             kind: .Config,
-            code: "ResponseClosed",
+            code: aws.error.RESPONSE_CLOSED,
             message: "this transport hands no response over as it arrives, so it has no open response ${stream} to read from: a layer that wraps a transport passes `read` and `close` on, which ending in `..` does",
         }
     }
@@ -144,7 +144,7 @@ pub shareable service Transport {
     fn begin(req: HttpRequest) -> u64 fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoUploads",
+            code: aws.error.NO_UPLOADS,
             message: "this transport takes the body of a request whole (${req.method} ${req.url}): `uploads` says so, and a layer that wraps a transport passes `begin`, `write` and `finish` on, which ending in `..` does",
         }
     }
@@ -158,7 +158,7 @@ pub shareable service Transport {
     /// It fails as `Timeout` when the transport waited as long as it waits and the service took
     /// nothing, and as `InvalidRequest` for more bytes than the `content-length` said.
     fn write(upload: u64, piece: Vec<u8>) -> bool fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this transport has no request ${upload} to write ${piece.len()} bytes to: it takes the body of a request whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this transport has no request ${upload} to write ${piece.len()} bytes to: it takes the body of a request whole" }
     }
 
     /// Ends the body of the request `upload` and returns the response, as `send` does: whole,
@@ -166,13 +166,13 @@ pub shareable service Transport {
     /// is a success. An end before the bytes the `content-length` said fails as
     /// `InvalidRequest`. It is `end` and then `answer`.
     fn finish(upload: u64) -> HttpResponse fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this transport has no request ${upload} to finish: it takes the body of a request whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this transport has no request ${upload} to finish: it takes the body of a request whole" }
     }
 
     /// Says that the body of the request `upload` is over, and waits for nothing: the half of
     /// `finish` that an exchange needs whose answer was taken before, with `answer`.
     fn end(upload: u64) fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this transport has no request ${upload} to end: it takes the body of a request whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this transport has no request ${upload} to end: it takes the body of a request whole" }
     }
 
     /// Waits for the response of the request `upload` and returns it, as `finish` does, without
@@ -181,6 +181,6 @@ pub shareable service Transport {
     /// request is then read with `read` while `write` goes on, each from a task of its own if
     /// need be, and the body is ended with `end`. An exchange answers once.
     fn answer(upload: u64) -> HttpResponse fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this transport has no request ${upload} to answer: it takes the body of a request whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this transport has no request ${upload} to answer: it takes the body of a request whole" }
     }
 }

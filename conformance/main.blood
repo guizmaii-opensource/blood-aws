@@ -181,7 +181,7 @@ priv fn judged(outcome: Result<aws.rules.Endpoint, aws.Error>, case: std.json.Do
         return match outcome {
             .Ok(endpoint) => .Some("expected the error `${message}`, got ${endpoint.url}"),
             .Err(e) => {
-                if e.code == aws.rules.NO_ENDPOINT && e.message == message { .None } else { .Some("expected the error `${message}`, got ${e.code}: ${e.message}") }
+                if e.code == aws.error.NO_ENDPOINT && e.message == message { .None } else { .Some("expected the error `${message}`, got ${e.code}: ${e.message}") }
             },
         }
     }
@@ -268,7 +268,7 @@ priv fn run_input(rules: aws.rules.RuleSet, shapes: std.json.DocNode, namespace_
         }
         if traits is .Some(given) {
             if given.get("smithy.rules#operationContextParams") is .Some(paths) {
-                let seen = aws.jmespath.Value.of_json(members.to_value())
+                let seen = aws.jmespath.Value.from_json(members.to_value())
                 let it = paths.fields()
                 while it.next(paths) is .Some(field) {
                     let path = match field.value.get("path") {

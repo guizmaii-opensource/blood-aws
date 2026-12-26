@@ -1,8 +1,8 @@
 namespace aws
 
-/// The events of one operation that a program sends: the members of the union the stream of
-/// its input is in the model. The generator writes one `impl` for each such union; nothing
-/// here is meant to be written by hand.
+/// Support. The events of one operation that a program sends: the members of the union the
+/// stream of its input is in the model. The generator writes one `impl` for each such union;
+/// nothing here is meant to be written by hand.
 pub trait EventInput {
     /// The message that carries the event: its name and what its payload is in the headers,
     /// with the members the model puts there (`smithy.api#eventHeader`), and the payload as
@@ -61,17 +61,17 @@ pub linear struct Duplex<I, O, E> {
 }
 
 priv fn duplex_misuse(req: Request, what: str) -> Error {
-    Error { kind: .Config, code: "InvalidRequest", message: "${req.api.sdk_id} ${req.operation}: ${what}" }
+    Error { kind: .Config, code: aws.error.INVALID_REQUEST, message: "${req.api.sdk_id} ${req.operation}: ${what}" }
 }
 
-/// Begins the call `request`, whose body is the events that `send` writes. It goes over
-/// HTTP/2, and its answer is read as it arrives. What the generated clients call.
+/// Support. Begins the call `request`, whose body is the events that `send` writes. It goes
+/// over HTTP/2, and its answer is read as it arrives. What the generated clients call.
 pub fn Duplex.begin<I, O, E>(request: Request) -> Duplex<I, O, E> needs { Call } fails { Error } {
     if !Call.uploads() {
         fail Error {
             kind: .Config,
-            code: "NoUploads",
-            message: "${request.api.sdk_id} ${request.operation} sends events while it is answered, and this `aws.Call` takes the body of a call whole: `aws.crt.Live` under `aws.Call.Live` does both, and a fake of the client answers with `aws.Duplex.of_events`",
+            code: aws.error.NO_EVENT_STREAMS,
+            message: "${request.api.sdk_id} ${request.operation} sends events while it is answered, and this `aws.Call` takes the body of a call whole: `aws.crt.Live` under `aws.Call.Live` does both, and a fake of the client answers with `aws.Duplex.from_events`",
         }
     }
     let req = request.clone()
@@ -84,7 +84,7 @@ pub fn Duplex.begin<I, O, E>(request: Request) -> Duplex<I, O, E> needs { Call }
 
 /// A call that is on no wire: it takes the events it is sent and drops them, and answers with
 /// `output` and `events`. What a fake of a generated client answers with.
-pub fn Duplex.of_events<I, O, E>(move output: O, move events: Vec<E>) -> Duplex<I, O, E> {
+pub fn Duplex.from_events<I, O, E>(move output: O, move events: Vec<E>) -> Duplex<I, O, E> {
     events.reverse()
     Duplex {
         id: 0,
@@ -113,7 +113,7 @@ pub fn Duplex.sent<I, O, E>(d: Duplex<I, O, E>) -> u64 {
 priv fn duplex_over<I, O, E>(mut d: Duplex<I, O, E>) -> Error needs { Call } {
     let gone = Error {
         kind: .Transport,
-        code: "StreamEnded",
+        code: aws.error.STREAM_ENDED,
         message: "${d.request.api.sdk_id} ${d.request.operation}: the service ended the exchange before the events of the call were all sent; the events of its answer say why, where it gave a reason",
     }
     if d.answered || !d.held.is_empty() { return gone }
@@ -217,7 +217,7 @@ pub fn Duplex.answer<I, O: RestOutput, E>(mut d: Duplex<I, O, E>) -> Events<O, E
             let .Some(event) = (try d.events.pop()).ok() else { break }
             events.push(event)
         }
-        return Events.of_events<O, E>(move output, move events)
+        return Events.from_events<O, E>(move output, move events)
     }
     // The sender may have taken the response already, to learn why the exchange ended.
     let resp = match (try d.held.pop()).ok() {

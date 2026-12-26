@@ -10,11 +10,11 @@
 /// (`s3_util.c`, `s3_client.c`).
 namespace aws.s3transfer
 
-/// 8 MiB: the size from which s3transfer uploads in parts (`multipart_threshold`), and the size
-/// of its parts (`multipart_chunksize`). aws-c-s3 has the same part size.
+/// Support. 8 MiB: the size from which s3transfer uploads in parts (`multipart_threshold`), and
+/// the size of its parts (`multipart_chunksize`). aws-c-s3 has the same part size.
 pub const DEFAULT_PART_SIZE: u64 = 8_388_608
 
-/// 10: how many requests s3transfer makes at once (`max_request_concurrency`).
+/// Support. 10: how many requests s3transfer makes at once (`max_request_concurrency`).
 pub const DEFAULT_CONCURRENCY: u64 = 10
 
 /// 5 MiB: the least Amazon S3 takes as a part that is not the last one.
@@ -121,12 +121,12 @@ priv fn bad_body(code: str, message: str) -> aws.Error {
 /// The failure of a body that ended after `given` bytes and was said to have `said`. The code
 /// is the one S3 has for a request that is shorter than its `Content-Length`.
 priv fn ends_early(given: u64, said: u64) -> aws.Error {
-    bad_body("IncompleteBody", "the body ends after ${given} bytes, and it was said to have ${said}")
+    bad_body(aws.error.INCOMPLETE_BODY, "the body ends after ${given} bytes, and it was said to have ${said}")
 }
 
 /// The failure of a transfer whose scope was cancelled, as `aws.crt` says it of a call.
 priv fn cancelled(what: str) -> aws.Error {
-    aws.Error { kind: .Transport, code: "Cancelled", message: "${what} was cancelled" }
+    aws.Error { kind: .Transport, code: aws.error.CANCELLED, message: "${what} was cancelled" }
 }
 
 /// What a file that could not be read or written fails a transfer as: the code `FileError`,
@@ -134,7 +134,7 @@ priv fn cancelled(what: str) -> aws.Error {
 /// bytes did not get from or to where they were to go, on this side of the wire, and nothing
 /// is wrong with how the client is set up.
 priv fn file_error(e: std.sys.IoError, doing: str) -> aws.Error {
-    aws.Error { kind: .Transport, code: "FileError", message: "${doing} `${e.path}`: ${e.kind.message()}" }
+    aws.Error { kind: .Transport, code: aws.error.FILE_ERROR, message: "${doing} `${e.path}`: ${e.kind.message()}" }
 }
 
 /// The size of the parts of an upload of `length` bytes, for a caller who asked for parts of
@@ -151,12 +151,12 @@ pub fn part_size_for(length: u64, asked: u64) -> u64 fails { aws.Error } {
 
 priv fn part_size_within(limits: Limits, length: u64, asked: u64) -> u64 fails { aws.Error } {
     if asked < limits.min_part || asked > limits.max_part {
-        fail refuse("InvalidOptions", "a part of a multipart upload has ${limits.min_part} to ${limits.max_part} bytes: `part_size` is ${asked}")
+        fail refuse(aws.error.INVALID_OPTIONS, "a part of a multipart upload has ${limits.min_part} to ${limits.max_part} bytes: `part_size` is ${asked}")
     }
     // Rounded up without adding to `length`, which may be near the largest number there is.
     let least = length / limits.max_parts + (if length % limits.max_parts == 0 { 0 } else { 1 })
     if least > limits.max_part {
-        fail refuse("ObjectTooLarge", "a body of ${length} bytes does not fit in ${limits.max_parts} parts of ${limits.max_part} bytes, which is the most a multipart upload holds")
+        fail refuse(aws.error.OBJECT_TOO_LARGE, "a body of ${length} bytes does not fit in ${limits.max_parts} parts of ${limits.max_part} bytes, which is the most a multipart upload holds")
     }
     if least > asked { least } else { asked }
 }

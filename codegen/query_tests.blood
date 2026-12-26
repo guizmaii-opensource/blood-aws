@@ -362,14 +362,14 @@ pub struct Entry {
 pub enum Source {
     Url(str),
     Mirror(EntryRef),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for Source {
-    fn default() -> Source { .Unknown("") }
+    fn default() -> Source { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Query for Source {
@@ -377,7 +377,7 @@ impl aws.Query for Source {
         match x {
             .Url(v) => aws.internal.put_form<str>(mut w, key, "Url", v),
             .Mirror(v) => aws.internal.put_form<EntryRef>(mut w, key, "Mirror", v),
-            .Unknown(name) => aws.internal.form_unknown(mut w, "Source", name),
+            .Unknown(member) => aws.internal.form_unknown(mut w, "Source", member.name),
         }
     }
 }
@@ -418,21 +418,21 @@ namespace aws.registry
 @aws.api(sdk_id: "Registry", endpoint_prefix: "registry", signing_name: "registry", protocol: "awsQuery", version: "2021-01-01")
 pub shareable service Registry {
     @aws.op(name: "Describe")
-    fn describe() -> DescribeResult fails { aws.Error }
+    fn describe() -> DescribeResult fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.describe") }
 
     /// Errors: `NoSuchEntity`.
     @aws.op(name: "GetEntry")
-    fn get_entry(input: EntryRef) -> GetEntryResult fails { aws.Error }
+    fn get_entry(input: EntryRef) -> GetEntryResult fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.get_entry") }
 
     @aws.op(name: "ListEntries", token: "Token")
-    fn list_entries(input: ListEntriesRequest) -> ListEntriesResult fails { aws.Error }
+    fn list_entries(input: ListEntriesRequest) -> ListEntriesResult fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.list_entries") }
 
     /// Errors: `EntryAlreadyExists`, `LimitExceeded`.
     @aws.op(name: "PutEntry", host_prefix: "write.", token: "clientToken")
-    fn put_entry(input: PutEntryRequest) fails { aws.Error }
+    fn put_entry(input: PutEntryRequest) fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.put_entry") }
 
     @aws.op(name: "Reset")
-    fn reset() fails { aws.Error }
+    fn reset() fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.reset") }
 }
 "#
 }
@@ -507,17 +507,17 @@ test "the client of a service too large to derive is written out as the derive w
 namespace aws.registry
 
 pub shareable service Registry {
-    fn describe() -> DescribeResult fails { aws.Error }
+    fn describe() -> DescribeResult fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.describe") }
 
     /// Errors: `NoSuchEntity`.
-    fn get_entry(input: EntryRef) -> GetEntryResult fails { aws.Error }
+    fn get_entry(input: EntryRef) -> GetEntryResult fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.get_entry") }
 
-    fn list_entries(input: ListEntriesRequest) -> ListEntriesResult fails { aws.Error }
+    fn list_entries(input: ListEntriesRequest) -> ListEntriesResult fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.list_entries") }
 
     /// Errors: `EntryAlreadyExists`, `LimitExceeded`.
-    fn put_entry(input: PutEntryRequest) fails { aws.Error }
+    fn put_entry(input: PutEntryRequest) fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.put_entry") }
 
-    fn reset() fails { aws.Error }
+    fn reset() fails { aws.Error } { fail aws.internal.not_provided("aws.registry.Registry.reset") }
 }
 
 /// What `aws.Call` needs to know of the service. `@derive(aws.Client)` writes this function and the

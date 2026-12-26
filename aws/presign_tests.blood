@@ -51,7 +51,7 @@ test "a call is presigned for where it would be sent, and nothing is sent" {
 test "a presigned call goes to the endpoint the settings name, with temporary credentials as a parameter" {
     let temporary = Credentials { access_key_id: "ASIAEXAMPLE", secret_access_key: "secret", session_token: "a/b+c=" }
     let local = Config { region_name: "eu-west-1", endpoint_url: "http://localhost:9297" }
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(temporary), Signer.SigV4, SumNet(HttpResponse { status: 200 }, 0), Call.Live(local), Call.Retry(RetryPolicy {}), Call.Logged, std.Log.Null } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(temporary), Signer.SigV4, SumNet(HttpResponse { status: 200 }, 0), Call.Live(local), Call.Retry.Simple(RetryPolicy {}), Call.Logged, std.Log.Null } {
         // The layers between a client and `Call.Live` pass the request on.
         let presigned = aws.internal.presign_rest<SumPut>(presign_api(), presign_put(), SumPut { key: "a" }, 900)?
         assert unsigned_part(presigned.url)? == "http://localhost:9297/things/a?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAEXAMPLE%2F19700101%2Feu-west-1%2Fsums%2Faws4_request&X-Amz-Date=19700101T000000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Security-Token=a%2Fb%2Bc%3D"
@@ -66,7 +66,7 @@ test "what presigns nothing says so" {
         assert e.kind == .Config && e.code == "NoPresigning"
     }
     // A signer that only signs requests.
-    provide { std.sys.Random.Fixed, Taped([]), Call.Live(sum_config()) } {
+    provide { std.sys.Random.Fixed, Taped([]), std.sys.Clock.Test, Call.Live(sum_config()) } {
         let .Some(e) = (try Call.presign(req, 60)).err() else { fail std.NotFound {} }
         assert e.kind == .Config && e.code == "NoPresigning"
         assert std.text.contains(e.message, "this signer presigns nothing")
@@ -297,7 +297,7 @@ test "a copy from another region is sent with a URL presigned for that region, a
     }
     // Temporary credentials put their token into the URL.
     let temporary = Credentials { access_key_id: "AKIDEXAMPLE", secret_access_key: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", session_token: "TOKEN/with+signs=" }
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(temporary), Signer.SigV4, SumNet(copy_answer("CopySnapshot"), 0), Call.Live(sum_config()), Call.Retry(RetryPolicy {}), CopyEc2.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(temporary), Signer.SigV4, SumNet(copy_answer("CopySnapshot"), 0), Call.Live(sum_config()), Call.Retry.Simple(RetryPolicy {}), CopyEc2.Live } {
         let _ = CopyEc2.copy_snapshot(CopySnap { source_region: .Some("us-east-1"), source_snapshot_id: .Some("snap-0123456789abcdef0") })?
         let (_, form) = copy_sent()
         let presigned = "https://ec2.us-east-1.amazonaws.com/?Action=CopySnapshot&Version=2016-11-15&SourceRegion=us-east-1&SourceSnapshotId=snap-0123456789abcdef0&DestinationRegion=eu-west-1${EC2_SIGNED}&X-Amz-Security-Token=TOKEN%2Fwith%2Bsigns%3D&X-Amz-Signature=515a0bfe66ffc10197e57d2da2f183e5c151b28132369cd9a984c416d893b810"
@@ -427,20 +427,20 @@ test "a copy is sent without a URL where the signer presigns nothing, and any ot
     // `Taped` signs requests and presigns nothing. The call goes out as the input says it,
     // which is what was sent before the client presigned at all: Amazon EC2 takes the copy of
     // a snapshot that is not encrypted without a URL.
-    provide { std.sys.Random.Fixed, Taped([.Ok(copy_answer("CopySnapshot"))]), Call.Live(sum_config()), CopyEc2.Live } {
+    provide { std.sys.Random.Fixed, Taped([.Ok(copy_answer("CopySnapshot"))]), std.sys.Clock.Test, Call.Live(sum_config()), CopyEc2.Live } {
         let _ = CopyEc2.copy_snapshot(CopySnap { source_region: .Some("us-east-1"), source_snapshot_id: .Some("snap-1") })?
         let sent = TapeCtl.sent()
         assert sent.len() == 1
         assert std.text.from_utf8_lossy(sent[0].body) == "Action=CopySnapshot&Version=2016-11-15&SourceRegion=us-east-1&SourceSnapshotId=snap-1"
         assert sent[0].header("x-signed-for") == .Some("eu-west-1/ec2")
     }
-    provide { std.sys.Random.Fixed, Taped([.Ok(copy_answer("CopyDBSnapshot"))]), Call.Live(sum_config()), CopyRds.Live } {
+    provide { std.sys.Random.Fixed, Taped([.Ok(copy_answer("CopyDBSnapshot"))]), std.sys.Clock.Test, Call.Live(sum_config()), CopyRds.Live } {
         let _ = CopyRds.copy_db_snapshot(CopyDbSnap { source: "source", target: "target", source_region: .Some("us-east-1") })?
         assert std.text.from_utf8_lossy(TapeCtl.sent()[0].body) == "Action=CopyDBSnapshot&Version=2014-10-31&SourceDBSnapshotIdentifier=source&TargetDBSnapshotIdentifier=target"
     }
     // Any other failure is not passed over: a copy that would be refused for want of its URL
     // is not sent in its place.
-    provide { std.sys.Random.Fixed, PresignBroken, SumNet(copy_answer("CopySnapshot"), 0), Call.Live(sum_config()), CopyEc2.Live } {
+    provide { std.sys.Random.Fixed, PresignBroken, SumNet(copy_answer("CopySnapshot"), 0), std.sys.Clock.Test, Call.Live(sum_config()), CopyEc2.Live } {
         let .Some(e) = (try CopyEc2.copy_snapshot(CopySnap { source_region: .Some("us-east-1"), source_snapshot_id: .Some("snap-1") })).err() else { fail std.NotFound {} }
         assert e.kind == .Credentials && e.code == "ExpiredToken"
         assert SumCtl.sent().is_empty()
@@ -500,7 +500,7 @@ test "the URL of a copy is all that is aimed at the region of the source: the ca
         body: std.bytes.of_str("Action=Copy&Version=2020-01-01&Id=a"),
         copy: .Some(PresignedCopy { url_member: "PreSignedUrl", source_region: "us-east-1" }),
     }
-    provide { std.sys.Random.Fixed, OfAccount, SumNet(copy_answer("Copy"), 0), Call.Live(sum_config()) } {
+    provide { std.sys.Random.Fixed, OfAccount, SumNet(copy_answer("Copy"), 0), std.sys.Clock.Test, Call.Live(sum_config()) } {
         let _ = Call.send(copy)?
         let (url, form) = copy_sent()
         // The call goes to the endpoint of the caller's account in the region of the settings.

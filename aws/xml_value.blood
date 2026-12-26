@@ -3,7 +3,7 @@
 /// each member of a structure.
 namespace aws
 
-/// What `@aws.Xml(...)` may say.
+/// Support. What `@aws.Xml(...)` may say.
 ///
 /// On a member, how it is written inside the element of its structure: one that says nothing
 /// is a child element with the field's name. On the structure, `text`.
@@ -65,6 +65,7 @@ pub struct XmlAttrs {
         aws.internal.WireDateTime, aws.internal.WireHttpDate, aws.internal.WireEpoch,
     ],
 )
+/// Support.
 pub trait Xml {
     /// Writes `x` into the element `w` has open: its text, or its attributes and children.
     fn to_xml(x: Self, mut w: aws.xml.Writer)

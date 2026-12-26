@@ -419,14 +419,14 @@ test "a body that is written piece by piece ends with its checksum, in the chunk
 }
 
 /// A `Call.Live` with the settings `config` over a transport that takes pieces.
-priv fn sum_trailed(config: Config, input: SumPut, options: UploadOptions, pieces: Vec<str>, which: u64) -> str needs { Signer, std.sys.Random } fails { Error } {
+priv fn sum_trailed(config: Config, input: SumPut, options: UploadOptions, pieces: Vec<str>, which: u64) -> str needs { Signer, std.sys.Random, std.sys.Clock } fails { Error } {
     provide { SumTaker(200, 0), Call.Live(config), Sums.Live } {
         sum_wire(input, options, pieces, which)?
     }
 }
 
 /// The failure of an upload with the settings `config` that is refused before it is begun.
-priv fn sum_refused(config: Config, input: SumPut, options: UploadOptions, which: u64) -> Error needs { Signer, std.sys.Random } {
+priv fn sum_refused(config: Config, input: SumPut, options: UploadOptions, which: u64) -> Error needs { Signer, std.sys.Random, std.sys.Clock } {
     provide { SumTaker(200, 0), Call.Live(config), Sums.Live } {
         let out = try sum_upload(input, options, ["hello", "world"], which)
         assert SumTakerCtl.begun().is_empty()
@@ -667,7 +667,7 @@ test "an answer is asked for its checksum, unless the settings say when required
 
 /// What a whole `get` of an answer with `headers` and the body `hello` comes to: the body, or
 /// the code of the failure.
-priv fn sum_got(headers: Vec<Header>) -> str needs { Signer, std.sys.Random } {
+priv fn sum_got(headers: Vec<Header>) -> str needs { Signer, std.sys.Random, std.sys.Clock } {
     provide { SumNet(sum_answer(headers, "hello"), 0), Call.Live(sum_config()), Sums.Live } {
         match try Sums.get(SumGet { key: "a" }) {
             .Ok(out) => std.text.from_utf8_lossy((out.body ?? Blob { bytes: [] }).bytes),
@@ -730,18 +730,18 @@ test "a whole answer whose bytes are not the ones is asked for again by a retry 
     let damaged = sum_answer([crc32_of("hello")], "hellp")
     let right = sum_answer([crc32_of("hello")], "hello")
     // `Call.Live` fails the try, beneath the layer that sends again: the second answer is read.
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumTwice(damaged, right), Call.Live(sum_config()), Call.Retry(RetryPolicy { base_delay_ms: 0 }), Sums.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumTwice(damaged, right), Call.Live(sum_config()), Call.Retry.Simple(RetryPolicy { base_delay_ms: 0 }), Sums.Live } {
         let out = Sums.get(SumGet { key: "a" })?
         assert std.text.from_utf8_lossy((out.body ?? Blob { bytes: [] }).bytes) == "hello"
         assert SumCtl.sent().len() == 2
     }
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumTwice(damaged, right), Call.Live(sum_config()), Call.Retry.Standard(RetryStrategy {}), Sums.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumTwice(damaged, right), Call.Live(sum_config()), Call.Retry(RetryPolicy {}), Sums.Live } {
         let out = Sums.get(SumGet { key: "a" })?
         assert std.text.from_utf8_lossy((out.body ?? Blob { bytes: [] }).bytes) == "hello"
         assert SumCtl.sent().len() == 2
     }
     // Every try damaged: the call fails as the last try did, after as many tries as the policy has.
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumTwice(damaged, damaged), Call.Live(sum_config()), Call.Retry(RetryPolicy { base_delay_ms: 0 }), Sums.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumTwice(damaged, damaged), Call.Live(sum_config()), Call.Retry.Simple(RetryPolicy { base_delay_ms: 0 }), Sums.Live } {
         let .Some(e) = (try Sums.get(SumGet { key: "a" })).err() else { fail std.NotFound {} }
         assert e.code == "ChecksumMismatch" && e.retryable
         assert SumCtl.sent().len() == 3
@@ -758,7 +758,7 @@ test "an answer that is read as it arrives fails for good when its bytes are not
     // The bytes were handed over before the end: a retry layer above sent the call once, and
     // the failure says that sending again is not what gets past it.
     for piece in [4u64, 0] {
-        provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumNet(sum_answer([crc32_of("hello w0rld")], "hello world"), piece), Call.Live(sum_config()), Call.Retry(RetryPolicy { base_delay_ms: 0 }), Sums.Live } {
+        provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumNet(sum_answer([crc32_of("hello w0rld")], "hello world"), piece), Call.Live(sum_config()), Call.Retry.Simple(RetryPolicy { base_delay_ms: 0 }), Sums.Live } {
             let answer = Sums.get_stream(SumGet { key: "a" })?
             let .Some(e) = (try answer.rest()).err() else { fail std.NotFound {} }
             assert e.code == "ChecksumMismatch" && !e.retryable
@@ -769,7 +769,7 @@ test "an answer that is read as it arrives fails for good when its bytes are not
 
 /// What a whole `get` with `input` comes to when the answer has `status` and `headers` and the
 /// body `he`: the body and what the request said of checksums, or the code of the failure.
-priv fn sum_ranged(input: SumGet, status: u16, headers: Vec<Header>) -> str needs { Signer, std.sys.Random } {
+priv fn sum_ranged(input: SumGet, status: u16, headers: Vec<Header>) -> str needs { Signer, std.sys.Random, std.sys.Clock } {
     let answer = sum_answer(headers, "he")
     answer.status = status
     provide { SumNet(answer, 0), Call.Live(sum_config()), Sums.Live } {
@@ -811,7 +811,7 @@ test "a range of an object is not asked for a checksum, and not held against the
 
 /// The pieces of a streamed `get` of an answer with `headers` and the body `hello world`,
 /// handed over `piece` bytes at a time, with a bar between them and what the end was.
-priv fn sum_streamed(headers: Vec<Header>, piece: u64) -> str needs { Signer, std.sys.Random } fails { Error } {
+priv fn sum_streamed(headers: Vec<Header>, piece: u64) -> str needs { Signer, std.sys.Random, std.sys.Clock } fails { Error } {
     provide { SumNet(sum_answer(headers, "hello world"), piece), Call.Live(sum_config()), Sums.Live } {
         let answer = Sums.get_stream(SumGet { key: "a" })?
         defer answer.close()

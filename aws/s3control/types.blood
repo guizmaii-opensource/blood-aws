@@ -2130,27 +2130,27 @@ pub struct JobManifest {
 pub enum JobManifestGenerator {
     /// The S3 job ManifestGenerator's configuration details.
     S3JobManifestGenerator(S3JobManifestGenerator),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for JobManifestGenerator {
-    fn default() -> JobManifestGenerator { .Unknown("") }
+    fn default() -> JobManifestGenerator { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Xml for JobManifestGenerator {
     fn to_xml(x: Self, mut w: aws.xml.Writer) {
         match x {
             .S3JobManifestGenerator(v) => aws.internal.put_xml<S3JobManifestGenerator>(mut w, "S3JobManifestGenerator", "", "", v),
-            .Unknown(name) => aws.internal.xml_unknown(mut w, "JobManifestGenerator", name),
+            .Unknown(member) => aws.internal.xml_unknown(mut w, "JobManifestGenerator", member.name),
         }
     }
 
     fn from_xml(node: aws.xml.Node) -> JobManifestGenerator fails { aws.Error } {
         if aws.internal.get_xml_opt<S3JobManifestGenerator>(node, "S3JobManifestGenerator")? is .Some(m) { return .S3JobManifestGenerator(m) }
-        .Unknown(aws.internal.xml_union_child(node))
+        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
 }
 
@@ -2208,7 +2208,7 @@ pub struct JobManifestLocation {
     pub object_version_id: Option<str> = .None
     /// The ETag for the specified manifest object.
     @aws.Xml(name: "ETag")
-    pub e_tag: str
+    pub etag: str
 }
 
 /// Describes the format of a manifest. If the manifest is in CSV format, also describes the columns
@@ -3262,14 +3262,14 @@ pub enum ObjectEncryptionFilter {
     SSEC(SSECFilter),
     /// Filters for objects that are not encrypted by server-side encryption.
     NOTSSE(NotSSEFilter),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for ObjectEncryptionFilter {
-    fn default() -> ObjectEncryptionFilter { .Unknown("") }
+    fn default() -> ObjectEncryptionFilter { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Xml for ObjectEncryptionFilter {
@@ -3280,7 +3280,7 @@ impl aws.Xml for ObjectEncryptionFilter {
             .DSSEKMS(v) => aws.internal.put_xml<DSSEKMSFilter>(mut w, "DSSE-KMS", "", "", v),
             .SSEC(v) => aws.internal.put_xml<SSECFilter>(mut w, "SSE-C", "", "", v),
             .NOTSSE(v) => aws.internal.put_xml<NotSSEFilter>(mut w, "NOT-SSE", "", "", v),
-            .Unknown(name) => aws.internal.xml_unknown(mut w, "ObjectEncryptionFilter", name),
+            .Unknown(member) => aws.internal.xml_unknown(mut w, "ObjectEncryptionFilter", member.name),
         }
     }
 
@@ -3290,7 +3290,7 @@ impl aws.Xml for ObjectEncryptionFilter {
         if aws.internal.get_xml_opt<DSSEKMSFilter>(node, "DSSE-KMS")? is .Some(m) { return .DSSEKMS(m) }
         if aws.internal.get_xml_opt<SSECFilter>(node, "SSE-C")? is .Some(m) { return .SSEC(m) }
         if aws.internal.get_xml_opt<NotSSEFilter>(node, "NOT-SSE")? is .Some(m) { return .NOTSSE(m) }
-        .Unknown(aws.internal.xml_union_child(node))
+        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
 }
 
@@ -3348,27 +3348,27 @@ pub struct ObjectLambdaConfiguration {
 pub enum ObjectLambdaContentTransformation {
     /// A container for an Lambda function.
     AwsLambda(AwsLambdaTransformation),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for ObjectLambdaContentTransformation {
-    fn default() -> ObjectLambdaContentTransformation { .Unknown("") }
+    fn default() -> ObjectLambdaContentTransformation { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Xml for ObjectLambdaContentTransformation {
     fn to_xml(x: Self, mut w: aws.xml.Writer) {
         match x {
             .AwsLambda(v) => aws.internal.put_xml<AwsLambdaTransformation>(mut w, "AwsLambda", "", "", v),
-            .Unknown(name) => aws.internal.xml_unknown(mut w, "ObjectLambdaContentTransformation", name),
+            .Unknown(member) => aws.internal.xml_unknown(mut w, "ObjectLambdaContentTransformation", member.name),
         }
     }
 
     fn from_xml(node: aws.xml.Node) -> ObjectLambdaContentTransformation fails { aws.Error } {
         if aws.internal.get_xml_opt<AwsLambdaTransformation>(node, "AwsLambda")? is .Some(m) { return .AwsLambda(m) }
-        .Unknown(aws.internal.xml_union_child(node))
+        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
 }
 

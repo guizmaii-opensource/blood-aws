@@ -16,7 +16,7 @@ pub enum UploadAnswer {
 pub struct Uploaded {
     /// The ETag of the object. Of a multipart upload it is no MD5 of the body: it ends in `-`
     /// and the number of the parts.
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     pub version_id: Option<str> = .None
     /// How many bytes the body had.
     pub size: u64 = 0
@@ -78,7 +78,7 @@ priv fn Feed.take(mut feed: Feed, most: u64, next: u64 -> Result<Vec<u8>, aws.Er
             break
         }
         if piece.len() > want {
-            fail refuse("InvalidRequest", "the source of the body was asked for ${want} bytes at most and gave ${piece.len()}")
+            fail refuse(aws.error.INVALID_REQUEST, "the source of the body was asked for ${want} bytes at most and gave ${piece.len()}")
         }
         feed.given += piece.len()
         if out.is_empty() {
@@ -107,10 +107,10 @@ priv fn Feed.take_or(mut feed: Feed, most: u64, mut failure: Option<aws.Error>, 
 priv fn stated_length(input: aws.s3.PutObjectRequest, length: Option<u64>) -> Option<u64> fails { aws.Error } {
     let .Some(said) = input.content_length else { return length }
     if said < 0 {
-        fail refuse("InvalidRequest", "the request says a `content_length` of ${said} bytes")
+        fail refuse(aws.error.INVALID_REQUEST, "the request says a `content_length` of ${said} bytes")
     }
     if length is .Some(n) && n != said.to_u64() {
-        fail refuse("InvalidRequest", "the request says a `content_length` of ${said} bytes and the upload a length of ${n}")
+        fail refuse(aws.error.INVALID_REQUEST, "the request says a `content_length` of ${said} bytes and the upload a length of ${n}")
     }
     .Some(said.to_u64())
 }
@@ -244,7 +244,7 @@ priv fn read_parts(
         let bytes = feed.take_or(part_size, mut r.failure, next)
         if r.failure.is_some() || bytes.is_empty() { return }
         if r.number == limits.max_parts {
-            r.failure = .Some(bad_body("TooManyParts", "the body is longer than ${limits.max_parts} parts of ${part_size} bytes, which is the most a multipart upload holds: say its length, or ask for larger parts"))
+            r.failure = .Some(bad_body(aws.error.TOO_MANY_PARTS, "the body is longer than ${limits.max_parts} parts of ${part_size} bytes, which is the most a multipart upload holds: say its length, or ask for larger parts"))
             return
         }
         r.number += 1
@@ -314,7 +314,7 @@ priv fn upload_parts(
     // waiting for them. That is a cancellation, and no part was lost.
     if std.tasks.scope_cancelled() { fail cancelled("the upload") }
     if stored.len() != number {
-        fail aws.Error { kind: .Transport, code: "PartsLost", message: "${number} parts were read and ${stored.len()} were answered" }
+        fail aws.Error { kind: .Transport, code: aws.error.PARTS_LOST, message: "${number} parts were read and ${stored.len()} were answered" }
     }
     stored.sort_by { a, b => (a.part_number ?? 0).cmp(b.part_number ?? 0) }
     let checksum = if whole is .Some(sum) { sum.value() } else { "" }
@@ -362,7 +362,7 @@ priv fn in_parts(
     let created = aws.s3.S3.create_multipart_upload(requests.create)?
     let upload_id = created.upload_id ?? ""
     if upload_id.is_empty() {
-        fail aws.Error { kind: .Serialization, code: "NoUploadId", message: "Amazon S3 answered CreateMultipartUpload without an upload id" }
+        fail aws.Error { kind: .Serialization, code: aws.error.NO_UPLOAD_ID, message: "Amazon S3 answered CreateMultipartUpload without an upload id" }
     }
     let part = requests.part.clone()
     part.upload_id = upload_id.clone()
@@ -386,7 +386,7 @@ priv fn in_parts(
 /// that got no answer, unless it is the cancellation of the scope, which nothing is sent
 /// after.
 priv fn outcome_unknown(e: aws.Error) -> bool {
-    no_such_upload(e) || (e.kind == .Transport && e.code != "Cancelled")
+    no_such_upload(e) || (e.kind == .Transport && e.code != aws.error.CANCELLED)
 }
 
 /// `e`, the failure of a completion that leaves open what became of the upload, with a
@@ -429,7 +429,7 @@ priv fn found_after(
     let length = head.content_length ?? -1
     if length < 0 || length.to_u64() != size { fail e.clone() }
     if stated_of(head, plan.algorithm) != .Some(checksum.clone()) { fail e.clone() }
-    Uploaded { e_tag: head.e_tag.clone(), version_id: head.version_id.clone(), size, parts, answer: .Found(head) }
+    Uploaded { etag: head.etag.clone(), version_id: head.version_id.clone(), size, parts, answer: .Found(head) }
 }
 
 /// Uploads the parts and completes the upload.
@@ -449,7 +449,7 @@ priv fn complete(
     let senders = if feed.length is .Some(n) && n / part_size < concurrency { n / part_size + (if n % part_size == 0 { 0 } else { 1 }) } else { concurrency }
     let sent = upload_parts(limits, part, plan, part_size, concurrency, senders, mut feed, next)?
     if sent.size > std.i64.MAX.to_u64() {
-        fail refuse("ObjectTooLarge", "the body has ${sent.size} bytes, which is more than a request can say")
+        fail refuse(aws.error.OBJECT_TOO_LARGE, "the body has ${sent.size} bytes, which is more than a request can say")
     }
     let completing = request.clone()
     completing.upload_id = upload_id.clone()
@@ -459,7 +459,7 @@ priv fn complete(
         if !plan.stated.is_empty() && plan.stated != sent.checksum {
             fail aws.Error {
                 kind: .Transport,
-                code: "ChecksumMismatch",
+                code: aws.error.CHECKSUM_MISMATCH,
                 message: "the request states the ${plan.algorithm} `${plan.stated}` of the body, and the bytes that were uploaded have `${sent.checksum}`",
             }
         }
@@ -469,7 +469,7 @@ priv fn complete(
     completing.multipart_upload = .Some(aws.s3.CompletedMultipartUpload { parts: .Some(sent.parts) })
     let completed = try aws.s3.S3.complete_multipart_upload(completing)
     match completed {
-        .Ok(done) => Uploaded { e_tag: done.e_tag.clone(), version_id: done.version_id.clone(), size: sent.size, parts: count, answer: .Multipart(done) },
+        .Ok(done) => Uploaded { etag: done.etag.clone(), version_id: done.version_id.clone(), size: sent.size, parts: count, answer: .Multipart(done) },
         .Err(e) => {
             if !outcome_unknown(e) { fail e }
             found_after(e, look, plan, sent.size, sent.checksum, count)?
@@ -480,7 +480,7 @@ priv fn complete(
 priv fn in_one(input: aws.s3.PutObjectRequest, move body: Vec<u8>) -> Uploaded needs { aws.s3.S3 } fails { aws.Error } {
     let size = body.len()
     let put = aws.s3.S3.put_object(aws.s3.PutObjectRequest { body: .Some(aws.Blob { bytes: body }), ..input.clone() })?
-    Uploaded { e_tag: put.e_tag.clone(), version_id: put.version_id.clone(), size, answer: .Whole(put) }
+    Uploaded { etag: put.etag.clone(), version_id: put.version_id.clone(), size, answer: .Whole(put) }
 }
 
 priv fn upload_within(
@@ -491,13 +491,13 @@ priv fn upload_within(
     next: u64 -> Result<Vec<u8>, aws.Error>,
 ) -> Uploaded needs { aws.s3.S3, std.tasks.Tasks } fails { aws.Error } {
     if options.concurrency == 0 {
-        fail refuse("InvalidOptions", "an upload sends at least one part at a time: `concurrency` is 0")
+        fail refuse(aws.error.INVALID_OPTIONS, "an upload sends at least one part at a time: `concurrency` is 0")
     }
     if options.multipart_threshold > limits.max_part {
-        fail refuse("InvalidOptions", "one `PutObject` takes ${limits.max_part} bytes at most: `multipart_threshold` is ${options.multipart_threshold}")
+        fail refuse(aws.error.INVALID_OPTIONS, "one `PutObject` takes ${limits.max_part} bytes at most: `multipart_threshold` is ${options.multipart_threshold}")
     }
     if input.body.is_some() {
-        fail refuse("InvalidRequest", "the request holds a body, and the body of an upload is what its source gives: leave that member unset")
+        fail refuse(aws.error.INVALID_REQUEST, "the request holds a body, and the body of an upload is what its source gives: leave that member unset")
     }
     let said = stated_length(input, length)?
     let feed = Feed { length: said }
@@ -594,7 +594,7 @@ priv fn upload_within(
 /// The members of `input` that a multipart upload has no place for fail the upload before
 /// anything is sent, as `InvalidRequest`: `content_md5`, `write_offset_bytes`, and a
 /// `checksum_*` of an algorithm S3 has no checksum of the whole object for. A `checksum_crc32`,
-/// `checksum_crc32_c` or `checksum_crc64_nvme` is held against the bytes that were read, and
+/// `checksum_crc32c` or `checksum_crc64_nvme` is held against the bytes that were read, and
 /// the upload fails as `ChecksumMismatch` and is aborted when they differ.
 ///
 /// ```blood
@@ -658,7 +658,7 @@ pub fn upload_file(input: aws.s3.PutObjectRequest, options: UploadOptions, path:
         .Err(e) => fail file_error(e, "cannot tell the size of"),
     }
     if !(stat.kind is .File) {
-        fail refuse("NotARegularFile", "`${path}` is ${kind_name(stat.kind)}, and `upload_file` uploads a regular file, whose length the system knows: hand its bytes to `upload`, with no length")
+        fail refuse(aws.error.NOT_A_REGULAR_FILE, "`${path}` is ${kind_name(stat.kind)}, and `upload_file` uploads a regular file, whose length the system knows: hand its bytes to `upload`, with no length")
     }
     let at: u64 = 0
     upload(input, options, .Some(stat.len), { most =>

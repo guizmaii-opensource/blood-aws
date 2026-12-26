@@ -249,7 +249,7 @@ test "S3 get_object_stream hands the object over as it arrives, and get_object w
         // What the headers say is there before the object is: the output, without its payload.
         assert object.output.content_length == .Some(10)
         assert object.output.content_type == .Some("text/plain")
-        assert object.output.e_tag == .Some("\"fba9dede5f27731c9771645a39863328\"")
+        assert object.output.etag == .Some("\"fba9dede5f27731c9771645a39863328\"")
         assert (object.output.metadata ?? []).get("author")? == "me"
         assert object.output.body is .None
         assert std.text.from_utf8_lossy(object.read(4)? ?? []) == "0123"
@@ -480,7 +480,7 @@ test "Bedrock invoke_model_with_bidirectional_stream sends each chunk as the JSO
     assert message.text(":content-type") == .Some("application/json")
     // The bytes of a chunk are a member of a JSON document, where bytes are base64.
     assert std.text.from_utf8_lossy(message.payload) == "{\"bytes\":\"eyJldmVudCI6e319\"}"
-    let unset = try aws.EventInput.to_message(aws.bedrockruntime.InvokeModelWithBidirectionalStreamInput.Unknown(""))
+    let unset = try aws.EventInput.to_message(aws.bedrockruntime.InvokeModelWithBidirectionalStreamInput.Unknown(aws.UnknownMember { name: "" }))
     assert unset is .Err(e) && e.kind == .Config && e.code == "InvalidRequest"
 
     // The call goes both ways: an `aws.Call` that takes a body whole cannot begin it, and says so.
@@ -493,7 +493,7 @@ test "Bedrock invoke_model_with_bidirectional_stream sends each chunk as the JSO
                 call.close()
                 assert false
             },
-            .Err(e) => assert e.kind == .Config && e.code == "NoUploads",
+            .Err(e) => assert e.kind == .Config && e.code == "NoEventStreams",
         }
     }
     assert rest_sent(w).is_empty()

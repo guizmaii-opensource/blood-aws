@@ -51,10 +51,10 @@ priv fn answered(body: str) -> Result<aws.HttpResponse, aws.Error> {
 }
 
 /// The answer to a part: its ETag, and the CRC32 S3 says the part has.
-priv fn stored_as(e_tag: str, crc32: str) -> Result<aws.HttpResponse, aws.Error> {
+priv fn stored_as(etag: str, crc32: str) -> Result<aws.HttpResponse, aws.Error> {
     .Ok(aws.HttpResponse {
         status: 200,
-        headers: [aws.Header { name: "ETag", value: e_tag.clone() }, aws.Header { name: "x-amz-checksum-crc32", value: crc32.clone() }],
+        headers: [aws.Header { name: "ETag", value: etag.clone() }, aws.Header { name: "x-amz-checksum-crc32", value: crc32.clone() }],
         body: [],
     })
 }
@@ -89,12 +89,12 @@ test "a part that fails is sent again by the retry layer, by itself" {
             stored_as("\"p3\"", "crc-3"),
             answered("<CompleteMultipartUploadResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Bucket>bucket</Bucket><Key>big.bin</Key><ETag>\"whole-3\"</ETag></CompleteMultipartUploadResult>"),
         ]),
-        aws.Call.Retry(aws.RetryPolicy { max_attempts: 3 }),
+        aws.Call.Retry.Simple(aws.RetryPolicy { max_attempts: 3 }),
         aws.s3.S3.Live,
     } {
         let body = letters(10)
         let stored = send(small(4, 1), to("big.bin"), body)?
-        assert stored.e_tag == .Some("\"whole-3\"") && stored.parts == 3 && stored.size == 10
+        assert stored.etag == .Some("\"whole-3\"") && stored.parts == 3 && stored.size == 10
 
         let sent = WireSent.requests()
         // Part 2 went twice, and nothing else did.
@@ -143,7 +143,7 @@ test "a part that keeps failing ends the upload, which is aborted, and nothing e
             unavailable(),
             .Ok(aws.HttpResponse { status: 204, body: [] }),
         ]),
-        aws.Call.Retry(aws.RetryPolicy { max_attempts: 3 }),
+        aws.Call.Retry.Simple(aws.RetryPolicy { max_attempts: 3 }),
         aws.s3.S3.Live,
     } {
         let e = failure_of(try send(small(4, 1), to("big.bin"), letters(20)))
@@ -230,8 +230,8 @@ priv fn net_completed() -> aws.HttpResponse {
 }
 
 /// The answer to a part: its ETag and, where S3 keeps one, the CRC32 of the part.
-priv fn net_stored(e_tag: str, crc32: str) -> aws.HttpResponse {
-    let headers: Vec<aws.Header> = [aws.Header { name: "ETag", value: e_tag.clone() }]
+priv fn net_stored(etag: str, crc32: str) -> aws.HttpResponse {
+    let headers: Vec<aws.Header> = [aws.Header { name: "ETag", value: etag.clone() }]
     if !crc32.is_empty() { headers.push(aws.Header { name: "x-amz-checksum-crc32", value: crc32.clone() }) }
     aws.HttpResponse { status: 200, headers, body: [] }
 }
@@ -265,7 +265,7 @@ test "each part goes with the CRC32 of its bytes, and the completion with that o
     } {
         let body = std.bytes.of_str("abcdefghij")
         let stored = send(small(4, 1), to("big.bin"), body)?
-        assert stored.e_tag == .Some("\"whole-3\"") && stored.parts == 3 && stored.size == 10
+        assert stored.etag == .Some("\"whole-3\"") && stored.parts == 3 && stored.size == 10
 
         let sent = NetSent.sent()
         assert sent.len() == 5

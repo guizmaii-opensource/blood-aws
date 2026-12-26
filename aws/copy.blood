@@ -1,10 +1,10 @@
 namespace aws
 
-/// What a call that copies from another region says of the presigned URL it takes of itself:
-/// `CopySnapshot` of Amazon EC2, and `CopyDBSnapshot` and its like of Amazon RDS, Neptune and
-/// DocumentDB. The service in the region the copy is for shows that URL to the region the
-/// source is in, which is how the source region learns that the caller may read the source.
-/// No model says so: the AWS SDKs fill the member by hand, and so does `Call.Live`, as
+/// Support. What a call that copies from another region says of the presigned URL it takes of
+/// itself: `CopySnapshot` of Amazon EC2, and `CopyDBSnapshot` and its like of Amazon RDS,
+/// Neptune and DocumentDB. The service in the region the copy is for shows that URL to the
+/// region the source is in, which is how the source region learns that the caller may read the
+/// source. No model says so: the AWS SDKs fill the member by hand, and so does `Call.Live`, as
 /// botocore does (`inject_presigned_url_ec2`, `inject_presigned_url_rds`).
 ///
 /// A generated client puts one on the request of such an operation (`Request.copy`), whose
@@ -50,9 +50,6 @@ pub struct PresignedCopy {
 /// hour, as in the AWS SDKs.
 priv const COPY_URL_EXPIRES_S: u64 = 3600
 
-/// The code of the failure of a signer or of an `aws.Call` that presigns nothing.
-priv const NO_PRESIGNING: str = "NoPresigning"
-
 /// `url` with `to` wherever its host name says `from`. The rest of it stays.
 priv fn rehosted(url: str, from: str, to: str) -> str {
     let .Some(scheme) = (try url.find("://")).ok() else { return url.clone() }
@@ -84,7 +81,7 @@ priv fn with_copy_url(cache: std.sync.Mutex<aws.rules.Cache>, config: Config, re
     if form.has(copy.url_member) { return out }
     // The region goes into a host name and into the scope of a signature.
     if !region_ok(source) {
-        fail Error { kind: .Config, code: "InvalidRegion", message: "${req.api.sdk_id} ${req.operation}: `${source}` is not a region name, and the source region is where the presigned URL of the copy goes" }
+        fail Error { kind: .Config, code: aws.error.INVALID_REGION, message: "${req.api.sdk_id} ${req.operation}: `${source}` is not a region name, and the source region is where the presigned URL of the copy goes" }
     }
     // What is sent says the region of the call where the service takes it, whatever the input
     // said; what is presigned always says it.
@@ -95,7 +92,7 @@ priv fn with_copy_url(cache: std.sync.Mutex<aws.rules.Cache>, config: Config, re
     let there = Request { api: req.api.clone(), operation: req.operation.clone(), method: "GET", path: "/?${asked.finish()}", headers: [], body: [], host_prefix: req.host_prefix.clone() }
     let presigned = match try copy_presigned(cache, settings_for_copy(config, source), there) {
         .Ok(url) => url,
-        .Err(e) => if e.code == NO_PRESIGNING { return out } else { fail e },
+        .Err(e) => if e.code == aws.error.NO_PRESIGNING { return out } else { fail e },
     }
     form.pair(copy.url_member, presigned)
     if copy.sends_regions { form.pair("DestinationRegion", destination) }
@@ -107,11 +104,11 @@ priv fn with_copy_url(cache: std.sync.Mutex<aws.rules.Cache>, config: Config, re
 /// settings `from`: a `GET` that carries no header but `host`, as the AWS SDKs presign it.
 priv fn copy_presigned(cache: std.sync.Mutex<aws.rules.Cache>, from: Config, there: Request) -> str needs { Signer } fails { Error } {
     if there.api.auth != AUTH_SIGV4 {
-        fail Error { kind: .Config, code: "UnsupportedAuth", message: "${there.api.sdk_id} ${there.operation} copies from ${from.region_name} and is not signed (`${there.api.auth}`), and only a signature can be put into the URL of the copy" }
+        fail Error { kind: .Config, code: aws.error.UNSUPPORTED_AUTH, message: "${there.api.sdk_id} ${there.operation} copies from ${from.region_name} and is not signed (`${there.api.auth}`), and only a signature can be put into the URL of the copy" }
     }
     let target = target_cached(cache, from, there)?
     if target.scheme != SCHEME_SIGV4 {
-        fail Error { kind: .Config, code: "UnsupportedAuth", message: "${there.api.sdk_id} ${there.operation} copies from ${from.region_name}, whose endpoint is signed with ${target.scheme}, and the URL of a copy is presigned with sigv4 only" }
+        fail Error { kind: .Config, code: aws.error.UNSUPPORTED_AUTH, message: "${there.api.sdk_id} ${there.operation} copies from ${from.region_name}, whose endpoint is signed with ${target.scheme}, and the URL of a copy is presigned with sigv4 only" }
     }
     let http = HttpRequest { method: there.method.clone(), url: target.url.clone(), headers: [Header { name: "host", value: host_of(target.url)? }], body: [] }
     Signer.presign(http, target.signing_region, target.signing_name, COPY_URL_EXPIRES_S)?.url

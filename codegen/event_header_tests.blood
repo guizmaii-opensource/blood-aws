@@ -136,7 +136,7 @@ test "the SageMaker call that goes both ways is generated, with the headers of i
     assert call.skipped == "" && call.answer == "duplex"
     assert call.sends == "RequestStreamEvent" && call.events == "ResponseStreamEvent"
     assert generated_ops(p) == 1
-    assert render_op(call).ends_with("    @aws.op(name: \"InvokeEndpointWithBidirectionalStream\", method: \"POST\", uri: \"/endpoints/{EndpointName}/invocations-bidirectional-stream\")\n    fn invoke_endpoint_with_bidirectional_stream(input: InvokeEndpointWithBidirectionalStreamInput) -> aws.Duplex<RequestStreamEvent, InvokeEndpointWithBidirectionalStreamOutput, ResponseStreamEvent> fails { aws.Error }\n")
+    assert render_op(call).ends_with("    @aws.op(name: \"InvokeEndpointWithBidirectionalStream\", method: \"POST\", uri: \"/endpoints/{EndpointName}/invocations-bidirectional-stream\")\n    fn invoke_endpoint_with_bidirectional_stream(input: InvokeEndpointWithBidirectionalStreamInput) -> aws.Duplex<RequestStreamEvent, InvokeEndpointWithBidirectionalStreamOutput, ResponseStreamEvent> fails { aws.Error } { fail aws.internal.not_provided(\"invoke_endpoint_with_bidirectional_stream\") }\n")
 
     let sent = the_struct(p, "RequestStreamEvent")
     assert sent.is_sent && !sent.is_events
@@ -146,14 +146,14 @@ test "the SageMaker call that goes both ways is generated, with the headers of i
 /// is one variant.
 pub enum RequestStreamEvent {
     PayloadPart(RequestPayloadPart),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for RequestStreamEvent {
-    fn default() -> RequestStreamEvent { .Unknown("") }
+    fn default() -> RequestStreamEvent { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventInput for RequestStreamEvent {
@@ -166,7 +166,7 @@ impl aws.EventInput for RequestStreamEvent {
                 aws.internal.sent_header_opt<str>(mut message, "P", e.p)
                 message
             },
-            .Unknown(name) => fail aws.internal.unknown_event("RequestStreamEvent", name),
+            .Unknown(member) => fail aws.internal.unknown_event("RequestStreamEvent", member.name),
         }
     }
 }
@@ -182,22 +182,22 @@ impl aws.EventInput for RequestStreamEvent {
 /// event this client does not know is passed over.
 pub enum ResponseStreamEvent {
     PayloadPart(ResponsePayloadPart),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for ResponseStreamEvent {
-    fn default() -> ResponseStreamEvent { .Unknown("") }
+    fn default() -> ResponseStreamEvent { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventUnion for ResponseStreamEvent {
-    fn of_event(name: str, payload: [u8]) -> Option<ResponseStreamEvent> fails { aws.Error } {
-        ResponseStreamEvent.of_message(name, aws.eventstream.Message { payload: payload.to_vec() })?
+    fn from_event(name: str, payload: [u8]) -> Option<ResponseStreamEvent> fails { aws.Error } {
+        ResponseStreamEvent.from_message(name, aws.eventstream.Message { payload: payload.to_vec() })?
     }
 
-    fn of_message(name: str, message: aws.eventstream.Message) -> Option<ResponseStreamEvent> fails { aws.Error } {
+    fn from_message(name: str, message: aws.eventstream.Message) -> Option<ResponseStreamEvent> fails { aws.Error } {
         match name {
             "PayloadPart" => .Some(.PayloadPart(ResponsePayloadPart {
                 bytes: .Some(aws.Blob.from_bytes(message.payload)),
@@ -268,22 +268,22 @@ pub enum Parts {
     Meta(Meta),
     Mark(Mark),
     Note(Note),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for Parts {
-    fn default() -> Parts { .Unknown("") }
+    fn default() -> Parts { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventUnion for Parts {
-    fn of_event(name: str, payload: [u8]) -> Option<Parts> fails { aws.Error } {
-        Parts.of_message(name, aws.eventstream.Message { payload: payload.to_vec() })?
+    fn from_event(name: str, payload: [u8]) -> Option<Parts> fails { aws.Error } {
+        Parts.from_message(name, aws.eventstream.Message { payload: payload.to_vec() })?
     }
 
-    fn of_message(name: str, message: aws.eventstream.Message) -> Option<Parts> fails { aws.Error } {
+    fn from_message(name: str, message: aws.eventstream.Message) -> Option<Parts> fails { aws.Error } {
         match name {
             "part" => .Some(.Part(Part {
                 bytes: .Some(aws.Blob.from_bytes(message.payload)),
@@ -350,7 +350,7 @@ impl aws.EventInput for Parts {
                 message
             },
             .Note(e) => aws.eventstream.Message.event("note", "application/json", aws.internal.sent_json<Note>(e)?),
-            .Unknown(name) => fail aws.internal.unknown_event("Parts", name),
+            .Unknown(member) => fail aws.internal.unknown_event("Parts", member.name),
         }
     }
 }
@@ -360,8 +360,8 @@ impl aws.EventInput for Parts {
 test "a union without a header member is read from the payload, as before" {
     let p = parley_plan()
     let heard = render_struct(the_struct(p, "Heard"))
-    assert heard.contains("    fn of_event(name: str, payload: [u8]) -> Option<Heard> fails { aws.Error } {\n        match name {\n")
-    assert !heard.contains("of_message") && !heard.contains("event_header")
+    assert heard.contains("    fn from_event(name: str, payload: [u8]) -> Option<Heard> fails { aws.Error } {\n        match name {\n")
+    assert !heard.contains("from_message") && !heard.contains("event_header")
     assert !render_struct(the_struct(p, "Said")).contains("sent_header")
 }
 
@@ -371,7 +371,7 @@ test "the events of an awsJson answer are read with their headers too" {
     let posts = the_struct(p, "Posts")
     assert headers_of(posts, "post") == ["Text=text: str (Text, required)"]
     let text = render_struct(posts)
-    assert text.contains("    fn of_message(name: str, message: aws.eventstream.Message) -> Option<Posts> fails { aws.Error } {\n")
+    assert text.contains("    fn from_message(name: str, message: aws.eventstream.Message) -> Option<Posts> fails { aws.Error } {\n")
     assert text.contains("                let e = aws.internal.event_json<Post>(message.payload)?\n                e.text = aws.internal.event_header_req<str>(message, \"Text\")?\n")
     assert text.contains("            \"attachment\" => .Some(.Attachment(Attachment { bytes: aws.Blob.from_bytes(message.payload) })),\n")
 }

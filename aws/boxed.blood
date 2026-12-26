@@ -1,8 +1,9 @@
 namespace aws
 
-/// One `T` on the heap. Generated code uses it where a structure holds itself, directly or
-/// through other structures: `pub next: Option<aws.Boxed<Node>> = .None`. A structure cannot
-/// hold itself by value, and `Box<T>` alone has neither `std.Json` nor `std.Default`.
+/// Support. One `T` on the heap. Generated code uses it where a structure holds itself,
+/// directly or through other structures: `pub next: Option<aws.Boxed<Node>> = .None`. A
+/// structure cannot hold itself by value, and `Box<T>` alone has neither `std.Json` nor
+/// `std.Default`.
 ///
 /// In JSON and in XML a `Boxed<T>` is just its `T`.
 pub struct Boxed<T> {

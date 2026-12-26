@@ -147,14 +147,14 @@ pub enum AnalyticsFilter {
     /// A conjunction (logical AND) of predicates, which is used in evaluating an analytics filter.
     /// The operator must have at least two predicates.
     And(AnalyticsAndOperator),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for AnalyticsFilter {
-    fn default() -> AnalyticsFilter { .Unknown("") }
+    fn default() -> AnalyticsFilter { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Xml for AnalyticsFilter {
@@ -163,7 +163,7 @@ impl aws.Xml for AnalyticsFilter {
             .Prefix(v) => aws.internal.put_xml<str>(mut w, "Prefix", "", "", v),
             .Tag(v) => aws.internal.put_xml<Tag>(mut w, "Tag", "", "", v),
             .And(v) => aws.internal.put_xml<AnalyticsAndOperator>(mut w, "And", "", "", v),
-            .Unknown(name) => aws.internal.xml_unknown(mut w, "AnalyticsFilter", name),
+            .Unknown(member) => aws.internal.xml_unknown(mut w, "AnalyticsFilter", member.name),
         }
     }
 
@@ -171,7 +171,7 @@ impl aws.Xml for AnalyticsFilter {
         if aws.internal.get_xml_opt<str>(node, "Prefix")? is .Some(m) { return .Prefix(m) }
         if aws.internal.get_xml_opt<Tag>(node, "Tag")? is .Some(m) { return .Tag(m) }
         if aws.internal.get_xml_opt<AnalyticsAndOperator>(node, "And")? is .Some(m) { return .And(m) }
-        .Unknown(aws.internal.xml_union_child(node))
+        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
 }
 
@@ -206,7 +206,7 @@ pub struct AnnotationEntry {
     pub last_modified: std.time.Timestamp
     /// The entity tag of the annotation.
     @aws.Xml(name: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The checksum algorithm used for the annotation.
     @aws.Xml(name: "ChecksumAlgorithm", flattened: true)
     pub checksum_algorithm: Option<Vec<ChecksumAlgorithm>> = .None
@@ -478,7 +478,7 @@ pub struct Checksum {
     /// part. For more information about how checksums are calculated with multipart uploads, see
     /// Checking object integrity in the Amazon S3 User Guide.
     @aws.Xml(name: "ChecksumCRC32C")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the object. This checksum is present if the
     /// object was uploaded with the CRC64NVME checksum algorithm, or if the object was uploaded
     /// without a checksum (and Amazon S3 added the default checksum, CRC64NVME, to the uploaded
@@ -567,7 +567,7 @@ pub struct CompleteMultipartUploadOutput {
     /// of less than 32 or more than 32 hexadecimal digits. For more information about how the
     /// entity tag is calculated, see Checking object integrity in the Amazon S3 User Guide.
     @aws.Http(body: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The Base64 encoded, 32-bit CRC32 checksum of the object. This checksum is only present if
     /// the checksum was uploaded with the object. When you use an API operation on an object that
     /// was uploaded using multipart uploads, this value may not be a direct checksum value of the
@@ -583,7 +583,7 @@ pub struct CompleteMultipartUploadOutput {
     /// part. For more information about how checksums are calculated with multipart uploads, see
     /// Checking object integrity in the Amazon S3 User Guide.
     @aws.Http(body: "ChecksumCRC32C")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// This header can be used as a data integrity check to verify that the data received is the
     /// same data that was originally sent. This header specifies the Base64 encoded, 64-bit
     /// CRC64NVME checksum of the object. The CRC64NVME checksum is always a full object checksum.
@@ -676,7 +676,7 @@ pub struct CompleteMultipartUploadRequest {
     /// checksum of the object. For more information, see Checking object integrity in the Amazon S3
     /// User Guide.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// This header can be used as a data integrity check to verify that the data received is the
     /// same data that was originally sent. This header specifies the Base64 encoded, 64-bit
     /// CRC64NVME checksum of the object. The CRC64NVME checksum is always a full object checksum.
@@ -786,7 +786,7 @@ pub struct CompletedMultipartUpload {
 pub struct CompletedPart {
     /// Entity tag returned when the part was uploaded.
     @aws.Xml(name: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The Base64 encoded, 32-bit CRC32 checksum of the part. This checksum is present if the
     /// multipart upload request was created with the CRC32 checksum algorithm. For more
     /// information, see Checking object integrity in the Amazon S3 User Guide.
@@ -796,7 +796,7 @@ pub struct CompletedPart {
     /// multipart upload request was created with the CRC32C checksum algorithm. For more
     /// information, see Checking object integrity in the Amazon S3 User Guide.
     @aws.Xml(name: "ChecksumCRC32C")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the part. This checksum is present if the
     /// multipart upload request was created with the CRC64NVME checksum algorithm. For more
     /// information, see Checking object integrity in the Amazon S3 User Guide.
@@ -1122,7 +1122,7 @@ pub struct CopyObjectResult {
     /// Returns the ETag of the new object. The ETag reflects only changes to the contents of an
     /// object, not its metadata.
     @aws.Xml(name: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// Creation date of the object.
     @aws.Xml(name: "LastModified")
     pub last_modified: Option<std.time.Timestamp> = .None
@@ -1139,7 +1139,7 @@ pub struct CopyObjectResult {
     /// the checksum was uploaded with the object. For more information, see Checking object
     /// integrity in the Amazon S3 User Guide.
     @aws.Xml(name: "ChecksumCRC32C")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the object. This checksum is present if the
     /// object being copied was uploaded with the CRC64NVME checksum algorithm, or if the object was
     /// uploaded without a checksum (and Amazon S3 added the default checksum, CRC64NVME, to the
@@ -1189,7 +1189,7 @@ pub struct CopyObjectResult {
 pub struct CopyPartResult {
     /// Entity tag of the object.
     @aws.Xml(name: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// Date and time at which the object was uploaded.
     @aws.Xml(name: "LastModified")
     pub last_modified: Option<std.time.Timestamp> = .None
@@ -1202,7 +1202,7 @@ pub struct CopyPartResult {
     /// multipart upload request was created with the CRC32C checksum algorithm. For more
     /// information, see Checking object integrity in the Amazon S3 User Guide.
     @aws.Xml(name: "ChecksumCRC32C")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the part. This checksum is present if the
     /// multipart upload request was created with the CRC64NVME checksum algorithm. For more
     /// information, see Checking object integrity in the Amazon S3 User Guide.
@@ -2938,13 +2938,13 @@ pub struct GetObjectAnnotationOutput {
     pub content_length: Option<i64> = .None
     /// The entity tag of the annotation.
     @aws.Http(header: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The CRC32 checksum of the annotation payload.
     @aws.Http(header: "x-amz-checksum-crc32")
     pub checksum_crc32: Option<str> = .None
     /// The CRC32C checksum of the annotation payload.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The CRC64NVME checksum of the annotation payload.
     @aws.Http(header: "x-amz-checksum-crc64nvme")
     pub checksum_crc64_nvme: Option<str> = .None
@@ -3028,7 +3028,7 @@ pub struct GetObjectAttributesOutput {
     /// An ETag is an opaque identifier assigned by a web server to a specific version of a resource
     /// found at a URL.
     @aws.Http(body: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The checksum or digest of the object.
     @aws.Http(body: "Checksum")
     pub checksum: Option<Checksum> = .None
@@ -3200,7 +3200,7 @@ pub struct GetObjectOutput {
     /// An entity tag (ETag) is an opaque identifier assigned by a web server to a specific version
     /// of a resource found at a URL.
     @aws.Http(header: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The Base64 encoded, 32-bit CRC32 checksum of the object. This checksum is only present if
     /// the checksum was uploaded with the object. For more information, see Checking object
     /// integrity in the Amazon S3 User Guide.
@@ -3210,7 +3210,7 @@ pub struct GetObjectOutput {
     /// the checksum was uploaded with the object. For more information, see Checking object
     /// integrity in the Amazon S3 User Guide.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the object. For more information, see
     /// Checking object integrity in the Amazon S3 User Guide.
     @aws.Http(header: "x-amz-checksum-crc64nvme")
@@ -3538,7 +3538,7 @@ pub struct GetPartOutput {
     pub content_length: Option<i64> = .None
     /// The entity tag of the part.
     @aws.Http(header: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The status of the multipart upload.
     @aws.Http(header: "x-amz-multipart-upload-status")
     pub multipart_upload_status: Option<MultipartUploadStatus> = .None
@@ -3551,7 +3551,7 @@ pub struct GetPartOutput {
     /// checksum was uploaded with the object. For more information, see Checking object integrity
     /// in the Amazon S3 User Guide.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the part. For more information, see
     /// Checking object integrity in the Amazon S3 User Guide.
     @aws.Http(header: "x-amz-checksum-crc64nvme")
@@ -3776,7 +3776,7 @@ pub struct HeadObjectOutput {
     /// part. For more information about how checksums are calculated with multipart uploads, see
     /// Checking object integrity in the Amazon S3 User Guide.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the object. For more information, see
     /// Checking object integrity in the Amazon S3 User Guide.
     @aws.Http(header: "x-amz-checksum-crc64nvme")
@@ -3827,7 +3827,7 @@ pub struct HeadObjectOutput {
     /// An entity tag (ETag) is an opaque identifier assigned by a web server to a specific version
     /// of a resource found at a URL.
     @aws.Http(header: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// This is set to the number of metadata entries not returned in x-amz-meta headers. This can
     /// happen if you create metadata using an API like SOAP that supports more flexible metadata
     /// than the REST API. For example, using SOAP, you can create metadata whose values are not
@@ -5421,14 +5421,14 @@ pub enum MetricsFilter {
     /// operator must have at least two predicates, and an object must match all of the predicates
     /// in order for the filter to apply.
     And(MetricsAndOperator),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for MetricsFilter {
-    fn default() -> MetricsFilter { .Unknown("") }
+    fn default() -> MetricsFilter { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Xml for MetricsFilter {
@@ -5438,7 +5438,7 @@ impl aws.Xml for MetricsFilter {
             .Tag(v) => aws.internal.put_xml<Tag>(mut w, "Tag", "", "", v),
             .AccessPointArn(v) => aws.internal.put_xml<str>(mut w, "AccessPointArn", "", "", v),
             .And(v) => aws.internal.put_xml<MetricsAndOperator>(mut w, "And", "", "", v),
-            .Unknown(name) => aws.internal.xml_unknown(mut w, "MetricsFilter", name),
+            .Unknown(member) => aws.internal.xml_unknown(mut w, "MetricsFilter", member.name),
         }
     }
 
@@ -5447,7 +5447,7 @@ impl aws.Xml for MetricsFilter {
         if aws.internal.get_xml_opt<Tag>(node, "Tag")? is .Some(m) { return .Tag(m) }
         if aws.internal.get_xml_opt<str>(node, "AccessPointArn")? is .Some(m) { return .AccessPointArn(m) }
         if aws.internal.get_xml_opt<MetricsAndOperator>(node, "And")? is .Some(m) { return .And(m) }
-        .Unknown(aws.internal.xml_union_child(node))
+        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
 }
 
@@ -5600,7 +5600,7 @@ pub struct Object {
     /// The entity tag is a hash of the object. The ETag reflects changes only to the contents of an
     /// object, not its metadata. The ETag may or may not be an MD5 digest of the object data.
     @aws.Xml(name: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The algorithm that was used to create a checksum of the object.
     @aws.Xml(name: "ChecksumAlgorithm", flattened: true)
     pub checksum_algorithm: Option<Vec<ChecksumAlgorithm>> = .None
@@ -5637,27 +5637,27 @@ pub enum ObjectEncryption {
     /// Specifies to update the object encryption type to server-side encryption with Key Management
     /// Service (KMS) keys (SSE-KMS).
     SSEKMS(SSEKMSEncryption),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for ObjectEncryption {
-    fn default() -> ObjectEncryption { .Unknown("") }
+    fn default() -> ObjectEncryption { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Xml for ObjectEncryption {
     fn to_xml(x: Self, mut w: aws.xml.Writer) {
         match x {
             .SSEKMS(v) => aws.internal.put_xml<SSEKMSEncryption>(mut w, "SSE-KMS", "", "", v),
-            .Unknown(name) => aws.internal.xml_unknown(mut w, "ObjectEncryption", name),
+            .Unknown(member) => aws.internal.xml_unknown(mut w, "ObjectEncryption", member.name),
         }
     }
 
     fn from_xml(node: aws.xml.Node) -> ObjectEncryption fails { aws.Error } {
         if aws.internal.get_xml_opt<SSEKMSEncryption>(node, "SSE-KMS")? is .Some(m) { return .SSEKMS(m) }
-        .Unknown(aws.internal.xml_union_child(node))
+        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
 }
 
@@ -5673,7 +5673,7 @@ pub struct ObjectIdentifier {
     /// An entity tag (ETag) is an identifier assigned by a web server to a specific version of a
     /// resource found at a URL. This header field makes the request method conditional on ETags.
     @aws.Xml(name: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// If present, the objects are deleted only if its modification times matches the provided
     /// Timestamp.
     @aws.Xml(name: "LastModifiedTime", time: "http-date")
@@ -5756,7 +5756,7 @@ pub struct ObjectPart {
     /// multipart upload request was created with the CRC32C checksum algorithm. For more
     /// information, see Checking object integrity in the Amazon S3 User Guide.
     @aws.Xml(name: "ChecksumCRC32C")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the part. This checksum is present if the
     /// multipart upload request was created with the CRC64NVME checksum algorithm, or if the object
     /// was uploaded without a checksum (and Amazon S3 added the default checksum, CRC64NVME, to the
@@ -5806,7 +5806,7 @@ pub struct ObjectPart {
 pub struct ObjectVersion {
     /// The entity tag is an MD5 hash of that version of the object.
     @aws.Xml(name: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The algorithm that was used to create a checksum of the object.
     @aws.Xml(name: "ChecksumAlgorithm", flattened: true)
     pub checksum_algorithm: Option<Vec<ChecksumAlgorithm>> = .None
@@ -5902,7 +5902,7 @@ pub struct Part {
     pub last_modified: Option<std.time.Timestamp> = .None
     /// Entity tag returned when the part was uploaded.
     @aws.Xml(name: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// Size in bytes of the uploaded part data.
     @aws.Xml(name: "Size")
     pub size: Option<i64> = .None
@@ -5915,7 +5915,7 @@ pub struct Part {
     /// object was uploaded with the CRC32C checksum algorithm. For more information, see Checking
     /// object integrity in the Amazon S3 User Guide.
     @aws.Xml(name: "ChecksumCRC32C")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the part. This checksum is present if the
     /// multipart upload request was created with the CRC64NVME checksum algorithm, or if the object
     /// was uploaded without a checksum (and Amazon S3 added the default checksum, CRC64NVME, to the
@@ -6637,13 +6637,13 @@ pub struct PutObjectAnnotationOutput {
     pub object_version_id: Option<str> = .None
     /// The entity tag of the annotation.
     @aws.Http(header: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The CRC32 checksum of the stored annotation.
     @aws.Http(header: "x-amz-checksum-crc32")
     pub checksum_crc32: Option<str> = .None
     /// The CRC32C checksum of the stored annotation.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The CRC64NVME checksum of the stored annotation.
     @aws.Http(header: "x-amz-checksum-crc64nvme")
     pub checksum_crc64_nvme: Option<str> = .None
@@ -6711,7 +6711,7 @@ pub struct PutObjectAnnotationRequest {
     pub checksum_crc32: Option<str> = .None
     /// Base64-encoded CRC32C checksum of the annotation payload.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// Base64-encoded CRC64NVME checksum of the annotation payload.
     @aws.Http(header: "x-amz-checksum-crc64nvme")
     pub checksum_crc64_nvme: Option<str> = .None
@@ -6838,7 +6838,7 @@ pub struct PutObjectOutput {
     pub expiration: Option<str> = .None
     /// Entity tag for the uploaded object.
     @aws.Http(header: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The Base64 encoded, 32-bit CRC32 checksum of the object. This checksum is only present if
     /// the checksum was uploaded with the object. When you use an API operation on an object that
     /// was uploaded using multipart uploads, this value may not be a direct checksum value of the
@@ -6854,7 +6854,7 @@ pub struct PutObjectOutput {
     /// part. For more information about how checksums are calculated with multipart uploads, see
     /// Checking object integrity in the Amazon S3 User Guide.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the object. This header is present if the
     /// object was uploaded with the CRC64NVME checksum algorithm, or if it was uploaded without a
     /// checksum (and Amazon S3 added the default checksum, CRC64NVME, to the uploaded object). For
@@ -7012,7 +7012,7 @@ pub struct PutObjectRequest {
     /// checksum of the object. For more information, see Checking object integrity in the Amazon S3
     /// User Guide.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// This header can be used as a data integrity check to verify that the data received is the
     /// same data that was originally sent. This header specifies the Base64 encoded, 64-bit
     /// CRC64NVME checksum of the object. The CRC64NVME checksum is always a full object checksum.
@@ -7858,18 +7858,18 @@ pub enum SelectObjectContentEventStream {
     Cont(ContinuationEvent),
     /// The End Event.
     End(EndEvent),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for SelectObjectContentEventStream {
-    fn default() -> SelectObjectContentEventStream { .Unknown("") }
+    fn default() -> SelectObjectContentEventStream { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventUnion for SelectObjectContentEventStream {
-    fn of_event(name: str, payload: [u8]) -> Option<SelectObjectContentEventStream> fails { aws.Error } {
+    fn from_event(name: str, payload: [u8]) -> Option<SelectObjectContentEventStream> fails { aws.Error } {
         match name {
             "Records" => .Some(.Records(RecordsEvent { payload: .Some(aws.Blob.from_bytes(payload)) })),
             "Stats" => .Some(.Stats(StatsEvent { details: .Some(aws.internal.event_xml<Stats>(payload)?) })),
@@ -8465,7 +8465,7 @@ pub struct UploadPartOutput {
     pub server_side_encryption: Option<ServerSideEncryption> = .None
     /// Entity tag for the uploaded object.
     @aws.Http(header: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The Base64 encoded, 32-bit CRC32 checksum of the part. This will only be present if the
     /// checksum was provided in the request. For more information, see Checking object integrity in
     /// the Amazon S3 User Guide.
@@ -8475,7 +8475,7 @@ pub struct UploadPartOutput {
     /// checksum was provided in the request. For more information, see Checking object integrity in
     /// the Amazon S3 User Guide.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// The Base64 encoded, 64-bit CRC64NVME checksum of the part. This will only be present if the
     /// checksum was provided in the request. For more information, see Checking object integrity in
     /// the Amazon S3 User Guide.
@@ -8575,7 +8575,7 @@ pub struct UploadPartRequest {
     /// checksum of the object. For more information, see Checking object integrity in the Amazon S3
     /// User Guide.
     @aws.Http(header: "x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// This header can be used as a data integrity check to verify that the data received is the
     /// same data that was originally sent. This header specifies the Base64 encoded, 64-bit
     /// CRC64NVME checksum of the part. For more information, see Checking object integrity in the
@@ -8767,7 +8767,7 @@ pub struct WriteGetObjectResponseRequest {
     /// checksum values only when the original GetObject request required checksum validation. For
     /// more information about checksums, see Checking object integrity in the Amazon S3 User Guide.
     @aws.Http(header: "x-amz-fwd-header-x-amz-checksum-crc32c")
-    pub checksum_crc32_c: Option<str> = .None
+    pub checksum_crc32c: Option<str> = .None
     /// This header can be used as a data integrity check to verify that the data received is the
     /// same data that was originally sent. This header specifies the Base64 encoded, 64-bit
     /// CRC64NVME checksum of the part. For more information, see Checking object integrity in the
@@ -8827,7 +8827,7 @@ pub struct WriteGetObjectResponseRequest {
     /// An opaque identifier assigned by a web server to a specific version of a resource found at a
     /// URL.
     @aws.Http(header: "x-amz-fwd-header-ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     /// The date and time at which the object is no longer cacheable.
     @aws.Http(header: "x-amz-fwd-header-Expires")
     pub expires: Option<str> = .None

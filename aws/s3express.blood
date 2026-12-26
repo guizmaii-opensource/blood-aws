@@ -5,9 +5,6 @@ namespace aws
 // (`CreateSession`), which answers with credentials of its own that hold for about five
 // minutes, and signs the calls to the bucket with those.
 
-/// The code of the error of a `CreateSession` whose answer holds no credentials.
-pub const S3EXPRESS_SESSION_FAILED: str = "S3ExpressSessionFailed"
-
 /// How long before the end of a session the next one is asked for, in nanoseconds: a minute,
 /// which is when aws-c-s3 starts to renew one. A call that is signed just before the end of
 /// its session would arrive after it.
@@ -24,10 +21,10 @@ priv const SESSIONS_MOST: u64 = 100
 /// an answer that refuses the session drops it. A call past that number is sent all the same.
 priv const BEGUN_MOST: u64 = 1024
 
-/// The credentials of a session of a directory bucket, on the request that is signed with
-/// them (`Request.session`). `aws.Call.S3Express` is what makes one, and `aws.Call.Live` what
-/// reads it: a program can hand one on with its request, and can neither write one nor read
-/// what it holds, which is a secret key. It is good for the bucket it was asked of only.
+/// Support. The credentials of a session of a directory bucket, on the request that is signed
+/// with them (`Request.session`). `aws.Call.S3Express` is what makes one, and `aws.Call.Live`
+/// what reads it: a program can hand one on with its request, and can neither write one nor
+/// read what it holds, which is a secret key. It is good for the bucket it was asked of only.
 pub struct S3ExpressSession {
     priv bucket: str
     priv creds: Credentials
@@ -45,7 +42,7 @@ priv fn with_session(req: Request, creds: Credentials) -> Request {
 priv fn session_of_other_bucket(req: Request) -> Error {
     Error {
         kind: .Config,
-        code: NO_S3EXPRESS_SESSION,
+        code: aws.error.NO_S3_EXPRESS_SESSION,
         message: "${req.api.sdk_id} ${req.operation} gives its endpoint rules a `Bucket` of their own (`Api.endpoint_params`) beside the bucket of the request, and goes to the former: it is not signed with a session, which is one of the bucket of the request",
     }
 }
@@ -57,7 +54,7 @@ priv fn session_keys(req: Request, session: S3ExpressSession) -> Credentials fai
     if session.bucket != req.bucket {
         fail Error {
             kind: .Config,
-            code: NO_S3EXPRESS_SESSION,
+            code: aws.error.NO_S3_EXPRESS_SESSION,
             message: "${req.api.sdk_id} ${req.operation} carries a session that is not one of its bucket (`Request.session`), and a call is signed with a session of its own bucket only",
         }
     }
@@ -214,7 +211,7 @@ priv fn answered_in_session(state: std.sync.Mutex<SessionState>, begun: std.sync
 }
 
 priv fn session_failed(req: Request, why: str) -> Error {
-    Error { kind: .Serialization, code: S3EXPRESS_SESSION_FAILED, message: "${req.api.sdk_id} CreateSession ${why}, and ${req.operation} on the directory bucket ${req.bucket} is signed with nothing else" }
+    Error { kind: .Serialization, code: aws.error.S3_EXPRESS_SESSION_FAILED, message: "${req.api.sdk_id} CreateSession ${why}, and ${req.operation} on the directory bucket ${req.bucket} is signed with nothing else" }
 }
 
 /// The failure of the call `req` whose `CreateSession` failed with `e`: the same failure, with
@@ -371,7 +368,7 @@ priv fn session_for(state: std.sync.Mutex<SessionState>, flights: std.sync.Singl
     let creds = match asked {
         .Ok(.Ok(creds)) => creds,
         .Ok(.Err(e)) => fail e,
-        .Err(_) => fail Error { kind: .Transport, code: "Cancelled", message: "${req.api.sdk_id} ${req.operation} was cancelled while the directory bucket ${req.bucket} was asked for a session" },
+        .Err(_) => fail Error { kind: .Transport, code: aws.error.CANCELLED, message: "${req.api.sdk_id} ${req.operation} was cancelled while the directory bucket ${req.bucket} was asked for a session" },
     }
     .Some(Given { creds, who, target })
 }

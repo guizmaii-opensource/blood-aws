@@ -1,3 +1,6 @@
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
+///
 /// The framing of an event stream (`application/vnd.amazon.eventstream`): what a service
 /// sends when an operation answers with events instead of one document. A body is a run of
 /// messages, each with headers of its own, a payload and two checksums:
@@ -382,14 +385,14 @@ pub fn Decoder.next(mut d: Decoder) -> Option<Message> fails { Bad } {
 
 /// What a response that is no sound event stream fails with.
 priv fn malformed(message: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedEvent", message: message.clone() }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_EVENT, message: message.clone() }
 }
 
 /// The messages of the body of a response, read as they arrive: what `aws.Events` reads its
 /// events from, and a way to the messages themselves for an answer no generated client reads.
 ///
 /// ```blood
-/// let messages = aws.eventstream.Reader.of(aws.Body.of(move resp))
+/// let messages = aws.eventstream.Reader.new(aws.Body.new(move resp))
 /// defer messages.close()
 /// loop {
 ///     let .Some(message) = messages.next()? else { break }
@@ -404,7 +407,7 @@ pub linear struct Reader {
 }
 
 /// The messages of `body`. Closing the reader closes the body.
-pub fn Reader.of(move body: aws.Body) -> Reader {
+pub fn Reader.new(move body: aws.Body) -> Reader {
     Reader { body, decoder: Decoder.new() }
 }
 

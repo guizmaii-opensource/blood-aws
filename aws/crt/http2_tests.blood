@@ -330,7 +330,7 @@ impl aws.EventInput for H2Talk {
 }
 
 impl aws.EventUnion for H2Talk {
-    fn of_event(name: str, payload: [u8]) -> Option<H2Talk> fails { aws.Error } {
+    fn from_event(name: str, payload: [u8]) -> Option<H2Talk> fails { aws.Error } {
         match name {
             "word" => .Some(H2Talk { word: .Some(aws.internal.event_json<H2Word>(payload)?) }),
             _ => .None,

@@ -1,0 +1,344 @@
+# The public surface the compatibility promise covers: see scripts/check-surface.sh, which
+# writes this file (--update) and which CI runs to compare it with the sources.
+const aws.AUTH_BEARER: str
+const aws.AUTH_NONE: str
+const aws.AUTH_SIGV4: str
+const aws.STREAMING_EVENTS: str
+const aws.STREAMING_UNSIGNED_TRAILER: str
+const aws.UNSIGNED_PAYLOAD: str
+const aws.VERSION: str
+const aws.error.BAD_WAITER: str = "BadWaiter" diagnostic
+const aws.error.CANCELLED: str = "Cancelled" stable
+const aws.error.CHECKSUM_MISMATCH: str = "ChecksumMismatch" stable
+const aws.error.CONCURRENT_WRITE: str = "ConcurrentWrite" diagnostic
+const aws.error.CONNECTION_ERROR: str = "ConnectionError" stable
+const aws.error.CREDENTIALS_CHANGED: str = "CredentialsChanged" stable
+const aws.error.ENDPOINT_DISCOVERY_FAILED: str = "EndpointDiscoveryFailed" diagnostic
+const aws.error.ENDPOINT_DISCOVERY_REQUIRED: str = "EndpointDiscoveryRequired" diagnostic
+const aws.error.FILE_ERROR: str = "FileError" diagnostic
+const aws.error.INCOMPLETE_BODY: str = "IncompleteBody" diagnostic
+const aws.error.INVALID_ACCOUNT_ID_ENDPOINT_MODE: str = "InvalidAccountIdEndpointMode" diagnostic
+const aws.error.INVALID_BUCKET_REGION: str = "InvalidBucketRegion" diagnostic
+const aws.error.INVALID_CHECKSUM_SETTING: str = "InvalidChecksumSetting" diagnostic
+const aws.error.INVALID_CREDENTIALS: str = "InvalidCredentials" diagnostic
+const aws.error.INVALID_ENDPOINT: str = "InvalidEndpoint" diagnostic
+const aws.error.INVALID_ENDPOINT_DISCOVERY: str = "InvalidEndpointDiscovery" diagnostic
+const aws.error.INVALID_ENDPOINT_RULES: str = "InvalidEndpointRules" diagnostic
+const aws.error.INVALID_HEADER: str = "InvalidHeader" diagnostic
+const aws.error.INVALID_INPUT: str = "InvalidInput" diagnostic
+const aws.error.INVALID_OPTIONS: str = "InvalidOptions" diagnostic
+const aws.error.INVALID_REGION: str = "InvalidRegion" diagnostic
+const aws.error.INVALID_REGIONAL_ENDPOINTS: str = "InvalidRegionalEndpoints" diagnostic
+const aws.error.INVALID_REQUEST: str = "InvalidRequest" diagnostic
+const aws.error.MALFORMED_EVENT: str = "MalformedEvent" diagnostic
+const aws.error.MALFORMED_RESPONSE: str = "MalformedResponse" diagnostic
+const aws.error.NOT_A_REGULAR_FILE: str = "NotARegularFile" diagnostic
+const aws.error.NOT_PROVIDED: str = "NotProvided" stable
+const aws.error.NO_CONTENT_LENGTH: str = "NoContentLength" diagnostic
+const aws.error.NO_CREDENTIALS: str = "NoCredentials" stable
+const aws.error.NO_ENDPOINT: str = "NoEndpoint" diagnostic
+const aws.error.NO_ENDPOINT_DISCOVERY: str = "NoEndpointDiscovery" diagnostic
+const aws.error.NO_ETAG: str = "NoETag" diagnostic
+const aws.error.NO_EVENT_SIGNING: str = "NoEventSigning" diagnostic
+const aws.error.NO_EVENT_STREAMS: str = "NoEventStreams" diagnostic
+const aws.error.NO_PRESIGNING: str = "NoPresigning" diagnostic
+const aws.error.NO_RANDOM_BYTES: str = "NoRandomBytes" diagnostic
+const aws.error.NO_REGION: str = "NoRegion" stable
+const aws.error.NO_S3_EXPRESS_SESSION: str = "NoS3ExpressSession" diagnostic
+const aws.error.NO_SESSION_SIGNING: str = "NoSessionSigning" diagnostic
+const aws.error.NO_SIGV4A: str = "NoSigV4A" diagnostic
+const aws.error.NO_TOKEN: str = "NoToken" stable
+const aws.error.NO_UPLOADS: str = "NoUploads" diagnostic
+const aws.error.NO_UPLOAD_ID: str = "NoUploadId" diagnostic
+const aws.error.OBJECT_TOO_LARGE: str = "ObjectTooLarge" diagnostic
+const aws.error.OFFLINE: str = "Offline" stable
+const aws.error.PARTS_LOST: str = "PartsLost" diagnostic
+const aws.error.RANGE_MISMATCH: str = "RangeMismatch" diagnostic
+const aws.error.RESPONSE_CLOSED: str = "ResponseClosed" diagnostic
+const aws.error.RESPONSE_TOO_LARGE: str = "ResponseTooLarge" stable
+const aws.error.RUNTIME_CLOSED: str = "RuntimeClosed" diagnostic
+const aws.error.RUNTIME_START_FAILED: str = "RuntimeStartFailed" diagnostic
+const aws.error.S3_EXPRESS_SESSION_FAILED: str = "S3ExpressSessionFailed" diagnostic
+const aws.error.SIGNING_FAILED: str = "SigningFailed" diagnostic
+const aws.error.STREAM_ENDED: str = "StreamEnded" stable
+const aws.error.TIMEOUT: str = "Timeout" stable
+const aws.error.TOO_MANY_PARTS: str = "TooManyParts" diagnostic
+const aws.error.TRANSPORT_FAILED: str = "TransportFailed" diagnostic
+const aws.error.UNSUPPORTED_AUTH: str = "UnsupportedAuth" diagnostic
+const aws.error.UPLOAD_CLOSED: str = "UploadClosed" diagnostic
+const aws.error.UPLOAD_CUT: str = "UploadCut" stable
+const aws.error.WAITER_FAILED: str = "WaiterFailed" stable
+const aws.error.WAITER_TIMEOUT: str = "WaiterTimeout" stable
+const aws.s3transfer.MAX_PARTS: u64
+const aws.s3transfer.MAX_PART_SIZE: u64
+const aws.s3transfer.MIN_PART_SIZE: u64
+enum aws.AccountIdEndpointMode
+enum aws.Checksums
+enum aws.EndpointDiscovery
+enum aws.ErrorKind
+enum aws.RegionalEndpoints
+enum aws.S3AddressingStyle
+enum aws.s3transfer.ObjectChecksum
+enum aws.s3transfer.UploadAnswer
+extern service aws.crt.Native
+field aws.Blob.bytes: Vec<u8>
+field aws.Config.account_id_endpoint_mode: AccountIdEndpointMode = ..
+field aws.Config.app_id: str = ..
+field aws.Config.endpoint_discovery: EndpointDiscovery = ..
+field aws.Config.endpoint_url: str = ..
+field aws.Config.region_name: str
+field aws.Config.request_checksums: Checksums = ..
+field aws.Config.response_checksums: Checksums = ..
+field aws.Config.s3_accelerate: bool = ..
+field aws.Config.s3_addressing_style: S3AddressingStyle = ..
+field aws.Config.s3_disable_express_session_auth: bool = ..
+field aws.Config.s3_disable_multiregion_access_points: bool = ..
+field aws.Config.s3_us_east_1_regional_endpoint: RegionalEndpoints = ..
+field aws.Config.s3_use_arn_region: Option<bool> = ..
+field aws.Config.sigv4a_signing_region_set: str = ..
+field aws.Config.sts_regional_endpoints: RegionalEndpoints = ..
+field aws.Config.use_dual_stack: bool = ..
+field aws.Config.use_fips: bool = ..
+field aws.Credentials.access_key_id: str
+field aws.Credentials.account_id: str = ..
+field aws.Credentials.secret_access_key: str
+field aws.Credentials.session_token: str = ..
+field aws.Error.body: Vec<u8> = ..
+field aws.Error.code: str
+field aws.Error.headers: Vec<Header> = ..
+field aws.Error.kind: ErrorKind
+field aws.Error.message: str
+field aws.Error.request_id: str = ..
+field aws.Error.retryable: bool = ..
+field aws.Error.status: u16 = ..
+field aws.Events.output: O
+field aws.Header.name: str
+field aws.Header.value: str
+field aws.HttpRequest.body: Vec<u8> = ..
+field aws.HttpRequest.headers: Vec<Header> = ..
+field aws.HttpRequest.http2: bool = ..
+field aws.HttpRequest.method: str
+field aws.HttpRequest.payload: str = ..
+field aws.HttpRequest.streamed: bool = ..
+field aws.HttpRequest.url: str
+field aws.HttpResponse.body: Vec<u8> = ..
+field aws.HttpResponse.headers: Vec<Header> = ..
+field aws.HttpResponse.status: u16
+field aws.HttpResponse.stream: u64 = ..
+field aws.Pages.done: bool = ..
+field aws.Pages.input: I
+field aws.Presigned.headers: Vec<Header> = ..
+field aws.Presigned.method: str
+field aws.Presigned.url: str
+field aws.Request.address: DiscoveredAddress = ..
+field aws.Request.api: Api
+field aws.Request.body: Vec<u8>
+field aws.Request.bucket: str = ..
+field aws.Request.bucket_region: Option<BucketRegion> = ..
+field aws.Request.checksum_algorithm: str = ..
+field aws.Request.checksum_answers: str = ..
+field aws.Request.checksum_mode: str = ..
+field aws.Request.checksum_required: bool = ..
+field aws.Request.copy: Option<PresignedCopy> = ..
+field aws.Request.headers: Vec<Header>
+field aws.Request.host_prefix: str = ..
+field aws.Request.http2: bool = ..
+field aws.Request.late_errors: bool = ..
+field aws.Request.method: str
+field aws.Request.operation: str
+field aws.Request.path: str
+field aws.Request.payload: str = ..
+field aws.Request.session: Option<S3ExpressSession> = ..
+field aws.Request.streamed: bool = ..
+field aws.RetryPolicy.base_delay_ms: u64 = ..
+field aws.RetryPolicy.max_attempts: u32 = ..
+field aws.RetryPolicy.max_delay_ms: u64 = ..
+field aws.RetryPolicy.quota: u64 = ..
+field aws.Streamed.body: Body
+field aws.Streamed.output: O
+field aws.UnknownMember.name: str = ..
+field aws.UploadOptions.length: Option<u64> = ..
+field aws.UploadOptions.sha256: str = ..
+field aws.WaitOptions.max_delay_s: Option<u64> = ..
+field aws.WaitOptions.max_wait_s: u64
+field aws.WaitOptions.min_delay_s: Option<u64> = ..
+field aws.crt.Options.ca_file: str = ..
+field aws.crt.Options.connect_timeout_ms: u32 = ..
+field aws.crt.Options.credentials_timeout_ms: u64 = ..
+field aws.crt.Options.max_connections: u32 = ..
+field aws.crt.Options.proxy_from_env: bool = ..
+field aws.crt.Options.request_timeout_ms: u64 = ..
+field aws.s3transfer.DownloadOptions.concurrency: u64 = ..
+field aws.s3transfer.DownloadOptions.range_size: u64 = ..
+field aws.s3transfer.DownloadOptions.verify: bool = ..
+field aws.s3transfer.Downloaded.checked: Option<aws.s3.ChecksumAlgorithm> = ..
+field aws.s3transfer.Downloaded.etag: str = ..
+field aws.s3transfer.Downloaded.head: aws.s3.HeadObjectOutput
+field aws.s3transfer.Downloaded.requests: u64 = ..
+field aws.s3transfer.Downloaded.size: u64 = ..
+field aws.s3transfer.UploadOptions.checksum: ObjectChecksum = ..
+field aws.s3transfer.UploadOptions.concurrency: u64 = ..
+field aws.s3transfer.UploadOptions.multipart_threshold: u64 = ..
+field aws.s3transfer.UploadOptions.part_size: u64 = ..
+field aws.s3transfer.Uploaded.answer: UploadAnswer
+field aws.s3transfer.Uploaded.etag: Option<str> = ..
+field aws.s3transfer.Uploaded.parts: u64 = ..
+field aws.s3transfer.Uploaded.size: u64 = ..
+field aws.s3transfer.Uploaded.version_id: Option<str> = ..
+fn aws.AccountIdEndpointMode.text(mode: AccountIdEndpointMode) -> str
+fn aws.Blob.from_bytes(bytes: [u8]) -> Blob
+fn aws.Blob.from_text(text: str) -> Blob
+fn aws.Blob.to_text(b: Blob) -> str fails { std.Malformed }
+fn aws.Body.close(move b: Body) needs { Call }
+fn aws.Body.from_bytes(bytes: [u8]) -> Body
+fn aws.Body.next(mut b: Body) -> Option<Vec<u8>> needs { Call } fails { Error }
+fn aws.Body.read(mut b: Body, most: u64) -> Option<Vec<u8>> needs { Call } fails { Error }
+fn aws.Body.rest(move b: Body) -> Vec<u8> needs { Call } fails { Error }
+fn aws.Body.rest_within(move b: Body, most: u64) -> Vec<u8> needs { Call } fails { Error }
+fn aws.Config.from_env() -> Config needs { std.sys.Env } fails { Error }
+fn aws.Credentials.from_env() -> Credentials needs { std.sys.Env } fails { Error }
+fn aws.Duplex.answer<I, O: RestOutput, E>(mut d: Duplex<I, O, E>) -> Events<O, E> needs { Call } fails { Error }
+fn aws.Duplex.close<I, O, E>(move d: Duplex<I, O, E>) needs { Call }
+fn aws.Duplex.end<I, O, E>(mut d: Duplex<I, O, E>) needs { Call } fails { Error }
+fn aws.Duplex.from_events<I, O, E>(move output: O, move events: Vec<E>) -> Duplex<I, O, E>
+fn aws.Duplex.send<I: EventInput, O, E>(mut d: Duplex<I, O, E>, event: I) needs { Call } fails { Error }
+fn aws.Duplex.sent<I, O, E>(d: Duplex<I, O, E>) -> u64
+fn aws.Error.describe(e: Error) -> str
+fn aws.Error.is(e: Error, code: str) -> bool
+fn aws.ErrorKind.name(k: ErrorKind) -> str
+fn aws.Events.close<O, E>(move ev: Events<O, E>) needs { Call }
+fn aws.Events.from_events<O, E>(move output: O, move events: Vec<E>) -> Events<O, E>
+fn aws.Events.next<O, E: EventUnion>(mut ev: Events<O, E>) -> Option<E> needs { Call } fails { Error }
+fn aws.Events.rest<O, E: EventUnion>(move ev: Events<O, E>) -> Vec<E> needs { Call } fails { Error }
+fn aws.HttpRequest.header(r: HttpRequest, name: str) -> Option<str>
+fn aws.HttpResponse.header(r: HttpResponse, name: str) -> Option<str>
+fn aws.HttpResponse.text(r: HttpResponse) -> str
+fn aws.Pages.new<I>(move input: I) -> Pages<I>
+fn aws.Streamed.close<O>(move s: Streamed<O>) needs { Call }
+fn aws.Streamed.new<O>(move output: O, move body: Body) -> Streamed<O>
+fn aws.Streamed.next<O>(mut s: Streamed<O>) -> Option<Vec<u8>> needs { Call } fails { Error }
+fn aws.Streamed.read<O>(mut s: Streamed<O>, most: u64) -> Option<Vec<u8>> needs { Call } fails { Error }
+fn aws.Streamed.rest<O>(move s: Streamed<O>) -> Vec<u8> needs { Call } fails { Error }
+fn aws.UnknownMember.is_unset(m: UnknownMember) -> bool
+fn aws.Upload.close<O>(move u: Upload<O>) needs { Call }
+fn aws.Upload.finish<O: RestOutput>(mut u: Upload<O>) -> O needs { Call } fails { Error }
+fn aws.Upload.write<O>(mut u: Upload<O>, piece: [u8]) needs { Call } fails { Error }
+fn aws.Upload.written<O>(u: Upload<O>) -> u64
+fn aws.bearer_token_from_env(signing_name: str) -> str needs { std.sys.Env } fails { Error }
+fn aws.crt.Options.from_env() -> Options needs { std.sys.Env }
+fn aws.epoch_seconds(t: std.time.Timestamp) -> i64
+fn aws.find_header(headers: Vec<Header>, name: str) -> Option<str>
+fn aws.from_epoch_seconds(seconds: i64) -> std.time.Timestamp
+fn aws.is_far_future(t: std.time.Timestamp) -> bool
+fn aws.is_far_past(t: std.time.Timestamp) -> bool
+fn aws.s3transfer.download(input: aws.s3.GetObjectRequest, options: DownloadOptions, sink: [u8] -> Result<(), aws.Error>) -> Downloaded needs { aws.s3.S3, std.tasks.Tasks } fails { aws.Error }
+fn aws.s3transfer.download_bytes(input: aws.s3.GetObjectRequest, options: DownloadOptions) -> (Vec<u8>, Downloaded) needs { aws.s3.S3, std.tasks.Tasks } fails { aws.Error }
+fn aws.s3transfer.download_file(input: aws.s3.GetObjectRequest, options: DownloadOptions, path: str) -> Downloaded needs { aws.s3.S3, std.tasks.Tasks, std.sys.Fs } fails { aws.Error }
+fn aws.s3transfer.part_size_for(length: u64, asked: u64) -> u64 fails { aws.Error }
+fn aws.s3transfer.upload(input: aws.s3.PutObjectRequest, options: UploadOptions, length: Option<u64>, next: u64 -> Result<Vec<u8>, aws.Error>) -> Uploaded needs { aws.s3.S3, std.tasks.Tasks } fails { aws.Error }
+fn aws.s3transfer.upload_bytes(input: aws.s3.PutObjectRequest, options: UploadOptions, body: [u8]) -> Uploaded needs { aws.s3.S3, std.tasks.Tasks } fails { aws.Error }
+fn aws.s3transfer.upload_file(input: aws.s3.PutObjectRequest, options: UploadOptions, path: str) -> Uploaded needs { aws.s3.S3, std.tasks.Tasks, std.sys.Fs } fails { aws.Error }
+layer aws.Call.Bearer(signing_name: str, token: str): Call needs { Call }
+layer aws.Call.Bearer.WithProvider(signing_name: str): Call needs { Call, TokenProvider }
+layer aws.Call.Discovery(config: Config): Call needs { Call, Signer, std.sys.Clock }
+layer aws.Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Random, std.sys.Clock }
+layer aws.Call.Logged: Call needs { Call, std.Log, std.sys.Clock }
+layer aws.Call.Offline: Call
+layer aws.Call.Retry(policy: RetryPolicy): Call needs { Call, std.sys.Clock, std.sys.Random }
+layer aws.Call.Retry.Adaptive(policy: RetryPolicy): Call needs { Call, std.sys.Clock, std.sys.Random }
+layer aws.Call.Retry.Simple(policy: RetryPolicy): Call needs { Call, std.sys.Clock }
+layer aws.Call.S3Express(config: Config): Call needs { Call, Signer, std.sys.Clock }
+layer aws.Call.S3Redirect(config: Config): Call needs { Call }
+layer aws.CredentialsProvider.Static(fixed: Credentials): CredentialsProvider
+layer aws.Signer.SigV4: Signer needs { CredentialsProvider, std.sys.Clock }
+layer aws.TokenProvider.Static(fixed: str): TokenProvider
+layer aws.crt.Live(options: Options): aws.Transport, aws.Signer, aws.CredentialsProvider, aws.TokenProvider needs { Native, std.sys.Clock, std.sys.Poll } fails { aws.Error }
+layer aws.crt.Live.WithProvider(options: Options): aws.Transport, aws.Signer needs { Native, aws.CredentialsProvider, std.sys.Clock, std.sys.Poll } fails { aws.Error }
+linear struct aws.Body
+linear struct aws.Duplex<I, O, E>
+linear struct aws.Events<O, E>
+linear struct aws.Streamed<O>
+linear struct aws.Upload<O>
+op aws.Call.answer(upload: u64) -> HttpResponse fails { Error } { .. }
+op aws.Call.begin(req: Request) -> u64 fails { Error } { .. }
+op aws.Call.begin_events(req: Request) -> EventsBegun fails { Error } { .. }
+op aws.Call.close(stream: u64) { .. }
+op aws.Call.end(upload: u64) fails { Error } { .. }
+op aws.Call.finish(upload: u64) -> HttpResponse fails { Error } { .. }
+op aws.Call.frame(chain: EventChain, message: Vec<u8>) -> EventFramed fails { Error } { .. }
+op aws.Call.presign(req: Request, expires_s: u64) -> Presigned fails { Error } { .. }
+op aws.Call.read(stream: u64, most: u64) -> Vec<u8> fails { Error } { .. }
+op aws.Call.send(req: Request) -> HttpResponse fails { Error }
+op aws.Call.streams() -> bool { .. }
+op aws.Call.token() -> str fails { Error }
+op aws.Call.uploads() -> bool { .. }
+op aws.Call.write(upload: u64, piece: Vec<u8>) -> bool fails { Error } { .. }
+op aws.CredentialsProvider.credentials() -> Credentials fails { Error }
+op aws.Signer.account_id() -> str fails { Error } { .. }
+op aws.Signer.key_id() -> str fails { Error } { .. }
+op aws.Signer.presign(req: HttpRequest, signing_region: str, signing_name: str, expires_s: u64) -> Presigned fails { Error } { .. }
+op aws.Signer.sign(req: HttpRequest, signing_region: str, signing_name: str) -> HttpRequest fails { Error }
+op aws.Signer.sign_event(prior: str, message: Vec<u8>, signing_region: str, signing_name: str, key_id: str) -> EventSigned fails { Error } { .. }
+op aws.Signer.sign_s3express(req: HttpRequest, signing_region: str, signing_name: str, session: Credentials) -> HttpRequest fails { Error } { .. }
+op aws.Signer.sign_v4a(req: HttpRequest, region_set: str, signing_name: str) -> HttpRequest fails { Error } { .. }
+op aws.TokenProvider.token() -> str fails { Error }
+op aws.Transport.answer(upload: u64) -> HttpResponse fails { Error } { .. }
+op aws.Transport.begin(req: HttpRequest) -> u64 fails { Error } { .. }
+op aws.Transport.close(stream: u64) { .. }
+op aws.Transport.end(upload: u64) fails { Error } { .. }
+op aws.Transport.finish(upload: u64) -> HttpResponse fails { Error } { .. }
+op aws.Transport.read(stream: u64, most: u64) -> Vec<u8> fails { Error } { .. }
+op aws.Transport.send(req: HttpRequest) -> HttpResponse fails { Error }
+op aws.Transport.streams() -> bool { .. }
+op aws.Transport.uploads() -> bool { .. }
+op aws.Transport.write(upload: u64, piece: Vec<u8>) -> bool fails { Error } { .. }
+service aws.Call
+service aws.CredentialsProvider
+service aws.Signer
+service aws.TokenProvider
+service aws.Transport
+struct aws.Blob
+struct aws.Config
+struct aws.Credentials
+struct aws.Error
+struct aws.Header
+struct aws.HttpRequest
+struct aws.HttpResponse
+struct aws.Pages<I>
+struct aws.Presigned
+struct aws.Request
+struct aws.RetryPolicy
+struct aws.UnknownMember
+struct aws.UploadOptions
+struct aws.WaitOptions
+struct aws.crt.Options
+struct aws.s3transfer.DownloadOptions
+struct aws.s3transfer.Downloaded
+struct aws.s3transfer.UploadOptions
+struct aws.s3transfer.Uploaded
+variant aws.AccountIdEndpointMode.Disabled
+variant aws.AccountIdEndpointMode.Preferred
+variant aws.AccountIdEndpointMode.Required
+variant aws.Checksums.WhenRequired
+variant aws.Checksums.WhenSupported
+variant aws.EndpointDiscovery.Auto
+variant aws.EndpointDiscovery.Disabled
+variant aws.EndpointDiscovery.Enabled
+variant aws.ErrorKind.Config
+variant aws.ErrorKind.Credentials
+variant aws.ErrorKind.Serialization
+variant aws.ErrorKind.Service
+variant aws.ErrorKind.Signing
+variant aws.ErrorKind.Transport
+variant aws.ErrorKind.Wait
+variant aws.RegionalEndpoints.Legacy
+variant aws.RegionalEndpoints.Regional
+variant aws.S3AddressingStyle.Auto
+variant aws.S3AddressingStyle.Path
+variant aws.S3AddressingStyle.Virtual
+variant aws.s3transfer.ObjectChecksum.Composite
+variant aws.s3transfer.ObjectChecksum.FullObject
+variant aws.s3transfer.ObjectChecksum.None
+variant aws.s3transfer.UploadAnswer.Found(aws.s3.HeadObjectOutput)
+variant aws.s3transfer.UploadAnswer.Multipart(aws.s3.CompleteMultipartUploadOutput)
+variant aws.s3transfer.UploadAnswer.Whole(aws.s3.PutObjectOutput)

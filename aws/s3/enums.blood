@@ -213,7 +213,7 @@ pub struct ChecksumAlgorithm {
 }
 
 pub const ChecksumAlgorithm.CRC32: ChecksumAlgorithm = ChecksumAlgorithm { value: "CRC32" }
-pub const ChecksumAlgorithm.CRC32_C: ChecksumAlgorithm = ChecksumAlgorithm { value: "CRC32C" }
+pub const ChecksumAlgorithm.CRC32C: ChecksumAlgorithm = ChecksumAlgorithm { value: "CRC32C" }
 pub const ChecksumAlgorithm.SHA1: ChecksumAlgorithm = ChecksumAlgorithm { value: "SHA1" }
 pub const ChecksumAlgorithm.SHA256: ChecksumAlgorithm = ChecksumAlgorithm { value: "SHA256" }
 pub const ChecksumAlgorithm.CRC64_NVME: ChecksumAlgorithm = ChecksumAlgorithm { value: "CRC64NVME" }
@@ -536,7 +536,7 @@ pub struct InventoryOptionalField {
 pub const InventoryOptionalField.SIZE: InventoryOptionalField = InventoryOptionalField { value: "Size" }
 pub const InventoryOptionalField.LAST_MODIFIED_DATE: InventoryOptionalField = InventoryOptionalField { value: "LastModifiedDate" }
 pub const InventoryOptionalField.STORAGE_CLASS: InventoryOptionalField = InventoryOptionalField { value: "StorageClass" }
-pub const InventoryOptionalField.E_TAG: InventoryOptionalField = InventoryOptionalField { value: "ETag" }
+pub const InventoryOptionalField.ETAG: InventoryOptionalField = InventoryOptionalField { value: "ETag" }
 pub const InventoryOptionalField.IS_MULTIPART_UPLOADED: InventoryOptionalField = InventoryOptionalField { value: "IsMultipartUploaded" }
 pub const InventoryOptionalField.REPLICATION_STATUS: InventoryOptionalField = InventoryOptionalField { value: "ReplicationStatus" }
 pub const InventoryOptionalField.ENCRYPTION_STATUS: InventoryOptionalField = InventoryOptionalField { value: "EncryptionStatus" }

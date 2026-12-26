@@ -58,7 +58,7 @@ test "DynamoDB list_tables pages hand the last name of one answer to the next re
     defer turns_over(move w)
     provide { TurnFake(w), aws.dynamodb.DynamoDb.Live } {
         let names: Vec<str> = []
-        let pages = aws.Pages.of(aws.dynamodb.ListTablesInput { limit: .Some(2) })
+        let pages = aws.Pages.new(aws.dynamodb.ListTablesInput { limit: .Some(2) })
         while aws.dynamodb.pages.list_tables(mut pages)? is .Some(page) {
             for name in page.table_names ?? [] {
                 names.push(name.clone())
@@ -85,7 +85,7 @@ test "DynamoDB scan and query pages hand over a key that is a map" {
     defer turns_over(move w)
     provide { TurnFake(w), aws.dynamodb.DynamoDb.Live } {
         let items: u64 = 0
-        let pages = aws.Pages.of(aws.dynamodb.ScanInput { table_name: "jobs" })
+        let pages = aws.Pages.new(aws.dynamodb.ScanInput { table_name: "jobs" })
         while aws.dynamodb.pages.scan(mut pages)? is .Some(page) {
             items += (page.items ?? []).len()
         }
@@ -105,19 +105,19 @@ test "DynamoDB scan and query pages hand over a key that is a map" {
     defer turns_over(move again)
     provide { TurnFake(again), aws.dynamodb.DynamoDb.Live } {
         let items: u64 = 0
-        let pages = aws.Pages.of(aws.dynamodb.QueryInput { table_name: "jobs", key_condition_expression: .Some("id = :id") })
+        let pages = aws.Pages.new(aws.dynamodb.QueryInput { table_name: "jobs", key_condition_expression: .Some("id = :id") })
         while aws.dynamodb.pages.query(mut pages)? is .Some(page) {
             items += (page.items ?? []).len()
         }
         assert items == 2
-        let none = aws.Pages.of(aws.dynamodb.QueryInput { table_name: "empty" })
+        let none = aws.Pages.new(aws.dynamodb.QueryInput { table_name: "empty" })
         assert aws.dynamodb.pages.query(mut none)? is .Some(_)
     }
     assert turns_sent(again).len() == 3
     let empty = turns([said(200, "{\"Items\":[],\"LastEvaluatedKey\":{}}")])
     defer turns_over(move empty)
     provide { TurnFake(empty), aws.dynamodb.DynamoDb.Live } {
-        let pages = aws.Pages.of(aws.dynamodb.ScanInput { table_name: "jobs" })
+        let pages = aws.Pages.new(aws.dynamodb.ScanInput { table_name: "jobs" })
         assert aws.dynamodb.pages.scan(mut pages)? is .Some(_)
         assert aws.dynamodb.pages.scan(mut pages)? is .None
     }
@@ -156,7 +156,7 @@ test "the DynamoDB waiter table_exists fails with an error it has no acceptor fo
     defer turns_over(move never)
     provide { std.sys.Clock.Test, TurnFake(never), aws.dynamodb.DynamoDb.Live } {
         let out = try aws.dynamodb.waiters.table_exists(aws.dynamodb.DescribeTableInput { table_name: "jobs" }, max_wait_s: 90)
-        assert out is .Err(e) && e.kind == .Wait && e.code == aws.WAITER_TIMEOUT
+        assert out is .Err(e) && e.kind == .Wait && e.code == aws.error.WAITER_TIMEOUT
         // The last try comes one shortest pause before the time is up, and nothing is slept after it.
         assert std.sys.Clock.Test.reading() == 70_000_000_000
     }
@@ -182,7 +182,7 @@ test "a DynamoDB waiter follows a path with a filter and a count" {
     defer turns_over(move w)
     provide { std.sys.Clock.Test, TurnFake(w), aws.dynamodb.DynamoDb.Live } {
         let out = try aws.dynamodb.waiters.kinesis_streaming_destination_active(aws.dynamodb.DescribeKinesisStreamingDestinationInput { table_name: "jobs" }, max_wait_s: 300)
-        assert out is .Err(e) && e.kind == .Wait && e.code == aws.WAITER_FAILED
+        assert out is .Err(e) && e.kind == .Wait && e.code == aws.error.WAITER_FAILED
     }
     assert turns_sent(w).len() == 2
     let active = turns([said(200, "{\"KinesisDataStreamDestinations\":[{\"DestinationStatus\":\"DISABLED\"},{\"DestinationStatus\":\"ACTIVE\"}]}")])
@@ -208,7 +208,7 @@ test "S3 list_objects_v2 pages follow the continuation token until IsTruncated i
     defer turns_over(move w)
     provide { TurnFake(w), aws.s3.S3.Live } {
         let keys: Vec<str> = []
-        let pages = aws.Pages.of(aws.s3.ListObjectsV2Request { bucket: "my-bucket", prefix: .Some("docs/"), max_keys: .Some(2) })
+        let pages = aws.Pages.new(aws.s3.ListObjectsV2Request { bucket: "my-bucket", prefix: .Some("docs/"), max_keys: .Some(2) })
         while aws.s3.pages.list_objects_v2(mut pages)? is .Some(page) {
             for object in page.contents ?? [] {
                 if object.key is .Some(key) { keys.push(key.clone()) }
@@ -239,7 +239,7 @@ test "S3 list_parts pages end where IsTruncated is false, though every answer na
     let asked: u64 = 0
     let seen: u64 = 0
     provide { TurnFake(w), aws.s3.S3.Live } {
-        let pages = aws.Pages.of(aws.s3.ListPartsRequest { bucket: "b", key: "k", upload_id: "u" })
+        let pages = aws.Pages.new(aws.s3.ListPartsRequest { bucket: "b", key: "k", upload_id: "u" })
         while aws.s3.pages.list_parts(mut pages)? is .Some(page) {
             asked += 1
             seen += (page.parts ?? []).len()
@@ -253,7 +253,7 @@ test "S3 list_parts pages end where IsTruncated is false, though every answer na
     let none = turns([parts_listed("", "0", "0", "false")])
     defer turns_over(move none)
     provide { TurnFake(none), aws.s3.S3.Live } {
-        let pages = aws.Pages.of(aws.s3.ListPartsRequest { bucket: "b", key: "k", upload_id: "u" })
+        let pages = aws.Pages.new(aws.s3.ListPartsRequest { bucket: "b", key: "k", upload_id: "u" })
         assert aws.s3.pages.list_parts(mut pages)? is .Some(_)
         assert aws.s3.pages.list_parts(mut pages)? is .None
     }
@@ -313,7 +313,7 @@ test "IAM list_users pages send the marker of one answer in the form of the next
     defer turns_over(move w)
     provide { TurnFake(w), aws.iam.Iam.Live } {
         let names: Vec<str> = []
-        let pages = aws.Pages.of(aws.iam.ListUsersRequest { path_prefix: .Some("/") })
+        let pages = aws.Pages.new(aws.iam.ListUsersRequest { path_prefix: .Some("/") })
         while aws.iam.pages.list_users(mut pages)? is .Some(page) {
             for user in page.users {
                 names.push(user.user_name.clone())
@@ -356,7 +356,7 @@ test "EC2 describe_instances pages and the waiter instance_running read an ec2Qu
     defer turns_over(move w)
     provide { TurnFake(w), aws.ec2.Ec2.Live } {
         let seen: u64 = 0
-        let pages = aws.Pages.of(aws.ec2.DescribeInstancesRequest { max_results: .Some(5) })
+        let pages = aws.Pages.new(aws.ec2.DescribeInstancesRequest { max_results: .Some(5) })
         while aws.ec2.pages.describe_instances(mut pages)? is .Some(page) {
             for reservation in page.reservations ?? [] {
                 seen += (reservation.instances ?? []).len()
@@ -384,14 +384,14 @@ test "EC2 describe_instances pages and the waiter instance_running read an ec2Qu
     defer turns_over(move leaving)
     provide { std.sys.Clock.Test, TurnFake(leaving), aws.ec2.Ec2.Live } {
         let out = try aws.ec2.waiters.instance_running(aws.ec2.DescribeInstancesRequest { instance_ids: .Some(["i-1"]) }, max_wait_s: 600)
-        assert out is .Err(e) && e.kind == .Wait && e.code == aws.WAITER_FAILED && e.message == "InstanceRunning: try 1 got an answer that says what is waited for will not come"
+        assert out is .Err(e) && e.kind == .Wait && e.code == aws.error.WAITER_FAILED && e.message == "InstanceRunning: try 1 got an answer that says what is waited for will not come"
     }
     // No reservation is no instance yet: with no time to wait, one try and no more.
     let empty = turns([instances([], "")])
     defer turns_over(move empty)
     provide { std.sys.Clock.Test, TurnFake(empty), aws.ec2.Ec2.Live } {
         let out = try aws.ec2.waiters.instance_exists(aws.ec2.DescribeInstancesRequest {}, max_wait_s: 0)
-        assert out is .Err(e) && e.kind == .Wait && e.code == aws.WAITER_TIMEOUT
+        assert out is .Err(e) && e.kind == .Wait && e.code == aws.error.WAITER_TIMEOUT
     }
     assert turns_sent(empty).len() == 1
 }

@@ -219,13 +219,13 @@ test "a retry layer above or beneath does not make a call go round" {
         "HEAD https://my-bucket.s3.us-west-2.amazonaws.com/k AKIDEXAMPLE/19700101/us-west-2/s3/aws4_request",
     ]
     // Above: the try that follows the 500 finds the region remembered.
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry.Simple(aws.RetryPolicy {}), aws.s3.S3.Live } {
         ExpressCtl.answers(script)
         assert head_outcome("k") == "ok"
         assert express_lines() == wanted
     }
     // Beneath: the call that is sent again is tried again there.
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.Retry(aws.RetryPolicy {}), aws.Call.S3Redirect(redirect_config()), aws.s3.S3.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.Retry.Simple(aws.RetryPolicy {}), aws.Call.S3Redirect(redirect_config()), aws.s3.S3.Live } {
         ExpressCtl.answers(script)
         assert head_outcome("k") == "ok"
         assert express_lines() == wanted
@@ -233,7 +233,7 @@ test "a retry layer above or beneath does not make a call go round" {
     // A bucket that every region sends on: two requests, with the strategies of the AWS
     // SDKs too, which try nothing again after a 301.
     let round: Vec<Result<aws.HttpResponse, aws.Error>> = [elsewhere(301, "us-west-2", permanent_redirect()), elsewhere(301, "eu-west-1", permanent_redirect())]
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry.Standard(aws.RetryStrategy {}), aws.s3.S3.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
         ExpressCtl.answers(round)
         assert head_outcome("k") == "PermanentRedirect"
         assert ExpressCtl.sent().len() == 2
@@ -566,7 +566,7 @@ test "a remembered region that is found wrong is dropped, and costs one request"
 }
 
 test "a retry layer above gets past a remembered region that does not answer" {
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry.Simple(aws.RetryPolicy {}), aws.s3.S3.Live } {
         learn_us_west_2(ELSEWHERE_BUCKET)?
         // Nobody answers in the region that is remembered. The try after it starts where the
         // settings say, and is told where the bucket is.
@@ -596,7 +596,7 @@ test "a question for the region that fails for now fails the call with its own e
         assert express_lines()[8] == "GET https://my-bucket.s3.us-west-2.amazonaws.com/k?tagging AKIDEXAMPLE/19700101/us-west-2/s3/aws4_request"
     }
     // A retry layer above tries the call again, and the question with it.
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry.Simple(aws.RetryPolicy {}), aws.s3.S3.Live } {
         ExpressCtl.answers([elsewhere(301, "", ""), slow_down.clone(), elsewhere(301, "", ""), elsewhere(301, "us-west-2", "")])
         assert head_outcome("k") == "ok"
         assert went_to(0) == [
@@ -608,13 +608,13 @@ test "a question for the region that fails for now fails the call with its own e
         ]
     }
     // The strategies of the AWS SDKs do the same.
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry.Standard(aws.RetryStrategy {}), aws.s3.S3.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.S3Redirect(redirect_config()), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
         ExpressCtl.answers([elsewhere(301, "", ""), slow_down.clone(), elsewhere(301, "", ""), elsewhere(301, "us-west-2", "")])
         assert head_outcome("k") == "ok"
         assert ExpressCtl.sent().len() == 5
     }
     // A retry layer beneath tries the question again by itself: the call is sent once.
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.Retry(aws.RetryPolicy {}), aws.Call.S3Redirect(redirect_config()), aws.s3.S3.Live } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(redirect_config()), aws.Call.Retry.Simple(aws.RetryPolicy {}), aws.Call.S3Redirect(redirect_config()), aws.s3.S3.Live } {
         ExpressCtl.answers([elsewhere(301, "", ""), slow_down.clone(), elsewhere(301, "us-west-2", "")])
         assert head_outcome("k") == "ok"
         assert went_to(0) == [
@@ -647,10 +647,10 @@ test "a call of an Api that names another bucket to the endpoint rules is neithe
         other.endpoint_params = [aws.rules.Param { name: "Bucket", value: aws.rules.Value.Text { value: "victim--use1-az4--x-s3" } }]
         let twice = aws.Request { api: other.clone(), operation: "HeadObject", method: "HEAD", path: "/k", headers: [], body: [], bucket: EXPRESS_BUCKET }
         let refused = try aws.Call.send(twice)
-        assert refused is .Err(e) && e.kind == .Config && e.code == aws.NO_S3EXPRESS_SESSION
+        assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert refused is .Err(e) && e.message == "S3 HeadObject gives its endpoint rules a `Bucket` of their own (`Api.endpoint_params`) beside the bucket of the request, and goes to the former: it is not signed with a session, which is one of the bucket of the request"
         let url = try aws.Call.presign(twice, 60)
-        assert url is .Err(e) && e.code == aws.NO_S3EXPRESS_SESSION
+        assert url is .Err(e) && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert ExpressCtl.sent().is_empty()
     }
 }

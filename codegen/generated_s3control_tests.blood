@@ -62,7 +62,7 @@ priv fn west() -> aws.Config {
 }
 
 /// What `GetAccessPoint` for `name` in `account` came to under `config`.
-priv fn access_point_goes(config: aws.Config, account: str, name: str) -> str needs { std.sys.Random } {
+priv fn access_point_goes(config: aws.Config, account: str, name: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { ControlNet(w), aws.Call.Live(config), aws.s3control.S3Control.Live } {
@@ -72,7 +72,7 @@ priv fn access_point_goes(config: aws.Config, account: str, name: str) -> str ne
 }
 
 /// What `GetBucket` for `bucket` in `account` came to under `config`.
-priv fn control_bucket_goes(config: aws.Config, account: str, bucket: str) -> str needs { std.sys.Random } {
+priv fn control_bucket_goes(config: aws.Config, account: str, bucket: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { ControlNet(w), aws.Call.Live(config), aws.s3control.S3Control.Live } {
@@ -82,7 +82,7 @@ priv fn control_bucket_goes(config: aws.Config, account: str, bucket: str) -> st
 }
 
 /// What `ListRegionalBuckets` of `account`, on `outpost` where one is named, came to.
-priv fn regional_buckets_go(config: aws.Config, account: str, outpost: Option<str>) -> str needs { std.sys.Random } {
+priv fn regional_buckets_go(config: aws.Config, account: str, outpost: Option<str>) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { ControlNet(w), aws.Call.Live(config), aws.s3control.S3Control.Live } {
@@ -92,7 +92,7 @@ priv fn regional_buckets_go(config: aws.Config, account: str, outpost: Option<st
 }
 
 /// What `CreateBucket` of `mybucket`, on `outpost` where one is named, came to.
-priv fn control_bucket_made(config: aws.Config, outpost: Option<str>) -> str needs { std.sys.Random } {
+priv fn control_bucket_made(config: aws.Config, outpost: Option<str>) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { ControlNet(w), aws.Call.Live(config), aws.s3control.S3Control.Live } {
@@ -102,7 +102,7 @@ priv fn control_bucket_made(config: aws.Config, outpost: Option<str>) -> str nee
 }
 
 /// What `CreateAccessPoint` of `newap` on `bucket` in `account` came to.
-priv fn access_point_made(config: aws.Config, account: str, bucket: str) -> str needs { std.sys.Random } {
+priv fn access_point_made(config: aws.Config, account: str, bucket: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { ControlNet(w), aws.Call.Live(config), aws.s3control.S3Control.Live } {
@@ -112,7 +112,7 @@ priv fn access_point_made(config: aws.Config, account: str, bucket: str) -> str 
 }
 
 test "S3 Control is called at the endpoint of the account, which is also a header" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         // botocore sends each of these to the same address, with the same header.
         assert access_point_goes(west(), CONTROL_ACCOUNT, "myap") == "GET https://123456789012.s3-control.us-west-2.amazonaws.com/v20180820/accesspoint/myap for us-west-2/s3 account=123456789012 outpost=-"
         assert access_point_goes(aws.Config { region_name: "us-west-2", use_fips: true }, CONTROL_ACCOUNT, "myap") == "GET https://123456789012.s3-control-fips.us-west-2.amazonaws.com/v20180820/accesspoint/myap for us-west-2/s3 account=123456789012 outpost=-"
@@ -136,7 +136,7 @@ test "S3 Control is called at the endpoint of the account, which is also a heade
 }
 
 test "an access point on an outpost, named by its ARN, is called at the Outposts endpoint of the region" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let arn = outpost_access_point("us-west-2")
         // "Vanilla outposts without ARN region + access point ARN": the host, the name the
         // call is signed for, and the two headers, of which the rules give the outpost's. The
@@ -165,7 +165,7 @@ test "an access point on an outpost, named by its ARN, is called at the Outposts
 }
 
 test "a bucket on an outpost, named by its ARN, is called at the Outposts endpoint too" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let arn = outpost_bucket("us-west-2")
         // What botocore sends for the same input.
         assert control_bucket_goes(west(), CONTROL_ACCOUNT, arn) == "GET https://s3-outposts.us-west-2.amazonaws.com/v20180820/bucket/${in_path(arn)} for us-west-2/s3-outposts account=123456789012 outpost=op-01234567890123456"
@@ -190,7 +190,7 @@ test "a bucket on an outpost, named by its ARN, is called at the Outposts endpoi
 }
 
 test "an ARN in another region is followed only where the settings say so" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let on = aws.Config { region_name: "us-west-2", s3_use_arn_region: .Some(true) }
         let off = aws.Config { region_name: "us-west-2", s3_use_arn_region: .Some(false) }
         let point = outpost_access_point("us-east-1")
@@ -211,7 +211,7 @@ test "an ARN in another region is followed only where the settings say so" {
 }
 
 test "the operations that take an outpost by its id are called at the Outposts endpoint when one is named" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let outpost: Option<str> = .Some(CONTROL_OUTPOST)
         // What botocore sends; the model has the same hosts for the outpost `op-123`
         // ("ListRegionalBuckets + OutpostId = outposts endpoint", "ListRegionalBucket +
@@ -231,7 +231,7 @@ test "the operations that take an outpost by its id are called at the Outposts e
 }
 
 test "the account of an ARN and the account of the input are one, or the call is refused" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let point = outpost_access_point("us-west-2")
         let bucket = outpost_bucket("us-west-2")
         // "Account ID set inline and in ARN and they do not match": the rules refuse it.
@@ -248,7 +248,7 @@ test "the account of an ARN and the account of the input are one, or the call is
 }
 
 test "acceleration is no setting of S3 Control: its rules do not know it, and a call goes where it goes without it" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let accelerated = aws.Config { region_name: "us-west-2", s3_accelerate: true }
         // The rule set of S3 Control binds no built-in for acceleration.
         assert !std.text.contains(aws.s3control.endpoint_rules(), "Accelerate")

@@ -54,15 +54,15 @@ priv enum DxSaid {
     Line(DxLine),
     Detail(DxDetail),
     Stop(DxUnit),
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for DxSaid {
-    fn default() -> DxSaid { .Unknown("") }
+    fn default() -> DxSaid { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventUnion for DxSaid {
-    fn of_event(name: str, payload: [u8]) -> Option<DxSaid> fails { aws.Error } {
+    fn from_event(name: str, payload: [u8]) -> Option<DxSaid> fails { aws.Error } {
         match name {
             "note" => .Some(.Note(aws.internal.event_json<DxNote>(payload)?)),
             "AudioEvent" => .Some(.AudioEvent(DxAudio { chunk: .Some(aws.Blob.from_bytes(payload)) })),
@@ -88,7 +88,7 @@ impl aws.EventInput for DxSaid {
             .Line(e) => aws.eventstream.Message.event("line", "text/plain", aws.internal.sent_text_opt(e.text)),
             .Detail(e) => aws.eventstream.Message.event("detail", "application/json", aws.internal.sent_json_opt<DxTopic>(e.topic)?),
             .Stop(_) => aws.eventstream.Message.event("stop", "", []),
-            .Unknown(name) => fail aws.internal.unknown_event("DxSaid", name),
+            .Unknown(member) => fail aws.internal.unknown_event("DxSaid", member.name),
         }
     }
 }
@@ -113,7 +113,7 @@ priv shareable service DxJsonDemo {
 /// A fake of the client: it answers a call that goes both ways with events of its own.
 priv layer DxFake: DxRestDemo {
     fn talk(input: EvRestAsk) -> Duplex<DxSaid, EvRestStarted, EvFeed> fails { Error } {
-        Duplex.of_events(EvRestStarted { session: .Some(input.feed.clone()) }, [EvFeed.Tick(EvTick { n: .Some(5) })])
+        Duplex.from_events(EvRestStarted { session: .Some(input.feed.clone()) }, [EvFeed.Tick(EvTick { n: .Some(5) })])
     }
 }
 
@@ -137,10 +137,10 @@ priv fn dx_head(m: aws.eventstream.Message) -> str {
     "${m.text(":message-type") ?? "-"} ${m.text(":event-type") ?? "-"} ${m.text(":content-type") ?? "-"} ${m.headers.len()}"
 }
 
-/// `event` sent and read back: what `of_event` makes of the message `to_message` wrote.
+/// `event` sent and read back: what `from_event` makes of the message `to_message` wrote.
 priv fn dx_back(event: DxSaid) -> DxSaid fails { Error } {
     let m = dx_wired(event)?
-    let .Some(read) = DxSaid.of_event(m.text(":event-type") ?? "", m.payload)? else {
+    let .Some(read) = DxSaid.from_event(m.text(":event-type") ?? "", m.payload)? else {
         fail Error { kind: .Config, code: "Test", message: "no such event" }
     }
     read
@@ -190,15 +190,15 @@ test "what such a union writes is what it reads" {
 }
 
 test "a value with no member set is no event" {
-    let unset = try DxSaid.to_message(DxSaid.Unknown(""))
+    let unset = try DxSaid.to_message(DxSaid.Unknown(aws.UnknownMember { name: "" }))
     assert unset is .Err(e) && e.kind == .Config && e.code == "InvalidRequest" && e.message == "a value of the union `DxSaid` has no member set: there is nothing to send"
-    let unknown = try DxSaid.to_message(DxSaid.Unknown("shout"))
+    let unknown = try DxSaid.to_message(DxSaid.Unknown(aws.UnknownMember { name: "shout" }))
     assert unknown is .Err(e) && e.code == "InvalidRequest" && e.message == "the member `shout` of the union `DxSaid` is one this client does not know: it cannot be sent"
     // The call says so, and sends nothing.
     provide { DxFake, Call.Offline } {
         let call = DxRestDemo.talk(EvRestAsk { feed: "f" })?
         defer call.close()
-        let refused = try call.send(DxSaid.Unknown(""))
+        let refused = try call.send(DxSaid.Unknown(aws.UnknownMember { name: "" }))
         assert refused is .Err(e) && e.code == "InvalidRequest"
         assert call.sent() == 0
     }
@@ -283,7 +283,7 @@ test "the transport is asked for HTTP/2 by such an operation, and only by it" {
     let body = encoded(aws.eventstream.Message.event("initial-response", "application/json", std.bytes.of_str("{\"sessionId\":\"s-2\"}")))
     body.push_bytes(encoded(aws.eventstream.Message.event("done", "application/json", std.bytes.of_str("{}"))))
     let answer: Result<HttpResponse, Error> = .Ok(HttpResponse { status: 200, headers: [Header { name: "content-type", value: "application/vnd.amazon.eventstream" }], body: body.clone() })
-    provide { std.sys.Random.Fixed, Taped([answer.clone(), answer.clone()]), Call.Live(Config { region_name: "eu-west-1" }), DxJsonDemo.Live } {
+    provide { std.sys.Random.Fixed, Taped([answer.clone(), answer.clone()]), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1" }), DxJsonDemo.Live } {
         let first = DxJsonDemo.subscribe(EvAsk {})?
         defer first.close()
         assert first.output.session_id == .Some("s-2")

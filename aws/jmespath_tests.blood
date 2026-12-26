@@ -32,7 +32,7 @@ priv fn found(expression: str, doc: str) -> str {
     let .Ok(parsed) = e else { return "not read" }
     let json = try std.json.Value.parse(doc)
     let .Ok(value) = json else { return "not JSON" }
-    shown(search(parsed, Value.of_json(value)))
+    shown(search(parsed, Value.from_json(value)))
 }
 
 priv fn refusal(expression: str) -> str {

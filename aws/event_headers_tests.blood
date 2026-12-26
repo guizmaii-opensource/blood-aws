@@ -150,19 +150,19 @@ priv enum HxParts {
     Meta(HxMeta),
     Mark(HxMark),
     Note(HxNote),
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for HxParts {
-    fn default() -> HxParts { .Unknown("") }
+    fn default() -> HxParts { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventUnion for HxParts {
-    fn of_event(name: str, payload: [u8]) -> Option<HxParts> fails { aws.Error } {
-        HxParts.of_message(name, aws.eventstream.Message { payload: payload.to_vec() })?
+    fn from_event(name: str, payload: [u8]) -> Option<HxParts> fails { aws.Error } {
+        HxParts.from_message(name, aws.eventstream.Message { payload: payload.to_vec() })?
     }
 
-    fn of_message(name: str, message: aws.eventstream.Message) -> Option<HxParts> fails { aws.Error } {
+    fn from_message(name: str, message: aws.eventstream.Message) -> Option<HxParts> fails { aws.Error } {
         match name {
             "part" => .Some(.Part(HxPart {
                 bytes: .Some(aws.Blob.from_bytes(message.payload)),
@@ -229,7 +229,7 @@ impl aws.EventInput for HxParts {
                 message
             },
             .Note(e) => aws.eventstream.Message.event("note", "application/json", aws.internal.sent_json<HxNote>(e)?),
-            .Unknown(name) => fail aws.internal.unknown_event("HxParts", name),
+            .Unknown(member) => fail aws.internal.unknown_event("HxParts", member.name),
         }
     }
 }
@@ -274,11 +274,11 @@ priv fn hx_decoded(bytes: [u8]) -> aws.eventstream.Message fails { Error } {
     }
 }
 
-/// `event` sent and read back: what `of_message` makes of the message `to_message` wrote,
+/// `event` sent and read back: what `from_message` makes of the message `to_message` wrote,
 /// once it went over the wire.
 priv fn hx_back(event: HxParts) -> HxParts fails { Error } {
     let m = hx_decoded(hx_bytes(event)?)?
-    let .Some(read) = HxParts.of_message(m.text(":event-type") ?? "", m)? else { fail hx_test_error("no such event") }
+    let .Some(read) = HxParts.from_message(m.text(":event-type") ?? "", m)? else { fail hx_test_error("no such event") }
     read
 }
 
@@ -374,7 +374,7 @@ test "the members of an event that are headers go out as headers, each of the ty
 test "the members of an event that are headers are read from the headers of its message" {
     let wire = hx_wire(HX_FULL_WIRE)
     let m = hx_decoded(wire)?
-    let read = HxParts.of_message("part", m)?
+    let read = HxParts.from_message("part", m)?
     let .Some(.Part(p)) = read else { fail hx_test_error("no part") }
     assert p.bytes == .Some(Blob.from_text("abc"))
     assert p.data_type == .Some("UTF8") && p.final == .Some(true)
@@ -385,23 +385,23 @@ test "the members of an event that are headers are read from the headers of its 
 
     // A message without a header leaves its member unset, or at the zero of its type where
     // the event always has it.
-    let least = HxParts.of_message("part", hx_decoded(hx_wire(HX_LEAST_WIRE))?)?
+    let least = HxParts.from_message("part", hx_decoded(hx_wire(HX_LEAST_WIRE))?)?
     let .Some(.Part(l)) = least else { fail hx_test_error("no part") }
     assert l.final == .Some(false) && l.seq == 0 && l.kind.value == ""
     assert l.data_type == .None && l.tiny == .None && l.small == .None && l.count == .None && l.offset == .None
     assert l.digest == .None && l.at == .None && l.mode == .None
-    let bare = HxParts.of_message("part", aws.eventstream.Message.event("part", "application/octet-stream", []))?
+    let bare = HxParts.from_message("part", aws.eventstream.Message.event("part", "application/octet-stream", []))?
     let .Some(.Part(b)) = bare else { fail hx_test_error("no part") }
     assert b.final == .None && b.seq == 0 && b.kind.value == "" && b.data_type == .None
 
     // A payload alone is a message without headers.
-    let alone = HxParts.of_event("part", std.bytes.of_str("xyz"))?
+    let alone = HxParts.from_event("part", std.bytes.of_str("xyz"))?
     let .Some(.Part(a)) = alone else { fail hx_test_error("no part") }
     assert a.bytes == .Some(Blob.from_text("xyz")) && a.data_type == .None
 
     // Headers the event has no member for are passed over, the ones of the format included.
     let more = hx_part_message([hx_named("Later", aws.eventstream.Value.Int { value: 4 }), hx_named("DataType", aws.eventstream.Value.Text { value: "BINARY" })], "q")
-    let .Some(.Part(known)) = HxParts.of_message("part", more)? else { fail hx_test_error("no part") }
+    let .Some(.Part(known)) = HxParts.from_message("part", more)? else { fail hx_test_error("no part") }
     assert known.data_type == .Some("BINARY") && known.bytes == .Some(Blob.from_text("q"))
 }
 
@@ -426,7 +426,7 @@ test "what a union with headers writes is what it reads" {
     assert m.name == "a, \"b\" {c}" && m.size == .Some(3) && m.trace == .Some("t-1") && m.hops == 2
     // What the payload says of a member that is a header does not count: the header does.
     let said = aws.eventstream.Message.event("meta", "application/json", std.bytes.of_str("{\"Name\":\"n\",\"trace\":\"body\",\"Hops\":7}"))
-    let .Some(.Meta(quiet)) = HxParts.of_message("meta", said)? else { fail hx_test_error("no meta") }
+    let .Some(.Meta(quiet)) = HxParts.from_message("meta", said)? else { fail hx_test_error("no meta") }
     assert quiet.name == "n" && quiet.trace == .None && quiet.hops == 0
 
     // An event that is headers and nothing else: no payload, and nothing said of one.
@@ -439,12 +439,12 @@ test "what a union with headers writes is what it reads" {
     // An event without headers in such a union is read and written as in any other.
     let .Note(n) = hx_back(HxParts.Note(HxNote { text: .Some("hi") }))? else { fail hx_test_error("no note") }
     assert n.text == .Some("hi")
-    assert HxParts.of_message("later", aws.eventstream.Message.event("later", "", []))? is .None
+    assert HxParts.from_message("later", aws.eventstream.Message.event("later", "", []))? is .None
 }
 
 /// The failure of reading the event `part` whose message has the one header `h`.
 priv fn hx_refused(h: aws.eventstream.Header) -> str {
-    let read = try HxParts.of_message("part", hx_part_message([hx_named(h.name, h.value)], "x"))
+    let read = try HxParts.from_message("part", hx_part_message([hx_named(h.name, h.value)], "x"))
     match read {
         .Ok(_) => "read",
         .Err(e) => "${e.kind.name()} ${e.code}: ${e.message}",
@@ -469,7 +469,7 @@ test "a header of another type than its member is an event that cannot be read" 
     // Of two headers of one name the first is the member's, as it is for the headers that say
     // what a message is.
     let twice = hx_part_message([hx_named("DataType", text), hx_named("DataType", long)], "x")
-    let .Some(.Part(first)) = HxParts.of_message("part", twice)? else { fail hx_test_error("no part") }
+    let .Some(.Part(first)) = HxParts.from_message("part", twice)? else { fail hx_test_error("no part") }
     assert first.data_type == .Some("1")
 }
 
@@ -604,24 +604,24 @@ test "every type a header member can have is the header of its type, both ways" 
     assert hx_header(hx_named("h", EventHeader.to_header<aws.internal.WireEpoch>(aws.internal.WireEpoch { ns: 5_000_000_000 }))) == "h=time 5000"
 
     let time = aws.eventstream.Value.Timestamp { millis: 1500 }
-    assert EventHeader.of_header<bool>(aws.eventstream.Value.Bool { value: false }) == .Some(false)
-    assert EventHeader.of_header<i8>(aws.eventstream.Value.Byte { value: -7 }) == .Some(-7)
-    assert EventHeader.of_header<i16>(aws.eventstream.Value.Short { value: -7 }) == .Some(-7)
-    assert EventHeader.of_header<i32>(aws.eventstream.Value.Int { value: -7 }) == .Some(-7)
-    assert EventHeader.of_header<i64>(aws.eventstream.Value.Long { value: -7 }) == .Some(-7)
-    assert EventHeader.of_header<str>(aws.eventstream.Value.Text { value: "né" }) == .Some("né")
-    assert EventHeader.of_header<Blob>(aws.eventstream.Value.Bytes { value: [1, 2] }) == .Some(Blob { bytes: [1, 2] })
-    assert EventHeader.of_header<aws.internal.WireTime>(time) == .Some(aws.internal.WireTime { ns: 1_500_000_000 })
-    assert EventHeader.of_header<aws.internal.WireDateTime>(time) == .Some(aws.internal.WireDateTime { ns: 1_500_000_000 })
-    assert EventHeader.of_header<aws.internal.WireHttpDate>(time) == .Some(aws.internal.WireHttpDate { ns: 1_500_000_000 })
-    assert EventHeader.of_header<aws.internal.WireEpoch>(time) == .Some(aws.internal.WireEpoch { ns: 1_500_000_000 })
+    assert EventHeader.from_header<bool>(aws.eventstream.Value.Bool { value: false }) == .Some(false)
+    assert EventHeader.from_header<i8>(aws.eventstream.Value.Byte { value: -7 }) == .Some(-7)
+    assert EventHeader.from_header<i16>(aws.eventstream.Value.Short { value: -7 }) == .Some(-7)
+    assert EventHeader.from_header<i32>(aws.eventstream.Value.Int { value: -7 }) == .Some(-7)
+    assert EventHeader.from_header<i64>(aws.eventstream.Value.Long { value: -7 }) == .Some(-7)
+    assert EventHeader.from_header<str>(aws.eventstream.Value.Text { value: "né" }) == .Some("né")
+    assert EventHeader.from_header<Blob>(aws.eventstream.Value.Bytes { value: [1, 2] }) == .Some(Blob { bytes: [1, 2] })
+    assert EventHeader.from_header<aws.internal.WireTime>(time) == .Some(aws.internal.WireTime { ns: 1_500_000_000 })
+    assert EventHeader.from_header<aws.internal.WireDateTime>(time) == .Some(aws.internal.WireDateTime { ns: 1_500_000_000 })
+    assert EventHeader.from_header<aws.internal.WireHttpDate>(time) == .Some(aws.internal.WireHttpDate { ns: 1_500_000_000 })
+    assert EventHeader.from_header<aws.internal.WireEpoch>(time) == .Some(aws.internal.WireEpoch { ns: 1_500_000_000 })
     // No type reads the header of another: a number is not widened, and a text is no bytes.
-    assert EventHeader.of_header<i64>(aws.eventstream.Value.Int { value: 1 }) is .None
-    assert EventHeader.of_header<i32>(aws.eventstream.Value.Short { value: 1 }) is .None
-    assert EventHeader.of_header<Blob>(aws.eventstream.Value.Text { value: "x" }) is .None
-    assert EventHeader.of_header<str>(aws.eventstream.Value.Bytes { value: [120] }) is .None
-    assert EventHeader.of_header<aws.internal.WireTime>(aws.eventstream.Value.Long { value: 1 }) is .None
-    assert EventHeader.of_header<bool>(aws.eventstream.Value.Byte { value: 1 }) is .None
+    assert EventHeader.from_header<i64>(aws.eventstream.Value.Int { value: 1 }) is .None
+    assert EventHeader.from_header<i32>(aws.eventstream.Value.Short { value: 1 }) is .None
+    assert EventHeader.from_header<Blob>(aws.eventstream.Value.Text { value: "x" }) is .None
+    assert EventHeader.from_header<str>(aws.eventstream.Value.Bytes { value: [120] }) is .None
+    assert EventHeader.from_header<aws.internal.WireTime>(aws.eventstream.Value.Long { value: 1 }) is .None
+    assert EventHeader.from_header<bool>(aws.eventstream.Value.Byte { value: 1 }) is .None
 }
 
 test "a timestamp in a header is its milliseconds, the one before for an instant between two" {

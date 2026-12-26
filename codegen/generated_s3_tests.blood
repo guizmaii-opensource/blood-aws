@@ -34,7 +34,7 @@ test "S3 put_object sends the object as the body and its bucket apart from the p
             metadata: .Some(meta),
             storage_class: .Some(aws.s3.StorageClass.STANDARD_IA),
         })?
-        assert out.e_tag == .Some("\"1b2cf535f27731c974343645a3985328\"")
+        assert out.etag == .Some("\"1b2cf535f27731c974343645a3985328\"")
         assert out.version_id == .Some("3HL4kqtJlcpXroDTDmJ.rYqe.6k1e2e3")
         assert out.size == .None
     }
@@ -69,7 +69,7 @@ test "S3 get_object reads the object from the body and the rest from the headers
         assert out.content_length == .Some(10)
         assert out.content_type == .Some("text/plain")
         assert out.content_range == .Some("bytes 0-9/443")
-        assert out.e_tag == .Some("\"fba9dede5f27731c9771645a39863328\"")
+        assert out.etag == .Some("\"fba9dede5f27731c9771645a39863328\"")
         assert (out.last_modified ?? std.time.Timestamp { ns: 0 }).ns == 1_255_369_800_000_000_000
         assert out.delete_marker == .Some(false)
         assert out.tag_count == .Some(2)
@@ -135,7 +135,7 @@ test "S3 list_objects_v2 reads a page whose lists have no element around them" {
         let objects = page.contents ?? []
         assert objects.len() == 2
         assert objects[0].key == .Some("photos/a & b.jpg")
-        assert objects[0].e_tag == .Some("\"fba9dede5f27731c9771645a39863328\"")
+        assert objects[0].etag == .Some("\"fba9dede5f27731c9771645a39863328\"")
         assert objects[0].size == .Some(434234)
         assert objects[0].storage_class == .Some(aws.s3.ObjectStorageClass.STANDARD)
         assert (objects[0].last_modified ?? std.time.Timestamp { ns: 0 }).ns == 1_255_369_830_000_000_000
@@ -215,15 +215,15 @@ test "S3 complete_multipart_upload names its document after the member, not the 
             upload_id: "AAAsb2FkIElEIGZvciBlbHZpbmcncyWeeS1tb3ZpZS5tMnRzIRRwbG9hZA",
             multipart_upload: .Some(aws.s3.CompletedMultipartUpload {
                 parts: .Some([
-                    aws.s3.CompletedPart { part_number: .Some(1), e_tag: .Some("\"a54357aff0632cce46d942af68356b38\"") },
-                    aws.s3.CompletedPart { part_number: .Some(2), e_tag: .Some("\"0c78aef83f66abc1fa1e8477f296d394\"") },
+                    aws.s3.CompletedPart { part_number: .Some(1), etag: .Some("\"a54357aff0632cce46d942af68356b38\"") },
+                    aws.s3.CompletedPart { part_number: .Some(2), etag: .Some("\"0c78aef83f66abc1fa1e8477f296d394\"") },
                 ]),
             }),
         })?
         assert out.location == .Some("http://Example-Bucket.s3.eu-west-1.amazonaws.com/Example-Object")
         assert out.bucket == .Some("Example-Bucket")
         assert out.key == .Some("Example-Object")
-        assert out.e_tag == .Some("\"3858f62230ac3c915f300c664312c11f-9\"")
+        assert out.etag == .Some("\"3858f62230ac3c915f300c664312c11f-9\"")
         assert out.checksum_crc32 == .None
     }
     assert rest_sent(w) == [
@@ -285,7 +285,7 @@ test "S3 copy_object reads the document that is its one output member" {
             metadata_directive: .Some(aws.s3.MetadataDirective.COPY),
         })?
         let result = out.copy_object_result ?? aws.s3.CopyObjectResult {}
-        assert result.e_tag == .Some("\"9b2cf535f27731c974343645a3985328\"")
+        assert result.etag == .Some("\"9b2cf535f27731c974343645a3985328\"")
         assert (result.last_modified ?? std.time.Timestamp { ns: 0 }).ns == 1_255_369_830_000_000_000
         assert out.version_id == .None
     }
@@ -462,7 +462,7 @@ test "an S3 union is the element of the member that is set" {
         let refused = try aws.s3.S3.put_bucket_metrics_configuration(aws.s3.PutBucketMetricsConfigurationRequest {
             bucket: "my-bucket",
             id: "logs",
-            metrics_configuration: aws.s3.MetricsConfiguration { id: "logs", filter: .Some(.Unknown("Size")) },
+            metrics_configuration: aws.s3.MetricsConfiguration { id: "logs", filter: .Some(.Unknown(aws.UnknownMember { name: "Size" })) },
         })
         assert refused is .Err(e) && e.code == "InvalidRequest" && e.message == "the member `Size` of the union `MetricsFilter` is one this client does not know: it cannot be sent"
     }
@@ -478,7 +478,7 @@ test "S3 reads a union member it does not know as Unknown" {
     defer rest_hang_up(move w)
     provide { RestFake(w), aws.s3.S3.Live } {
         let out = aws.s3.S3.get_bucket_metrics_configuration(aws.s3.GetBucketMetricsConfigurationRequest { bucket: "my-bucket", id: "all" })?
-        assert out.metrics_configuration is .Some(read) && read.filter is .Some(.Unknown("Size"))
+        assert out.metrics_configuration is .Some(read) && read.filter is .Some(.Unknown(aws.UnknownMember { name: "Size" }))
     }
 }
 
@@ -572,7 +572,7 @@ test "S3 write_get_object_response forwards the transformed object and what S3 i
             body: .Some(aws.Blob.from_text("the object, transformed")),
             status_code: .Some(200),
             content_type: .Some("text/plain"),
-            e_tag: .Some("\"1b2cf535f27731c974343645a3985328\""),
+            etag: .Some("\"1b2cf535f27731c974343645a3985328\""),
             last_modified: .Some(aws.from_epoch_seconds(1_255_369_800)),
             metadata: .Some(meta),
             storage_class: .Some(aws.s3.StorageClass.STANDARD),

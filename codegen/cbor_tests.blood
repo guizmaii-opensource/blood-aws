@@ -294,14 +294,14 @@ pub enum Source {
     Url(str),
     Mirror(EntryRef),
     Nowhere(Unit),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for Source {
-    fn default() -> Source { .Unknown("") }
+    fn default() -> Source { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Cbor for Source {
@@ -310,7 +310,7 @@ impl aws.Cbor for Source {
             .Url(v) => aws.internal.put_cbor_one<str>(mut out, "Url", v),
             .Mirror(v) => aws.internal.put_cbor_one<EntryRef>(mut out, "Mirror", v),
             .Nowhere(v) => aws.internal.put_cbor_one<Unit>(mut out, "Nowhere", v),
-            .Unknown(name) => aws.internal.cbor_unknown(mut out, "Source", name),
+            .Unknown(member) => aws.internal.cbor_unknown(mut out, "Source", member.name),
         }
     }
 
@@ -318,7 +318,7 @@ impl aws.Cbor for Source {
         if aws.internal.get_cbor_opt<str>(v, "Url")? is .Some(m) { return .Url(m) }
         if aws.internal.get_cbor_opt<EntryRef>(v, "Mirror")? is .Some(m) { return .Mirror(m) }
         if aws.internal.get_cbor_opt<Unit>(v, "Nowhere")? is .Some(m) { return .Nowhere(m) }
-        .Unknown(aws.internal.cbor_union_key(v)?)
+        .Unknown(aws.UnknownMember { name: aws.internal.cbor_union_key(v)? })
     }
 }
 "#
@@ -348,10 +348,10 @@ test "an rpcv2Cbor client says the name its paths call the service by" {
     let p = cbor_plan()
     let derived = render_service_as(p, true)
     assert derived.contains("@derive(aws.Client)\n@aws.api(sdk_id: \"Ledger\", endpoint_prefix: \"ledger\", signing_name: \"ledger\", protocol: \"rpcv2Cbor\", target_prefix: \"LedgerService\", version: \"2021-01-01\")\npub shareable service Ledger {\n")
-    assert derived.contains("    @aws.op(name: \"PutEntry\", host_prefix: \"write.\", token: \"ClientToken\")\n    fn put_entry(input: PutEntryRequest) -> PutEntryResult fails { aws.Error }\n")
-    assert derived.contains("    @aws.op(name: \"GetEntry\")\n    fn get_entry(input: EntryRef) -> Entry fails { aws.Error }\n")
-    assert derived.contains("    @aws.op(name: \"Reset\")\n    fn reset() fails { aws.Error }\n")
-    assert derived.contains("    @aws.op(name: \"Watch\")\n    fn watch(input: EntryRef) -> aws.Events<WatchResult, Changes> fails { aws.Error }\n")
+    assert derived.contains("    @aws.op(name: \"PutEntry\", host_prefix: \"write.\", token: \"ClientToken\")\n    fn put_entry(input: PutEntryRequest) -> PutEntryResult fails { aws.Error } { fail aws.internal.not_provided(\"aws.ledger.Ledger.put_entry\") }\n")
+    assert derived.contains("    @aws.op(name: \"GetEntry\")\n    fn get_entry(input: EntryRef) -> Entry fails { aws.Error } { fail aws.internal.not_provided(\"aws.ledger.Ledger.get_entry\") }\n")
+    assert derived.contains("    @aws.op(name: \"Reset\")\n    fn reset() fails { aws.Error } { fail aws.internal.not_provided(\"aws.ledger.Ledger.reset\") }\n")
+    assert derived.contains("    @aws.op(name: \"Watch\")\n    fn watch(input: EntryRef) -> aws.Events<WatchResult, Changes> fails { aws.Error } { fail aws.internal.not_provided(\"aws.ledger.Ledger.watch\") }\n")
     assert !derived.contains("method:") && !derived.contains("uri:")
 
     // The client written out for a service too large to derive calls what the derive would.

@@ -140,7 +140,7 @@ test "an operation that is sent events while it answers with events is a call th
     ///
     /// Errors: `NoSuchRoom`, `Gone`.
     @aws.op(name: "Talk", method: "POST", uri: "/rooms/{Room}/talk")
-    fn talk(input: TalkRequest) -> aws.Duplex<Said, TalkResponse, Heard> fails { aws.Error }
+    fn talk(input: TalkRequest) -> aws.Duplex<Said, TalkResponse, Heard> fails { aws.Error } { fail aws.internal.not_provided("talk") }
 "#
     assert render_struct(the_struct(p, "TalkRequest")) == r#"@derive(aws.RestInput, Default)
 pub struct TalkRequest {
@@ -188,14 +188,14 @@ pub enum Said {
     Line(Line),
     Detail(Detail),
     Stop(Unit),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for Said {
-    fn default() -> Said { .Unknown("") }
+    fn default() -> Said { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventInput for Said {
@@ -207,7 +207,7 @@ impl aws.EventInput for Said {
             .Line(e) => aws.eventstream.Message.event("line", "text/plain", aws.internal.sent_text_opt(e.text)),
             .Detail(e) => aws.eventstream.Message.event("detail", "application/json", aws.internal.sent_json_opt<Topic>(e.topic)?),
             .Stop(_) => aws.eventstream.Message.event("stop", "", []),
-            .Unknown(name) => fail aws.internal.unknown_event("Said", name),
+            .Unknown(member) => fail aws.internal.unknown_event("Said", member.name),
         }
     }
 }
@@ -218,7 +218,7 @@ test "a union that is sent and read is written both ways" {
     let p = parley_planned(PARLEY_HEARD, "\"Heard\": {\"target\": \"com.example#Said\", \"traits\": {\"smithy.api#httpPayload\": {}}}")
     let talk = the_op(p, "Talk")
     assert talk.skipped == "" && talk.answer == "duplex" && talk.sends == "Said" && talk.events == "Said"
-    assert render_op(talk).ends_with("    fn talk(input: TalkRequest) -> aws.Duplex<Said, TalkResponse, Said> fails { aws.Error }\n")
+    assert render_op(talk).ends_with("    fn talk(input: TalkRequest) -> aws.Duplex<Said, TalkResponse, Said> fails { aws.Error } { fail aws.internal.not_provided(\"talk\") }\n")
     let said = the_struct(p, "Said")
     assert said.is_sent && said.is_events && said.events.len() == 6
     let text = render_struct(said)
@@ -277,7 +277,7 @@ test "an awsJson service that sends its events over HTTP/2 only is asked over HT
         let follow = the_op(p, "Follow")
         assert follow.skipped == "" && follow.answer == "events" && follow.events == "Posts" && follow.http2
         assert follow.input == "FollowRequest" && follow.output == "FollowResponse"
-        assert render_op(follow).ends_with("    /// The answer is a stream of events, an `aws.Events`: `next` hands them over one at a time, as\n    /// the service sends them, and the answer has to be closed. The service sends such a stream\n    /// over HTTP/2 only, and the call asks for it.\n    ///\n    /// Errors: `NoSuchTopic`, `SessionTimeout`, `Throttled`.\n    @aws.op(name: \"Follow\", token: \"ClientToken\", http2: true)\n    fn follow(input: FollowRequest) -> aws.Events<FollowResponse, Posts> fails { aws.Error }\n")
+        assert render_op(follow).ends_with("    /// The answer is a stream of events, an `aws.Events`: `next` hands them over one at a time, as\n    /// the service sends them, and the answer has to be closed. The service sends such a stream\n    /// over HTTP/2 only, and the call asks for it.\n    ///\n    /// Errors: `NoSuchTopic`, `SessionTimeout`, `Throttled`.\n    @aws.op(name: \"Follow\", token: \"ClientToken\", http2: true)\n    fn follow(input: FollowRequest) -> aws.Events<FollowResponse, Posts> fails { aws.Error } { fail aws.internal.not_provided(\"follow\") }\n")
         assert render_service_as(p, false).contains("        aws.internal.call_json_events_h2<FollowRequest, FollowResponse, Posts>(Feed.api(), \"Follow\", \"\", \"ClientToken\", input)?\n")
         // What is no stream is asked as before.
         assert !the_op(p, "Count").http2 && !render_op(the_op(p, "Count")).contains("http2")

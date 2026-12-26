@@ -399,28 +399,28 @@ namespace aws.depot
 @aws.api(sdk_id: "Depot", endpoint_prefix: "depot", signing_name: "depot", protocol: "restXml", version: "2022-02-02", xml_namespace: "https://depot.example.com/doc/2022-02-02/")
 pub shareable service Depot {
     @aws.op(name: "ChangeLabels", method: "POST", uri: "/{Depot}?labels")
-    fn change_labels(input: ChangeLabelsRequest) -> ChangeLabelsResponse fails { aws.Error }
+    fn change_labels(input: ChangeLabelsRequest) -> ChangeLabelsResponse fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.change_labels") }
 
     /// The answer comes whole, its payload in memory. `get_crate_stream` hands the payload over as
     /// it arrives.
     @aws.op(name: "GetCrate", method: "GET", uri: "/{Depot}/{Key+}")
-    fn get_crate(input: CrateRef) -> GetCrateOutput fails { aws.Error }
+    fn get_crate(input: CrateRef) -> GetCrateOutput fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.get_crate") }
 
     /// `get_crate` with its answer as it arrives, an `aws.Streamed`: the payload is read piece by
     /// piece and is not kept in memory, and `body` stays unset in the output. The answer has to be
     /// closed.
     @aws.op(name: "GetCrate", method: "GET", uri: "/{Depot}/{Key+}")
-    fn get_crate_stream(input: CrateRef) -> aws.Streamed<GetCrateOutput> fails { aws.Error }
+    fn get_crate_stream(input: CrateRef) -> aws.Streamed<GetCrateOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.get_crate_stream") }
 
     @aws.op(name: "GetPlace", method: "GET", uri: "/{Depot}?place")
-    fn get_place(input: DepotRef) -> GetPlaceOutput fails { aws.Error }
+    fn get_place(input: DepotRef) -> GetPlaceOutput fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.get_place") }
 
     @aws.op(name: "GetRules", method: "GET", uri: "/{Depot}?rules")
-    fn get_rules(input: DepotRef) -> GetRulesOutput fails { aws.Error }
+    fn get_rules(input: DepotRef) -> GetRulesOutput fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.get_rules") }
 
     /// The body goes whole, from memory. `put_crate_upload` takes it piece by piece.
     @aws.op(name: "PutCrate", method: "PUT", uri: "/{Depot}/{Key+}")
-    fn put_crate(input: PutCrateRequest) fails { aws.Error }
+    fn put_crate(input: PutCrateRequest) fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.put_crate") }
 
     /// `put_crate` with its body as it comes, an `aws.Upload`: the request goes out with what the
     /// input says, the bytes are written to the upload piece by piece and are not kept in memory,
@@ -428,22 +428,22 @@ pub shareable service Depot {
     /// closed. The service checks the body against the signature of the request, so
     /// `aws.UploadOptions.sha256` says the SHA-256 of the whole body before the first byte.
     @aws.op(name: "PutCrate", method: "PUT", uri: "/{Depot}/{Key+}")
-    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error }
+    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.put_crate_upload") }
 
     // skipped: PutIndex: its input member `Index` is a map in the body's root element whose entries have names of their own
 
     // skipped: PutMark: its input member `Mark` is an attribute of the body's root element
 
     @aws.op(name: "PutRules", method: "PUT", uri: "/{Depot}?rules", checksum: true)
-    fn put_rules(input: PutRulesRequest) fails { aws.Error }
+    fn put_rules(input: PutRulesRequest) fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.put_rules") }
 
     @aws.op(name: "Transform", method: "POST", uri: "/{Depot}?transform")
-    fn transform(input: DepotRef) fails { aws.Error }
+    fn transform(input: DepotRef) fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.transform") }
 
     /// The answer is a stream of events, an `aws.Events`: `next` hands them over one at a time, as
     /// the service sends them, and the answer has to be closed.
     @aws.op(name: "Watch", method: "GET", uri: "/{Depot}?watch")
-    fn watch(input: DepotRef) -> aws.Events<WatchOutput, Events> fails { aws.Error }
+    fn watch(input: DepotRef) -> aws.Events<WatchOutput, Events> fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.watch") }
 }
 "#
 }
@@ -507,18 +507,18 @@ pub enum Events {
     Records(Records),
     Stats(StatsEvent),
     End(End),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for Events {
-    fn default() -> Events { .Unknown("") }
+    fn default() -> Events { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventUnion for Events {
-    fn of_event(name: str, payload: [u8]) -> Option<Events> fails { aws.Error } {
+    fn from_event(name: str, payload: [u8]) -> Option<Events> fails { aws.Error } {
         match name {
             "Tick" => .Some(.Tick(aws.internal.event_xml<Tick>(payload)?)),
             "Records" => .Some(.Records(Records { payload: .Some(aws.Blob.from_bytes(payload)) })),
@@ -539,7 +539,7 @@ pub struct GetCrateOutput {
     @aws.Http(payload: "blob")
     pub body: Option<aws.Blob> = .None
     @aws.Http(header: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
 }
 
 @derive(aws.RestOutput, Default)
@@ -623,14 +623,14 @@ pub enum RuleFilter {
     Prefix(str),
     Label(Label),
     Everything(Unit),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for RuleFilter {
-    fn default() -> RuleFilter { .Unknown("") }
+    fn default() -> RuleFilter { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Xml for RuleFilter {
@@ -639,7 +639,7 @@ impl aws.Xml for RuleFilter {
             .Prefix(v) => aws.internal.put_xml<str>(mut w, "Prefix", "", "", v),
             .Label(v) => aws.internal.put_xml<Label>(mut w, "Label", "", "", v),
             .Everything(v) => aws.internal.put_xml<Unit>(mut w, "Everything", "", "", v),
-            .Unknown(name) => aws.internal.xml_unknown(mut w, "RuleFilter", name),
+            .Unknown(member) => aws.internal.xml_unknown(mut w, "RuleFilter", member.name),
         }
     }
 
@@ -647,7 +647,7 @@ impl aws.Xml for RuleFilter {
         if aws.internal.get_xml_opt<str>(node, "Prefix")? is .Some(m) { return .Prefix(m) }
         if aws.internal.get_xml_opt<Label>(node, "Label")? is .Some(m) { return .Label(m) }
         if aws.internal.get_xml_opt<Unit>(node, "Everything")? is .Some(m) { return .Everything(m) }
-        .Unknown(aws.internal.xml_union_child(node))
+        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
 }
 

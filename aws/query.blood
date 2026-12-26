@@ -1,3 +1,6 @@
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
+///
 /// The request bodies of the awsQuery and ec2Query protocols, which are forms: `key=value`
 /// pairs, where the key of a value says where it lies in the input
 /// (`Tags.member.1.Key=stage`). `Writer` collects the pairs, `aws.Query` is what a value
@@ -106,7 +109,7 @@ pub fn Writer.finish(move w: Writer) -> str {
 
 namespace aws
 
-/// What `@aws.Query(...)` may say.
+/// Support. What `@aws.Query(...)` may say.
 ///
 /// On a member, the part of the key that is its own: one that says nothing is called as its
 /// field is. On the structure, `text`.
@@ -165,6 +168,7 @@ pub struct QueryAttrs {
         aws.internal.WireDateTime, aws.internal.WireHttpDate, aws.internal.WireEpoch,
     ],
 )
+/// Support.
 pub trait Query {
     /// Writes `x` under `key`: one pair for a value that is one text, the pairs of its
     /// members for a structure. The key of an operation's input is empty.

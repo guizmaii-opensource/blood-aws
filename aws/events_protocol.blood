@@ -7,7 +7,7 @@ namespace aws.internal
 priv const EVENT_STREAM: str = "application/vnd.amazon.eventstream"
 
 priv fn bad_event(message: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedEvent", message: message.clone() }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_EVENT, message: message.clone() }
 }
 
 /// A structure that is the payload of an event of a JSON protocol. A payload with nothing in
@@ -113,7 +113,7 @@ pub fn sent_header_opt<T: aws.EventHeader>(mut m: aws.eventstream.Message, name:
 pub fn event_header<T: aws.EventHeader>(m: aws.eventstream.Message, name: str) -> Option<T> fails { aws.Error } {
     for h in m.headers {
         if h.name != name { continue }
-        let .Some(value) = aws.EventHeader.of_header<T>(h.value) else {
+        let .Some(value) = aws.EventHeader.from_header<T>(h.value) else {
             fail bad_event("its header `${name}` is ${header_kind(h.value)}, not ${aws.EventHeader.header_type<T>()}")
         }
         return .Some(value)
@@ -289,7 +289,7 @@ priv fn json_events<I: std.Json, O: std.Json, E: aws.EventUnion>(api: aws.Api, o
     let resp = aws.Call.send(req)?
     let status = resp.status
     let id = request_id(resp)
-    let messages = aws.eventstream.Reader.of(aws.Body.of(move resp))
+    let messages = aws.eventstream.Reader.new(aws.Body.new(move resp))
     match try opening(mut messages) {
         .Err(e) => {
             messages.close()
@@ -302,7 +302,7 @@ priv fn json_events<I: std.Json, O: std.Json, E: aws.EventUnion>(api: aws.Api, o
                     messages.close()
                     fail in_response(event_unread("initial-response", e, id), status, id)
                 },
-                .Ok(output) => aws.Events.of_messages<O, E>(move output, move messages, move first, api.protocol, id),
+                .Ok(output) => aws.Events.from_messages<O, E>(move output, move messages, move first, api.protocol, id),
             }
         },
     }
@@ -317,13 +317,13 @@ pub fn call_cbor_events<I: aws.Cbor, O: aws.Cbor, E: aws.EventUnion>(api: aws.Ap
     let status = resp.status
     let id = request_id(resp)
     let spoken = speaks_cbor(resp)
-    let messages = aws.eventstream.Reader.of(aws.Body.of(move resp))
+    let messages = aws.eventstream.Reader.new(aws.Body.new(move resp))
     if !spoken {
         // An answer that is not one of the protocol is not read: a proxy or a wrong endpoint wrote it.
         messages.close()
         fail aws.Error {
             kind: .Serialization,
-            code: "MalformedResponse",
+            code: aws.error.MALFORMED_RESPONSE,
             message: "the response is not one of the rpcv2Cbor protocol: it has no `smithy-protocol: rpc-v2-cbor` header",
             status,
             request_id: id,
@@ -341,7 +341,7 @@ pub fn call_cbor_events<I: aws.Cbor, O: aws.Cbor, E: aws.EventUnion>(api: aws.Ap
                     messages.close()
                     fail in_response(event_unread("initial-response", e, id), status, id)
                 },
-                .Ok(output) => aws.Events.of_messages<O, E>(move output, move messages, move first, api.protocol, id),
+                .Ok(output) => aws.Events.from_messages<O, E>(move output, move messages, move first, api.protocol, id),
             }
         },
     }
@@ -362,13 +362,13 @@ pub fn call_rest_events<I: aws.RestInput, O: aws.RestOutput, E: aws.EventUnion>(
 pub fn events_of_response<O: aws.RestOutput, E>(move resp: aws.HttpResponse, protocol: str) -> aws.Events<O, E> needs { aws.Call } fails { aws.Error } {
     let head = aws.HttpResponse { status: resp.status, headers: resp.headers.clone(), stream: HEAD_ONLY }
     let id = request_id(resp)
-    let messages = aws.eventstream.Reader.of(aws.Body.of(move resp))
+    let messages = aws.eventstream.Reader.new(aws.Body.new(move resp))
     match try decoded<O>(head) {
         .Err(e) => {
             messages.close()
             fail e
         },
-        .Ok(output) => aws.Events.of_messages<O, E>(move output, move messages, .None, protocol, id),
+        .Ok(output) => aws.Events.from_messages<O, E>(move output, move messages, .None, protocol, id),
     }
 }
 

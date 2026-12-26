@@ -72,7 +72,7 @@ priv fn speaks_cbor(resp: aws.HttpResponse) -> bool {
 }
 
 priv fn cbor_malformed(resp: aws.HttpResponse, message: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedResponse", message: message.clone(), status: resp.status, request_id: request_id(resp) }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_RESPONSE, message: message.clone(), status: resp.status, request_id: request_id(resp) }
 }
 
 /// An answer that is not one of the protocol is not read: a proxy or a wrong endpoint wrote it.

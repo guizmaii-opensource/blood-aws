@@ -33,13 +33,13 @@ test "what a model says of the checksums of an operation is read and planned" {
 
 test "an operation tells the client what the model says of its checksums" {
     let p = plan_text(checksum_model()).ok() ?? empty_plan()
-    assert render_op(the_op(p, "PutCrate")).ends_with("    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", checksum_algorithm: \"x-amz-sdk-checksum-algorithm\")\n    fn put_crate(input: PutCrateRequest) fails { aws.Error }\n")
-    assert render_op(the_op(p, "PutRules")).ends_with("    @aws.op(name: \"PutRules\", method: \"PUT\", uri: \"/{Depot}?rules\", checksum: true, checksum_algorithm: \"x-amz-sdk-checksum-algorithm\")\n    fn put_rules(input: PutRulesRequest) fails { aws.Error }\n")
-    assert render_op(the_op(p, "GetCrate")).contains("    @aws.op(name: \"GetCrate\", method: \"GET\", uri: \"/{Depot}/{Key+}\", checksum_mode: \"x-amz-sdk-checksum-algorithm\", checksum_answers: \"CRC32 SHA256\")\n    fn get_crate(input: CrateRef) -> GetCrateOutput fails { aws.Error }\n")
+    assert render_op(the_op(p, "PutCrate")).ends_with("    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", checksum_algorithm: \"x-amz-sdk-checksum-algorithm\")\n    fn put_crate(input: PutCrateRequest) fails { aws.Error } { fail aws.internal.not_provided(\"put_crate\") }\n")
+    assert render_op(the_op(p, "PutRules")).ends_with("    @aws.op(name: \"PutRules\", method: \"PUT\", uri: \"/{Depot}?rules\", checksum: true, checksum_algorithm: \"x-amz-sdk-checksum-algorithm\")\n    fn put_rules(input: PutRulesRequest) fails { aws.Error } { fail aws.internal.not_provided(\"put_rules\") }\n")
+    assert render_op(the_op(p, "GetCrate")).contains("    @aws.op(name: \"GetCrate\", method: \"GET\", uri: \"/{Depot}/{Key+}\", checksum_mode: \"x-amz-sdk-checksum-algorithm\", checksum_answers: \"CRC32 SHA256\")\n    fn get_crate(input: CrateRef) -> GetCrateOutput fails { aws.Error } { fail aws.internal.not_provided(\"get_crate\") }\n")
     assert render_op(op_named(p, "get_crate_stream")).contains("checksum_mode: \"x-amz-sdk-checksum-algorithm\", checksum_answers: \"CRC32 SHA256\")\n    fn get_crate_stream(")
     // The form whose body is written piece by piece says the header of the algorithm, for the
     // checksum that comes behind such a body.
-    assert render_op(op_named(p, "put_crate_upload")).ends_with("    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", checksum_algorithm: \"x-amz-sdk-checksum-algorithm\")\n    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error }\n")
+    assert render_op(op_named(p, "put_crate_upload")).ends_with("    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", checksum_algorithm: \"x-amz-sdk-checksum-algorithm\")\n    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided(\"put_crate_upload\") }\n")
 
     // A client that is written out says the same.
     let written = render_service_as(p, false)

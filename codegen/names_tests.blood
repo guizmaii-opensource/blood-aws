@@ -37,9 +37,52 @@ test "member names become snake_case" {
     assert snake_case("TargetARNs") == "target_arns"
     assert snake_case("BOOL") == "bool"
     assert snake_case("L") == "l"
-    assert snake_case("eTag") == "e_tag"
     assert snake_case("already_snake") == "already_snake"
     assert snake_case("SendMessageBatch") == "send_message_batch"
+}
+
+test "a spelling that is one word is not cut at its capitals" {
+    assert words("ETag") == ["ETag"]
+    assert snake_case("ETag") == "etag"
+    assert snake_case("eTag") == "etag"
+    assert snake_case("ETags") == "etags"
+    assert snake_case("ModelDataETag") == "model_data_etag"
+    assert snake_case("AllowedOAuthScopes") == "allowed_oauth_scopes"
+    assert snake_case("isOAuth2Supported") == "is_oauth2_supported"
+    assert snake_case("oAuth2Credentials") == "oauth2_credentials"
+    assert snake_case("SizeInGiB") == "size_in_gib"
+    assert snake_case("MemoryMiB") == "memory_mib"
+    assert snake_case("RecordSizeKiB") == "record_size_kib"
+    assert snake_case("InitialSizeTiB") == "initial_size_tib"
+    assert snake_case("throughputMiBps") == "throughput_mibps"
+    assert snake_case("VCpuCount") == "vcpu_count"
+    assert snake_case("vCpuCount") == "vcpu_count"
+    assert snake_case("vCPUHour") == "vcpu_hour"
+    assert snake_case("AvailableVCpus") == "available_vcpus"
+    assert words("MemoryGiBPerVCpu") == ["Memory", "GiB", "Per", "VCpu"]
+    assert snake_case("disallowIngestNullNaN") == "disallow_ingest_null_nan"
+    assert snake_case("ChecksumCRC32C") == "checksum_crc32c"
+    assert upper_snake("CRC32C") == "CRC32C"
+    assert snake_case("QnAIntentConfiguration") == "qna_intent_configuration"
+    // Two of them in a row, and one after a digit.
+    assert words("GiBVCpu") == ["GiB", "VCpu"]
+    assert snake_case("S3ETag") == "s3_etag"
+}
+
+test "a whole word is one only where it is written as one and ends as one" {
+    // Inside a run of capitals nothing says where the word starts.
+    assert snake_case("HTTPETag") == "httpe_tag"
+    // A small letter inside a name belongs to the word before it.
+    assert snake_case("theTag") == "the_tag"
+    assert snake_case("desiredvCpus") == "desiredv_cpus"
+    // More small letters after it: another word altogether.
+    assert snake_case("MiBar") == "mi_bar"
+    assert snake_case("NaNo") == "na_no"
+    // The spellings that were one word before the table still are.
+    assert snake_case("Etag") == "etag"
+    assert snake_case("ETAG") == "etag"
+    assert snake_case("Vcpu") == "vcpu"
+    assert snake_case("CountNan") == "count_nan"
 }
 
 test "a name never starts with a digit and is never empty" {
@@ -96,7 +139,20 @@ test "the service is the sdkId in UpperCamel with acronyms folded" {
     assert service_name("ECR PUBLIC") == "EcrPublic"
     assert service_name("b2bi") == "B2bi"
     assert service_name("CodeStar connections") == "CodeStarConnections"
-    assert service_name("WAFV2") == "Wafv2"
+    // A version at the end of a word is a word, however the sdkId writes it.
+    assert service_name("WAFV2") == "WafV2"
+    assert service_name("SESv2") == "SesV2"
+    assert service_name("SimpleDBv2") == "SimpleDbV2"
+    assert service_name("resiliencehubv2") == "ResiliencehubV2"
+    assert service_name("Lex Models V2") == "LexModelsV2"
+    assert service_name("Elastic Load Balancing v2") == "ElasticLoadBalancingV2"
+    assert service_name("ApiGatewayV2") == "ApiGatewayV2"
+    assert service_name("SQS v10") == "SqsV10"
+    // A digit without a `v` before it stays where it is.
+    assert service_name("Inspector2") == "Inspector2"
+    assert service_name("SageMaker Runtime HTTP2") == "SageMakerRuntimeHttp2"
+    assert service_name("V2") == "V2"
+    assert package_segment("SESv2") == "sesv2"
     assert service_name("53 Things") == "Aws53Things"
 }
 

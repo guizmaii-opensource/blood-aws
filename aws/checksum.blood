@@ -1,3 +1,6 @@
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
+///
 /// The checksums a request or an answer carries of its body, next to the body, in a header
 /// `x-amz-checksum-{algorithm}`: what the models call `aws.protocols#httpChecksum`, and Amazon
 /// S3 its flexible checksums.
@@ -118,7 +121,7 @@ pub fn not_computed(of: str, algorithm: str) -> aws.Error {
     } else {
         "this client computes no ${algorithm} checksum: give the checksum itself in its member of the input, or name one of CRC32, CRC32C, CRC64NVME, SHA1, SHA256 and SHA512"
     }
-    aws.Error { kind: .Serialization, code: "InvalidInput", message: "${of}: ${message}" }
+    aws.Error { kind: .Serialization, code: aws.error.INVALID_INPUT, message: "${of}: ${message}" }
 }
 
 /// The checksum of no bytes yet, or `.None` for an algorithm this client does not compute.
@@ -250,7 +253,7 @@ pub fn to_check(answers: str, path: str, status: u16, headers: Vec<aws.Header>) 
 pub fn mismatch(stated: Stated, found: str, request_id: str) -> aws.Error {
     aws.Error {
         kind: .Transport,
-        code: "ChecksumMismatch",
+        code: aws.error.CHECKSUM_MISMATCH,
         message: "the body of the answer has the ${stated.algorithm} checksum ${found}, and the answer states ${stated.value}: the bytes that arrived are not the bytes the service sent",
         request_id: request_id.clone(),
         retryable: true,

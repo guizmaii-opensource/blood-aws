@@ -1,6 +1,7 @@
 namespace aws
 
-/// What the Smithy model says about a service; written by the generator as `@aws.api(...)`.
+/// Support. What the Smithy model says about a service; written by the generator as
+/// `@aws.api(...)`.
 pub struct Api {
     /// `SQS`, `DynamoDB`.
     pub sdk_id: str
@@ -198,7 +199,7 @@ pub shareable service Call {
     fn read(stream: u64, most: u64) -> Vec<u8> fails { Error } {
         fail Error {
             kind: .Config,
-            code: "ResponseClosed",
+            code: aws.error.RESPONSE_CLOSED,
             message: "this `aws.Call` hands no response over as it arrives, so it has no open response ${stream} to read from: a layer that wraps `aws.Call` passes `read` and `close` on, which ending in `..` does",
         }
     }
@@ -227,31 +228,31 @@ pub shareable service Call {
     fn begin(req: Request) -> u64 fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoUploads",
+            code: aws.error.NO_UPLOADS,
             message: "this `aws.Call` takes the body of a call whole (${req.api.sdk_id} ${req.operation}): `uploads` says so, and a layer that wraps `aws.Call` passes `begin`, `write` and `finish` on, which ending in `..` does",
         }
     }
 
     /// Writes the next bytes of the body of the call `upload`, as `Transport.write` does.
     fn write(upload: u64, piece: Vec<u8>) -> bool fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this `aws.Call` has no call ${upload} to write ${piece.len()} bytes to: it takes the body of a call whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this `aws.Call` has no call ${upload} to write ${piece.len()} bytes to: it takes the body of a call whole" }
     }
 
     /// Ends the body of the call `upload` and returns the response, whatever its status: an
     /// error response is a response here, and `aws.Upload` is what reads the error in it.
     fn finish(upload: u64) -> HttpResponse fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this `aws.Call` has no call ${upload} to finish: it takes the body of a call whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this `aws.Call` has no call ${upload} to finish: it takes the body of a call whole" }
     }
 
     /// Says that the body of the call `upload` is over, as `Transport.end` does.
     fn end(upload: u64) fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this `aws.Call` has no call ${upload} to end: it takes the body of a call whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this `aws.Call` has no call ${upload} to end: it takes the body of a call whole" }
     }
 
     /// Waits for the response of the call `upload` without ending its body, as
     /// `Transport.answer` does, and returns it whatever its status.
     fn answer(upload: u64) -> HttpResponse fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this `aws.Call` has no call ${upload} to answer: it takes the body of a call whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this `aws.Call` has no call ${upload} to answer: it takes the body of a call whole" }
     }
 
     /// Starts the call `req`, whose body is a stream of events, as `begin` does, and returns
@@ -259,7 +260,7 @@ pub shareable service Call {
     fn begin_events(req: Request) -> EventsBegun fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoUploads",
+            code: aws.error.NO_EVENT_STREAMS,
             message: "this `aws.Call` takes the body of a call whole, and the body of ${req.api.sdk_id} ${req.operation} is a stream of events: a layer that wraps `aws.Call` passes `begin_events` and `frame` on, which ending in `..` does",
         }
     }
@@ -269,7 +270,7 @@ pub shareable service Call {
     /// is where it is not. An empty `message` is the end of the events. The chain that comes
     /// back is the one the next event is framed with.
     fn frame(chain: EventChain, message: Vec<u8>) -> EventFramed fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this `aws.Call` frames no events (${message.len()} bytes for ${chain.signing_name}): it takes the body of a call whole" }
+        fail Error { kind: .Config, code: aws.error.NO_EVENT_STREAMS, message: "this `aws.Call` frames no events (${message.len()} bytes for ${chain.signing_name}): it takes the body of a call whole" }
     }
 
     /// The call `req` as a request that carries its signature in its URL, good for `expires_s`
@@ -288,13 +289,13 @@ pub shareable service Call {
     fn presign(req: Request, expires_s: u64) -> Presigned fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoPresigning",
+            code: aws.error.NO_PRESIGNING,
             message: "this `aws.Call` presigns nothing (${req.api.sdk_id} ${req.operation}, ${expires_s} seconds): `aws.Call.Live` does, and a layer that wraps `aws.Call` passes `presign` on, which ending in `..` does",
         }
     }
 }
 
-/// What the events of one call are signed after: nothing a program reads or writes.
+/// Support. What the events of one call are signed after: nothing a program reads or writes.
 pub struct EventChain {
     /// The signature before the next event, in hex. Empty where events are not signed: the
     /// call authenticates with a token, or not at all.
@@ -305,13 +306,13 @@ pub struct EventChain {
     pub key_id: str = ""
 }
 
-/// What `Call.begin_events` returns: the number of the call, and its chain.
+/// Support. What `Call.begin_events` returns: the number of the call, and its chain.
 pub struct EventsBegun {
     pub upload: u64
     pub chain: EventChain
 }
 
-/// What `Call.frame` returns: the bytes to write, and the chain of the next event.
+/// Support. What `Call.frame` returns: the bytes to write, and the chain of the next event.
 pub struct EventFramed {
     pub bytes: Vec<u8>
     pub chain: EventChain
@@ -319,7 +320,7 @@ pub struct EventFramed {
 
 priv fn host_of(url: str) -> str fails { Error } {
     let parsed = try { std.url.parse(url)? } catch {
-        std.Malformed { .. } => fail Error { kind: .Config, code: "InvalidEndpoint", message: "`${url}` is not a URL" },
+        std.Malformed { .. } => fail Error { kind: .Config, code: aws.error.INVALID_ENDPOINT, message: "`${url}` is not a URL" },
     }
     let host = parsed.host.clone()
     if parsed.port is .Some(p) { host.push(":${p}") }
@@ -376,7 +377,7 @@ priv fn fits_host(bucket: str) -> bool {
 priv fn with_host_prefix(url: str, in_front: str) -> str fails { Error } {
     if in_front.is_empty() { return url.clone() }
     let .Some(scheme) = (try url.find("://")).ok() else {
-        fail Error { kind: .Config, code: "InvalidEndpoint", message: "`${url}` is not a URL" }
+        fail Error { kind: .Config, code: aws.error.INVALID_ENDPOINT, message: "`${url}` is not a URL" }
     }
     "${url[0..scheme + 3]}${in_front}${url[scheme + 3..]}"
 }
@@ -387,7 +388,7 @@ priv fn patterned(config: Config, req: Request) -> str fails { Error } {
     // The pattern knows one endpoint for a region. Asked for another it says so, and nothing
     // is sent to the one it knows.
     if config.use_fips || config.use_dual_stack {
-        fail Error { kind: .Config, code: aws.rules.NO_ENDPOINT, message: "${req.api.sdk_id} has no endpoint rules, so its FIPS and dual-stack endpoints are not known" }
+        fail Error { kind: .Config, code: aws.error.NO_ENDPOINT, message: "${req.api.sdk_id} has no endpoint rules, so its FIPS and dual-stack endpoints are not known" }
     }
     let custom = !config.endpoint_url.is_empty()
     let discovered = discovered_base(config, req)?
@@ -407,7 +408,7 @@ priv fn patterned(config: Config, req: Request) -> str fails { Error } {
     with_host_prefix("${base}${path}", in_front)?
 }
 
-/// Where a call goes and what it is signed for.
+/// Support. Where a call goes and what it is signed for.
 pub struct Target {
     /// The whole URL: endpoint, path and query.
     pub url: str
@@ -427,9 +428,6 @@ pub struct Target {
 priv const SCHEME_SIGV4: str = "sigv4"
 priv const SCHEME_SIGV4A: str = "sigv4a"
 priv const SCHEME_S3EXPRESS: str = "sigv4-s3express"
-
-/// The code of the error of a call to a directory bucket that was given no session.
-pub const NO_S3EXPRESS_SESSION: str = "NoS3ExpressSession"
 
 priv fn text_param(name: str, value: str) -> aws.rules.Param {
     aws.rules.Param { name: name.clone(), value: aws.rules.Value.Text { value: value.clone() } }
@@ -472,27 +470,21 @@ priv fn rule_params_of(config: Config, req: Request) -> Vec<aws.rules.Param> {
 /// Refuses a region name that cannot be one, before the rules put it in a host name.
 priv fn region_checked(config: Config) fails { Error } {
     if config.endpoint_url.is_empty() && !config.region_name.is_empty() && !region_ok(config.region_name) {
-        fail Error { kind: .Config, code: "InvalidRegion", message: "`${config.region_name}` is not a region name" }
+        fail Error { kind: .Config, code: aws.error.INVALID_REGION, message: "`${config.region_name}` is not a region name" }
     }
 }
 
-/// The code of the error of a call that has to go to a discovered endpoint and was given none.
-pub const NO_DISCOVERY: str = "NoEndpointDiscovery"
-
-/// Whether the call `req` has to go to an address its service's discovery operation returns.
+/// Support. Whether the call `req` has to go to an address its service's discovery operation
+/// returns.
 pub fn Request.discovered(req: Request) -> bool {
     !req.api.discovery.is_empty() && aws.internal.marked(req.api.discovered, req.operation)
 }
 
-/// Whether the call `req` can go to an address its service's discovery operation returns,
-/// and is handled at the regional endpoint as well.
+/// Support. Whether the call `req` can go to an address its service's discovery operation
+/// returns, and is handled at the regional endpoint as well.
 pub fn Request.discoverable(req: Request) -> bool {
     !req.api.discovery.is_empty() && aws.internal.marked(req.api.discoverable, req.operation)
 }
-
-/// The code of the error of a call that has to go to a discovered endpoint while the settings
-/// turn endpoint discovery off (`Config.endpoint_discovery`).
-pub const DISCOVERY_REQUIRED: str = "EndpointDiscoveryRequired"
 
 /// Refuses a call the regional endpoint does not handle when nobody found out where it goes,
 /// or when the settings say that nobody shall: then also when it carries an address.
@@ -501,14 +493,14 @@ priv fn discovery_checked(config: Config, req: Request) fails { Error } {
     if config.endpoint_discovery == .Disabled {
         fail Error {
             kind: .Config,
-            code: DISCOVERY_REQUIRED,
+            code: aws.error.ENDPOINT_DISCOVERY_REQUIRED,
             message: "${req.api.sdk_id} ${req.operation} goes to an address that ${req.api.discovery} returns and nowhere else, and endpoint discovery is turned off (`Config.endpoint_discovery`, AWS_ENDPOINT_DISCOVERY_ENABLED)",
         }
     }
     if !req.address.is_empty() { return }
     fail Error {
         kind: .Config,
-        code: NO_DISCOVERY,
+        code: aws.error.NO_ENDPOINT_DISCOVERY,
         message: "${req.api.sdk_id} ${req.operation} goes to an address that ${req.api.discovery} returns, and nobody asked for it: provide `aws.Call.Discovery(config)` after `aws.Call.Live`",
     }
 }
@@ -564,7 +556,7 @@ priv fn has_path(url: str) -> bool {
     std.text.contains(url[scheme + 3..], "/")
 }
 
-/// Where the call `req` goes and what it is signed for.
+/// Support. Where the call `req` goes and what it is signed for.
 ///
 /// With endpoint rules (`Api.endpoint_rules`) they decide: the URL, the region and the name
 /// to sign for when the endpoint names them, the headers it wants. `Config.region_name`,
@@ -643,7 +635,7 @@ priv fn Config.aimed(config: Config, req: Request, endpoint: aws.rules.Endpoint)
     if !offered.is_empty() {
         fail Error {
             kind: .Config,
-            code: "UnsupportedAuth",
+            code: aws.error.UNSUPPORTED_AUTH,
             message: "${target.url} is signed with ${offered}, and this client signs with sigv4, sigv4a and sigv4-s3express only",
         }
     }
@@ -676,15 +668,15 @@ priv fn Config.signed_otherwise(config: Config, target: Target, scheme: aws.rule
     if set.is_empty() { set = "*" }
     // It goes into a header that is signed.
     if !region_set_ok(set) {
-        fail Error { kind: .Config, code: "InvalidRegion", message: "`${set}` is no set of regions to sign for: it is `*`, or region names with commas between them" }
+        fail Error { kind: .Config, code: aws.error.INVALID_REGION, message: "`${set}` is no set of regions to sign for: it is `*`, or region names with commas between them" }
     }
     out.region_set = set
     out
 }
 
-/// The URL the call `req` goes to: `Config.target` without the signing, with the same two
-/// limits: the account of the credentials is not known here, and the rule set is parsed each
-/// time.
+/// Support. The URL the call `req` goes to: `Config.target` without the signing, with the same
+/// two limits: the account of the credentials is not known here, and the rule set is parsed
+/// each time.
 pub fn Config.url(config: Config, req: Request) -> str fails { Error } {
     config.target(req)?.url
 }
@@ -695,14 +687,14 @@ priv fn bearer_checked(api: Api, http: HttpRequest) fails { Error } {
     if http.header("authorization") is .None {
         fail Error {
             kind: .Credentials,
-            code: "NoToken",
+            code: aws.error.NO_TOKEN,
             message: "${api.sdk_id} takes a bearer token and the call has none: provide `aws.Call.Bearer(\"${api.signing_name}\", token)` after `aws.Call.Live`",
         }
     }
     if !http.url.starts_with("https://") {
         fail Error {
             kind: .Config,
-            code: "InvalidEndpoint",
+            code: aws.error.INVALID_ENDPOINT,
             message: "a bearer token is only sent over HTTPS, and ${http.url} is not",
         }
     }
@@ -716,7 +708,7 @@ priv fn signed_as(target: Target, req: Request, http: HttpRequest) -> HttpReques
         let .Some(session) = req.session else {
             fail Error {
                 kind: .Config,
-                code: NO_S3EXPRESS_SESSION,
+                code: aws.error.NO_S3_EXPRESS_SESSION,
                 message: "${req.api.sdk_id} ${req.operation} goes to a directory bucket, whose calls are signed with the credentials of a session of the bucket, and nobody asked for one: provide `aws.Call.S3Express(config)` after `aws.Call.Live`, or set `Config.s3_disable_express_session_auth`",
             }
         }
@@ -742,7 +734,7 @@ priv fn authenticated(config: Config, target: Target, req: Request, streamed: bo
     } else if req.api.auth == AUTH_SIGV4 {
         signed_as(target, req, http)?
     } else {
-        fail Error { kind: .Config, code: "UnsupportedAuth", message: "`${req.api.auth}` is no way this client authenticates a request" }
+        fail Error { kind: .Config, code: aws.error.UNSUPPORTED_AUTH, message: "`${req.api.auth}` is no way this client authenticates a request" }
     }
     // What a signer hands back is a request of its own making: how the request travels is not
     // its to keep.
@@ -874,7 +866,7 @@ priv fn trailer_end(mut all: Vec<Trailer>, upload: u64) -> TrailerEnd {
 priv fn concurrent_write(upload: u64, what: str) -> Error {
     Error {
         kind: .Config,
-        code: "ConcurrentWrite",
+        code: aws.error.CONCURRENT_WRITE,
         message: "the call ${upload} cannot ${what} while another task writes a piece of it: its body ends with a checksum of the pieces in the order they are written, so it is written by one task at a time, and ended once the last piece is out",
     }
 }
@@ -924,7 +916,7 @@ priv fn trailer_wanted(config: Config, target: Target, req: Request) -> str fail
     let asked = if named is .Some(name) { "names the checksum algorithm ${name}" } else { "requires a checksum of its body" }
     fail Error {
         kind: .Config,
-        code: "InvalidRequest",
+        code: aws.error.INVALID_REQUEST,
         message: "${req.api.sdk_id} ${req.operation} ${asked}, and its body is written piece by piece, so the checksum would come behind it; ${why_not}: state the checksum in the input (`${aws.checksum.header_name(algorithm)}`), or send the body whole, with the operation that takes it in its input",
     }
 }
@@ -1020,7 +1012,15 @@ priv fn last_chunk_of(ended: Option<Trailer>) -> Option<Vec<u8>> {
 ///
 /// What `Api.auth` says decides the signing: a `sigv4` request goes through `aws.Signer`, a
 /// `bearer` one is sent with the token `Call.Bearer` gave it, and a `none` one as it is.
-pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Random } {
+///
+/// It needs `std.sys.Random` for the idempotency tokens, and `std.sys.Clock`, which it does
+/// not read today. The clock is there for what a client has to do with time at this place and
+/// does not do yet: correcting for a local clock that is wrong, as the AWS SDKs do when a
+/// service refuses a signature for its time, and ending what is remembered of a call after a
+/// while. A layer cannot gain a need in a later version without breaking every test that
+/// provides it, so the need is taken now. A `main` that needs `std.sys.Host` has the clock; a
+/// test provides `std.sys.Clock.Test`.
+pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Random, std.sys.Clock } {
     // The endpoint rule sets of the services called, parsed once each.
     let rule_sets: std.sync.Mutex<aws.rules.Cache> = new_rule_cache()
     // The checksums of the calls that are begun and end with one, by the number of the call.
@@ -1049,7 +1049,7 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
 
     fn token() -> str fails { Error } {
         let id = try { std.Uuid.v4()? } catch {
-            std.os.Errno { .. } => fail Error { kind: .Config, code: "NoRandomBytes", message: "the system gave no random bytes to make an idempotency token from" },
+            std.os.Errno { .. } => fail Error { kind: .Config, code: aws.error.NO_RANDOM_BYTES, message: "the system gave no random bytes to make an idempotency token from" },
         }
         id.text()
     }
@@ -1077,7 +1077,7 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
         if req.api.auth == AUTH_SIGV4 && req.payload.is_empty() {
             fail Error {
                 kind: .Config,
-                code: "InvalidRequest",
+                code: aws.error.INVALID_REQUEST,
                 message: "${req.api.sdk_id} ${req.operation}: this service checks the body of a request against its signature, so an upload says the SHA-256 of the whole body before it starts, in `aws.UploadOptions.sha256`",
             }
         }
@@ -1148,7 +1148,7 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
         // The events are signed after the request, each with the key of the signer, in the way
         // of Signature Version 4: an endpoint that is signed another way is not sent them.
         if req.api.auth == AUTH_SIGV4 && target.scheme != SCHEME_SIGV4 {
-            fail Error { kind: .Config, code: "UnsupportedAuth", message: "${req.api.sdk_id} ${req.operation} sends a stream of events to an endpoint that is signed with ${target.scheme}, and the events of a stream are signed with sigv4 only" }
+            fail Error { kind: .Config, code: aws.error.UNSUPPORTED_AUTH, message: "${req.api.sdk_id} ${req.operation} sends a stream of events to an endpoint that is signed with ${target.scheme}, and the events of a stream are signed with sigv4 only" }
         }
         let signed = authenticated(config, target, asked, streamed)?
         signed.body = []
@@ -1156,7 +1156,7 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
         if req.api.auth == AUTH_SIGV4 {
             chain = EventChain { prior: aws.sigv4.signature_of(signed), signing_region: target.signing_region.clone(), signing_name: target.signing_name.clone(), key_id: aws.sigv4.key_id_of(signed) }
             if chain.prior.is_empty() {
-                fail Error { kind: .Signing, code: "SigningFailed", message: "${req.api.sdk_id} ${req.operation}: the signer left no signature in the request, and the events of the call are signed after it" }
+                fail Error { kind: .Signing, code: aws.error.SIGNING_FAILED, message: "${req.api.sdk_id} ${req.operation}: the signer left no signature in the request, and the events of the call are signed after it" }
             }
         }
         EventsBegun { upload: Transport.begin(signed)?, chain }
@@ -1172,18 +1172,18 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
 
     fn presign(req: Request, expires_s: u64) -> Presigned fails { Error } {
         if req.api.auth != AUTH_SIGV4 {
-            fail Error { kind: .Config, code: "UnsupportedAuth", message: "${req.api.sdk_id} ${req.operation} is not signed (`${req.api.auth}`), and only a signature can be put into a URL" }
+            fail Error { kind: .Config, code: aws.error.UNSUPPORTED_AUTH, message: "${req.api.sdk_id} ${req.operation} is not signed (`${req.api.auth}`), and only a signature can be put into a URL" }
         }
         // What is asked of a call that is begun has no meaning for a URL someone else sends.
         if req.http2 || !req.payload.is_empty() {
-            fail Error { kind: .Config, code: "InvalidRequest", message: "${req.api.sdk_id} ${req.operation} is marked as a call whose body is written piece by piece, is a stream of events or goes over HTTP/2 (`Request.payload`, `Request.http2`), and such a call is not presigned: a presigned request is one whole HTTP/1.1 request" }
+            fail Error { kind: .Config, code: aws.error.INVALID_REQUEST, message: "${req.api.sdk_id} ${req.operation} is marked as a call whose body is written piece by piece, is a stream of events or goes over HTTP/2 (`Request.payload`, `Request.http2`), and such a call is not presigned: a presigned request is one whole HTTP/1.1 request" }
         }
         let target = target_for(rule_sets, config, req)?
         if target.scheme == SCHEME_S3EXPRESS {
-            fail Error { kind: .Config, code: NO_S3EXPRESS_SESSION, message: "${req.api.sdk_id} ${req.operation} goes to a directory bucket, whose URLs are presigned with the credentials of a session of the bucket: provide `aws.Call.S3Express(config)` after `aws.Call.Live`, or set `Config.s3_disable_express_session_auth`" }
+            fail Error { kind: .Config, code: aws.error.NO_S3_EXPRESS_SESSION, message: "${req.api.sdk_id} ${req.operation} goes to a directory bucket, whose URLs are presigned with the credentials of a session of the bucket: provide `aws.Call.S3Express(config)` after `aws.Call.Live`, or set `Config.s3_disable_express_session_auth`" }
         }
         if target.scheme != SCHEME_SIGV4 {
-            fail Error { kind: .Config, code: "UnsupportedAuth", message: "${req.api.sdk_id} ${req.operation} goes to an endpoint that is signed with ${target.scheme}, and a URL is presigned with sigv4 only" }
+            fail Error { kind: .Config, code: aws.error.UNSUPPORTED_AUTH, message: "${req.api.sdk_id} ${req.operation} goes to an endpoint that is signed with ${target.scheme}, and a URL is presigned with sigv4 only" }
         }
         let headers = req.headers.clone()
         add_fixed_headers(req.api, mut headers)
@@ -1192,45 +1192,6 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
         let http = HttpRequest { method: req.method.clone(), url: target.url.clone(), headers, body: req.body.clone() }
         Signer.presign(http, target.signing_region, target.signing_name, expires_s)?
     }
-}
-
-/// When to send a failed call again.
-@derive(Copy)
-pub struct RetryPolicy {
-    /// Total tries, the first included.
-    pub max_attempts: u32 = 3
-    pub base_delay_ms: u64 = 100
-    pub max_delay_ms: u64 = 20_000
-}
-
-/// The pause before try number `attempt + 1`: exponential, capped, with the upper half jittered
-/// by `entropy`.
-pub fn RetryPolicy.delay_ms(policy: RetryPolicy, attempt: u32, entropy: u64) -> u64 {
-    let shift: u64 = if attempt == 0 { 0 } else if attempt > 20 { 20 } else { attempt.to_u64() - 1 }
-    let raw = policy.base_delay_ms << shift
-    let capped = if raw > policy.max_delay_ms { policy.max_delay_ms } else { raw }
-    let half = capped / 2
-    half + entropy % (half + 1)
-}
-
-/// Sends a call again when its error says a retry can succeed: throttling, 5xx, transport
-/// failures, and an error document in an answer of success (`Request.late_errors`). Each try
-/// is signed afresh by the layers beneath, and carries the idempotency token of the first.
-///
-/// This is one simple policy, and every call stands alone. `Call.Retry.Standard` and
-/// `Call.Retry.Adaptive` are the strategies of the AWS SDKs, with a retry quota the calls share.
-pub layer Call.Retry(policy: RetryPolicy): Call needs { Call, std.sys.Clock } {
-    fn send(req: Request) -> HttpResponse fails { Error } {
-        loop (attempt: u32 = 1) {
-            let result = try Call.send(req)
-            let failure = aws.internal.failure_of(req, result)
-            if !failure.retryable || attempt >= policy.max_attempts { break aws.internal.outcome(move result)? }
-            let pause = policy.delay_ms(attempt, std.sys.Clock.now())
-            std.sys.Clock.sleep(std.time.millis(pause.to_i64()))
-            continue(attempt + 1)
-        }
-    }
-    ..
 }
 
 /// Gives the calls of one service their bearer token. A request of a service that signs as
@@ -1369,7 +1330,7 @@ pub layer Call.Logged: Call needs { Call, std.Log, std.sys.Clock } {
 /// A `Call` that reaches no service: every call fails as `Offline`.
 ///
 /// It is what a test provides under a fake of a generated client whose answers hold a body or
-/// events. `aws.Body.of_bytes` and `aws.Events.of_events` read from memory, and ask the `Call`
+/// events. `aws.Body.from_bytes` and `aws.Events.from_events` read from memory, and ask the `Call`
 /// in scope for nothing; reading them still needs one.
 ///
 /// ```blood
@@ -1379,11 +1340,11 @@ pub layer Call.Logged: Call needs { Call, std.Log, std.sys.Clock } {
 /// ```
 pub layer Call.Offline: Call {
     fn send(req: Request) -> HttpResponse fails { Error } {
-        fail Error { kind: .Config, code: "Offline", message: "`aws.Call.Offline` sends nothing, and ${req.api.sdk_id} ${req.operation} was called" }
+        fail Error { kind: .Config, code: aws.error.OFFLINE, message: "`aws.Call.Offline` sends nothing, and ${req.api.sdk_id} ${req.operation} was called" }
     }
 
     fn token() -> str fails { Error } {
-        fail Error { kind: .Config, code: "Offline", message: "`aws.Call.Offline` sends nothing, and has no token for a call" }
+        fail Error { kind: .Config, code: aws.error.OFFLINE, message: "`aws.Call.Offline` sends nothing, and has no token for a call" }
     }
 }
 

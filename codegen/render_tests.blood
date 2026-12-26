@@ -56,31 +56,31 @@ namespace aws.samplequeue
 pub shareable service SampleQueue {
     /// Errors: `Throttled`.
     @aws.op(name: "Api")
-    fn api_2() fails { aws.Error }
+    fn api_2() fails { aws.Error } { fail aws.internal.not_provided("aws.samplequeue.SampleQueue.api_2") }
 
     /// Errors: `NoSuchThing`, `Throttled`.
     @aws.op(name: "GetThing")
-    fn get_thing(input: GetThingRequest) -> GetThingResult fails { aws.Error }
+    fn get_thing(input: GetThingRequest) -> GetThingResult fails { aws.Error } { fail aws.internal.not_provided("aws.samplequeue.SampleQueue.get_thing") }
 
     /// Errors: `Throttled`.
     @aws.op(name: "ListThings")
-    fn list_things() fails { aws.Error }
+    fn list_things() fails { aws.Error } { fail aws.internal.not_provided("aws.samplequeue.SampleQueue.list_things") }
 
     /// Answers.
     ///
     /// Errors: `Throttled`.
     @aws.op(name: "Ping")
-    fn ping() -> PingOutput fails { aws.Error }
+    fn ping() -> PingOutput fails { aws.Error } { fail aws.internal.not_provided("aws.samplequeue.SampleQueue.ping") }
 
     /// Errors: `Throttled`.
     @aws.op(name: "Purge")
-    fn purge(input: PurgeRequest) fails { aws.Error }
+    fn purge(input: PurgeRequest) fails { aws.Error } { fail aws.internal.not_provided("aws.samplequeue.SampleQueue.purge") }
 
     /// Sends a thing to QueueUrl.
     ///
     /// Errors: `NoSuchThing`, `Throttled`.
     @aws.op(name: "SendThing")
-    fn send_thing(input: SendThingRequest) -> SendThingResult fails { aws.Error }
+    fn send_thing(input: SendThingRequest) -> SendThingResult fails { aws.Error } { fail aws.internal.not_provided("aws.samplequeue.SampleQueue.send_thing") }
 
     // skipped: Tail: its input member `Events` is an event stream, which only a restJson1 operation sends (`TailEvents`)
 }
@@ -334,14 +334,14 @@ pub enum Value {
     M(Map<str, Value>),
     Nothing(Unit),
     Wrapped(aws.Boxed<Wrapper>),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for Value {
-    fn default() -> Value { .Unknown("") }
+    fn default() -> Value { .Unknown(aws.UnknownMember {}) }
 }
 
 impl std.Json for Value {
@@ -353,7 +353,7 @@ impl std.Json for Value {
             .M(v) => aws.internal.json_one<Map<str, Value>>(mut out, mut at, "M", v),
             .Nothing(v) => aws.internal.json_one<Unit>(mut out, mut at, "Nothing", v),
             .Wrapped(v) => aws.internal.json_one<aws.Boxed<Wrapper>>(mut out, mut at, "Wrapped", v),
-            .Unknown(name) => aws.internal.json_unknown(mut out, mut at, "Value", name),
+            .Unknown(member) => aws.internal.json_unknown(mut out, mut at, "Value", member.name),
         }
     }
 
@@ -362,7 +362,7 @@ impl std.Json for Value {
     }
 
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Value fails { std.json.Bad } {
-        let out: Value = .Unknown("")
+        let out: Value = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
         loop {
@@ -376,7 +376,7 @@ impl std.Json for Value {
                 "Wrapped" => out = .Wrapped(aws.internal.json_value<aws.Boxed<Wrapper>>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown("") { out = .Unknown(key) }
+                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
                 },
             }
         }
@@ -588,7 +588,7 @@ test "an operation that wants a discovered endpoint, or can have one, says so, a
     /// address that the service gives. The client does not look it up; give it as
     /// `aws.Config.endpoint_url`.
     @aws.op(name: "Ping")
-    fn ping() -> PingOutput fails { aws.Error }
+    fn ping() -> PingOutput fails { aws.Error } { fail aws.internal.not_provided("ping") }
 "#
     let .Ok(named) = plan_text(std.text.replace(marked, "\"aws.api#service\": {", "\"aws.api#clientEndpointDiscovery\": {\"operation\": \"com.example#ListThings\", \"error\": \"com.example#Throttled\"},\n                \"aws.api#service\": {")) else {
         assert false
@@ -656,16 +656,16 @@ test "an operation's doc comment ends with its errors" {
     ///
     /// Errors: `QueueDoesNotExist`, `InvalidMessageContents`.
     @aws.op(name: "SendMessage")
-    fn send_message(input: SendMessageRequest) -> SendMessageResult fails { aws.Error }
+    fn send_message(input: SendMessageRequest) -> SendMessageResult fails { aws.Error } { fail aws.internal.not_provided("send_message") }
 "#
     // No errors and no documentation: no comment at all.
     op.errors = []
     op.doc = ""
     op.output = ""
-    assert render_op(op) == "    @aws.op(name: \"SendMessage\")\n    fn send_message(input: SendMessageRequest) fails { aws.Error }\n"
+    assert render_op(op) == "    @aws.op(name: \"SendMessage\")\n    fn send_message(input: SendMessageRequest) fails { aws.Error } { fail aws.internal.not_provided(\"send_message\") }\n"
     op.input = ""
     op.output = "SomethingOutput"
-    assert render_op(op) == "    @aws.op(name: \"SendMessage\")\n    fn send_message() -> SomethingOutput fails { aws.Error }\n"
+    assert render_op(op) == "    @aws.op(name: \"SendMessage\")\n    fn send_message() -> SomethingOutput fails { aws.Error } { fail aws.internal.not_provided(\"send_message\") }\n"
     // Many errors wrap like any other doc text.
     op.errors = ["InvalidAddress", "InvalidSecurity", "MessageNotInflight", "QueueDoesNotExist", "ReceiptHandleIsInvalid", "RequestThrottled", "UnsupportedOperation"]
     assert render_op(op).starts_with("    /// Errors: `InvalidAddress`, `InvalidSecurity`, `MessageNotInflight`, `QueueDoesNotExist`,\n    /// `ReceiptHandleIsInvalid`, `RequestThrottled`, `UnsupportedOperation`.\n    @aws.op")
@@ -706,7 +706,7 @@ test "a service that takes a token and an operation that takes nothing say so" {
     }
     let derived = render_service_as(p, true)
     assert std.text.contains(derived, ", version: \"2020-01-01\", auth: \"bearer\")\n")
-    assert std.text.contains(derived, "    @aws.op(name: \"Ping\", auth: \"none\")\n    fn ping() -> PingOutput fails { aws.Error }\n")
+    assert std.text.contains(derived, "    @aws.op(name: \"Ping\", auth: \"none\")\n    fn ping() -> PingOutput fails { aws.Error } { fail aws.internal.not_provided(\"aws.samplequeue.SampleQueue.ping\") }\n")
     assert std.text.contains(derived, "    @aws.op(name: \"Purge\")\n")
 
     // The client that is written out says the same in the calls it makes.

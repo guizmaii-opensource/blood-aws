@@ -153,7 +153,7 @@ test "a waiter asks until an acceptor says success, pausing on the clock" {
 test "a waiter fails when an answer says so, and with the error no acceptor names" {
     provide { std.sys.Clock.Test, JobsFake([job("RUNNING"), job("FAILED"), job("DONE")], []) } {
         let out = try wait_job_done(JobName { name: "j" }, WaitOptions { max_wait_s: 600 })
-        assert out is .Err(e) && e.kind == .Wait && e.code == WAITER_FAILED && e.message == "JobDone: try 2 got an answer that says what is waited for will not come"
+        assert out is .Err(e) && e.kind == .Wait && e.code == aws.error.WAITER_FAILED && e.message == "JobDone: try 2 got an answer that says what is waited for will not come"
         assert JobsCtl.calls() == 2
     }
     provide { std.sys.Clock.Test, JobsFake([job_error("AccessDenied"), job("DONE")], []) } {
@@ -167,7 +167,7 @@ test "a waiter fails when an answer says so, and with the error no acceptor name
 test "a waiter gives up when the time it may take leaves no room for another try" {
     provide { std.sys.Clock.Test, JobsFake([job("RUNNING")], []) } {
         let out = try wait_job_done(JobName { name: "j" }, WaitOptions { max_wait_s: 100 })
-        assert out is .Err(e) && e.kind == .Wait && e.code == WAITER_TIMEOUT && !e.retryable
+        assert out is .Err(e) && e.kind == .Wait && e.code == aws.error.WAITER_TIMEOUT && !e.retryable
         // 20 s, then at most 40 s, and the last pause ends one shortest pause before the end:
         // the last try is made at 80 s, and nothing is slept after it.
         assert std.sys.Clock.Test.reading() == 80_000_000_000
@@ -177,14 +177,14 @@ test "a waiter gives up when the time it may take leaves no room for another try
     // Shorter pauses than the waiter's own, from the options.
     provide { std.sys.Clock.Test, JobsFake([job("RUNNING")], []) } {
         let out = try wait_job_done(JobName { name: "j" }, WaitOptions { max_wait_s: 10, min_delay_s: .Some(1), max_delay_s: .Some(2) })
-        assert out is .Err(e) && e.code == WAITER_TIMEOUT
+        assert out is .Err(e) && e.code == aws.error.WAITER_TIMEOUT
         assert std.sys.Clock.Test.reading() == 9_000_000_000
         assert JobsCtl.calls() >= 6 && JobsCtl.calls() <= 10
     }
     // No time at all: one try.
     provide { std.sys.Clock.Test, JobsFake([job("RUNNING")], []) } {
         let out = try wait_job_done(JobName { name: "j" }, WaitOptions { max_wait_s: 0 })
-        assert out is .Err(e) && e.code == WAITER_TIMEOUT
+        assert out is .Err(e) && e.code == aws.error.WAITER_TIMEOUT
         assert JobsCtl.calls() == 1
     }
 }
@@ -221,7 +221,7 @@ test "a wait and pauses too long to count are taken as the longest that is count
     // A shortest pause as long as the whole wait leaves no room for a second try.
     provide { std.sys.Clock.Test, JobsFake([job("RUNNING"), job("DONE")], []) } {
         let out = try wait_job_done(JobName { name: "j" }, WaitOptions { max_wait_s: forever, min_delay_s: .Some(forever), max_delay_s: .Some(forever) })
-        assert out is .Err(e) && e.code == WAITER_TIMEOUT
+        assert out is .Err(e) && e.code == aws.error.WAITER_TIMEOUT
         assert JobsCtl.calls() == 1 && std.sys.Clock.Test.reading() == 0
     }
     // The longest pause that is counted is slept without an overflow.
@@ -288,7 +288,7 @@ priv fn page(names: Vec<str>, next: Option<str>) -> Result<JobPage, Error> {
 priv fn listed(script: Vec<Result<JobPage, Error>>) -> (Vec<str>, Vec<str>) fails { Error } {
     provide { JobsFake([], script) } {
         let names: Vec<str> = []
-        let pages = Pages.of(JobList {})
+        let pages = Pages.new(JobList {})
         while job_pages(mut pages)? is .Some(page) {
             for name in page.names {
                 names.push(name.clone())
@@ -319,7 +319,7 @@ test "an empty token ends the pages, and so does the token the request had" {
 test "a page that fails can be asked for again, and the pages can be left early" {
     let throttled: Result<JobPage, Error> = .Err(Error { kind: .Service, code: "Throttling", message: "slow down", status: 400 })
     provide { JobsFake([], [page(["a"], .Some("t1")), throttled, page(["b"], .Some("t2")), page(["c"], .None)]) } {
-        let pages = Pages.of(JobList {})
+        let pages = Pages.new(JobList {})
         assert job_pages(mut pages)? is .Some(first) && first.names == ["a"]
         let failed = try job_pages(mut pages)
         assert failed is .Err(e) && e.code == "Throttling"

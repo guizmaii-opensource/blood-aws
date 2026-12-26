@@ -144,6 +144,8 @@ test "a throttled call is sent again, and nobody waits" {
     provide {
         // Sleeping moves this clock's reading and returns at once.
         std.sys.Clock.Test,
+        // The retry layer draws its pauses and the id of the call from here.
+        std.sys.Random.Fixed,
         Scripted([refused(429, "ThrottlingException"), refused(503, "ServiceUnavailable"), ok("{\"QueueUrls\":[\"q1\"]}")]),
         aws.Call.Retry(patient()),
         aws.sqs.Sqs.Live,
@@ -151,15 +153,16 @@ test "a throttled call is sent again, and nobody waits" {
         assert first_queue()? == "q1"
         assert Sent.requests().len() == 3
 
-        // Two pauses: 100..200 ms, then 200..400 ms.
+        // Two pauses: one under 200 ms, then one under 400 ms.
         let waited_ms = std.sys.Clock.Test.reading() / 1_000_000
-        assert waited_ms >= 300 && waited_ms <= 600
+        assert waited_ms < 600
     }
 }
 
 test "a refusal that no retry can change is sent once" {
     provide {
         std.sys.Clock.Test,
+        std.sys.Random.Fixed,
         Scripted([refused(400, "ValidationException")]),
         aws.Call.Retry(patient()),
         aws.sqs.Sqs.Live,
@@ -209,6 +212,7 @@ test "an unset idempotency token is a UUID made from std.sys.Random" {
         // The same bytes on every run, so the token is the same on every run.
         std.sys.Random.Fixed,
         Loopback("{\"ScheduleGroupArn\":\"arn:aws:scheduler:eu-west-1:123456789012:schedule-group/nightly\"}"),
+        std.sys.Clock.Test,
         aws.Call.Live(aws.Config { region_name: "eu-west-1", app_id: "tests" }),
         aws.scheduler.Scheduler.Live,
     } {
@@ -298,7 +302,7 @@ test "blobs, timestamps, enums and unions" {
     assert show(text("a")) == "a"
     assert show(number(7)) == "7"
     assert show(aws.dynamodb.AttributeValue.BOOL(true)) == "true"
-    assert show(aws.dynamodb.AttributeValue.Unknown("NEW")) == "a NEW?"
+    assert show(aws.dynamodb.AttributeValue.Unknown(aws.UnknownMember { name: "NEW" })) == "a NEW?"
     assert std.json.encode(number(7)) == "{\"N\":\"7\"}"
 
     assert body_of(aws.sqs.Message { body: .Some("b") }) == "b"
@@ -332,11 +336,11 @@ test "a configuration written out names its region, its endpoint and the applica
 test "the retry policy of the guide" {
     let policy = patient()
     // Half of the pause is fixed, half is jitter: with no entropy it is the lower bound.
-    assert policy.delay_ms(1, 0) == 100
-    assert policy.delay_ms(2, 0) == 200
-    assert policy.delay_ms(3, 0) == 400
+    assert policy.simple_delay_ms(1, 0) == 100
+    assert policy.simple_delay_ms(2, 0) == 200
+    assert policy.simple_delay_ms(3, 0) == 400
     // Capped by max_delay_ms.
-    assert policy.delay_ms(10, 0) == 2_500
+    assert policy.simple_delay_ms(10, 0) == 2_500
 }
 
 test "pagination follows every page" {
@@ -575,31 +579,31 @@ test "the first line of an object is read, and no more than it takes" {
 }
 
 // #region test-stream-layer
-/// Stands in for S3 where the code under test reads an object. `..` leaves every other
-/// operation to the layer underneath.
-priv layer OneObject(content_type: str, text: str): aws.s3.S3 needs { aws.s3.S3 } {
+/// Stands in for S3 where the code under test reads an object. It gives the one operation
+/// that code calls: every other operation of the service fails as `aws.error.NOT_PROVIDED`.
+priv layer OneObject(content_type: str, text: str): aws.s3.S3 {
     fn get_object_stream(input: aws.s3.GetObjectRequest) -> aws.Streamed<aws.s3.GetObjectOutput> fails { aws.Error } {
         if input.key != "notes/a.txt" {
             fail aws.Error { kind: .Service, code: aws.s3.error.NO_SUCH_KEY, message: "there is no ${input.key}", status: 404 }
         }
-        aws.Streamed.of(
+        aws.Streamed.new(
             aws.s3.GetObjectOutput { content_type: .Some(content_type.clone()) },
-            aws.Body.of_bytes(std.bytes.of_str(text)),
+            aws.Body.from_bytes(std.bytes.of_str(text)),
         )
     }
-    ..
 }
 
 test "the first line of an answer that was never on a wire" {
-    // `aws.Call.Offline` reaches nothing: a call the fake does not answer fails, and reading
-    // an answer that is in memory asks it for nothing.
-    provide { aws.Call.Offline, aws.s3.S3.Live, OneObject("text/plain", "first\nsecond") } {
+    // Reading an answer needs an `aws.Call` to read from. `aws.Call.Offline` reaches nothing,
+    // and an answer that is in memory asks it for nothing.
+    provide { aws.Call.Offline, OneObject("text/plain", "first\nsecond") } {
         assert (first_line("my-bucket", "notes/a.txt")? ?? "?") == "first"
 
         let missing = try first_line("my-bucket", "nope")
         assert missing is .Err(e) && e.is(aws.s3.error.NO_SUCH_KEY)
         let other = try read_note("my-bucket", "notes/a.txt")
-        assert other is .Err(e) && e.kind == .Config && e.code == "Offline"
+        // An operation the fake does not give says so, by its name.
+        assert other is .Err(e) && e.kind == .Config && e.code == aws.error.NOT_PROVIDED && e.message.contains("aws.s3.S3.get_object")
     }
 }
 // #endregion test-stream-layer
@@ -699,21 +703,20 @@ test "a model that is throttled in the middle of its answer fails the read, with
 
 // #region test-events-layer
 /// Stands in for Lambda: a function that answers in two chunks.
-priv layer TwoChunks: aws.lambda.Lambda needs { aws.lambda.Lambda } {
+priv layer TwoChunks: aws.lambda.Lambda {
     fn invoke_with_response_stream(
         input: aws.lambda.InvokeWithResponseStreamRequest,
     ) -> aws.Events<aws.lambda.InvokeWithResponseStreamResponse, aws.lambda.InvokeWithResponseStreamResponseEvent> fails { aws.Error } {
-        aws.Events.of_events(aws.lambda.InvokeWithResponseStreamResponse { status_code: .Some(200) }, [
+        aws.Events.from_events(aws.lambda.InvokeWithResponseStreamResponse { status_code: .Some(200) }, [
             aws.lambda.InvokeWithResponseStreamResponseEvent.PayloadChunk(aws.lambda.InvokeResponseStreamUpdate { payload: .Some(aws.Blob.from_text("Hello, ")) }),
             aws.lambda.InvokeWithResponseStreamResponseEvent.PayloadChunk(aws.lambda.InvokeResponseStreamUpdate { payload: .Some(aws.Blob.from_text(input.function_name)) }),
             aws.lambda.InvokeWithResponseStreamResponseEvent.InvokeComplete(aws.lambda.InvokeWithResponseStreamCompleteEvent {}),
         ])
     }
-    ..
 }
 
 test "follow reads events that were never on a wire" {
-    provide { aws.Call.Offline, aws.lambda.Lambda.Live, TwoChunks, std.sys.Stdio.Capture } {
+    provide { aws.Call.Offline, TwoChunks, std.sys.Stdio.Capture } {
         assert follow("greeter", "{}")? == 2
         assert std.sys.Stdio.Capture.stdout_text()? == "Hello, greeter"
     }
@@ -972,6 +975,7 @@ priv fn two_failures_then_a_queue() -> Vec<Result<aws.HttpResponse, aws.Error>> 
 test "Logged before Retry logs every try" {
     provide {
         std.sys.Clock.Test,
+        std.sys.Random.Fixed,
         Recorder,
         Scripted(two_failures_then_a_queue()),
         aws.Call.Logged,
@@ -990,6 +994,7 @@ test "Logged before Retry logs every try" {
 test "Retry before Logged logs the call once" {
     provide {
         std.sys.Clock.Test,
+        std.sys.Random.Fixed,
         Recorder,
         Scripted(two_failures_then_a_queue()),
         aws.Call.Retry(patient()),
@@ -1073,14 +1078,14 @@ priv layer Signpost: aws.Transport, aws.Signer, Route {
 
 /// Where IAM's `ListRoles` goes with `config`. The answer of the fake transport is not one
 /// IAM would give, so the call itself fails: only the address matters here.
-priv fn iam_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn iam_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     provide { Signpost, aws.Call.Live(config), aws.iam.Iam.Live } {
         let _answer = try aws.iam.Iam.list_roles(aws.iam.ListRolesRequest {})
         Route.taken()[0].clone()
     }
 }
 
-priv fn sqs_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn sqs_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     provide { Signpost, aws.Call.Live(config), aws.sqs.Sqs.Live } {
         let _answer = try aws.sqs.Sqs.list_queues(aws.sqs.ListQueuesRequest {})
         Route.taken()[0].clone()
@@ -1088,7 +1093,7 @@ priv fn sqs_goes(config: aws.Config) -> str needs { std.sys.Random } {
 }
 
 /// Where S3's `HeadObject` goes for the object `notes.txt` of `bucket`.
-priv fn s3_goes(config: aws.Config, bucket: str) -> str needs { std.sys.Random } {
+priv fn s3_goes(config: aws.Config, bucket: str) -> str needs { std.sys.Random, std.sys.Clock } {
     provide { Signpost, aws.Call.Live(config), aws.s3.S3.Live } {
         let _answer = try aws.s3.S3.head_object(aws.s3.HeadObjectRequest { bucket: bucket.clone(), key: "notes.txt" })
         Route.taken()[0].clone()
@@ -1096,7 +1101,7 @@ priv fn s3_goes(config: aws.Config, bucket: str) -> str needs { std.sys.Random }
 }
 
 test "the rules of a service say where its calls go and what they are signed for" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let ireland = aws.Config { region_name: "eu-west-1" }
 
         // One endpoint for a whole partition, signed for the region the partition names.
@@ -1131,19 +1136,19 @@ test "a call the rules have no endpoint for fails before anything is sent" {
         // FIPS is a property of AWS's own endpoints: the rules refuse it with an address of
         // your own.
         let both = aws.Config { region_name: "eu-west-1", endpoint_url: "http://127.0.0.1:4566", use_fips: true }
-        provide { Signpost, aws.Call.Live(both), aws.sqs.Sqs.Live } {
+        provide { Signpost, std.sys.Clock.Test, aws.Call.Live(both), aws.sqs.Sqs.Live } {
             let answer = try aws.sqs.Sqs.list_queues(aws.sqs.ListQueuesRequest {})
-            assert answer is .Err(e) && e.kind == .Config && e.code == aws.rules.NO_ENDPOINT
+            assert answer is .Err(e) && e.kind == .Config && e.code == aws.error.NO_ENDPOINT
                 && e.message == "Invalid Configuration: FIPS and custom endpoint are not supported"
             assert Route.taken().len() == 0
         }
 
         // A directory bucket is signed with a session, which `aws.Call.S3Express` asks for:
         // without that layer the call is refused.
-        provide { Signpost, aws.Call.Live(aws.Config { region_name: "eu-west-1" }), aws.s3.S3.Live } {
+        provide { Signpost, std.sys.Clock.Test, aws.Call.Live(aws.Config { region_name: "eu-west-1" }), aws.s3.S3.Live } {
             let request = aws.s3.HeadObjectRequest { bucket: "notes--euw1-az1--x-s3", key: "notes.txt" }
             let answer = try aws.s3.S3.head_object(request)
-            assert answer is .Err(e) && e.kind == .Config && e.code == aws.NO_S3EXPRESS_SESSION
+            assert answer is .Err(e) && e.kind == .Config && e.code == aws.error.NO_S3_EXPRESS_SESSION
             assert Route.taken().len() == 0
         }
     }
@@ -1153,7 +1158,7 @@ test "a call the rules have no endpoint for fails before anything is sent" {
 // #region test-unsigned
 test "an operation the model leaves unsigned is sent as it is" {
     let config = aws.Config { region_name: "eu-west-1" }
-    provide { std.sys.Random.Fixed, Signpost, aws.Call.Live(config), aws.sts.Sts.Live } {
+    provide { std.sys.Random.Fixed, Signpost, std.sys.Clock.Test, aws.Call.Live(config), aws.sts.Sts.Live } {
         // Asking who the caller is: signed, as nearly every call is.
         let _me = try aws.sts.Sts.get_caller_identity(aws.sts.GetCallerIdentityRequest {})
 
@@ -1196,7 +1201,7 @@ test "a service that takes a bearer token gets it from Call.Bearer" {
 
         // The layer names the service by the name it signs as, and gives
         // its calls the token.
-        provide { Signpost, aws.Call.Live(config), aws.Call.Bearer("ledger", token), Ledger.Live } {
+        provide { Signpost, std.sys.Clock.Test, aws.Call.Live(config), aws.Call.Bearer("ledger", token), Ledger.Live } {
             Ledger.close_books()?
             let taken = Route.taken()
             assert taken.len() == 1
@@ -1205,7 +1210,7 @@ test "a service that takes a bearer token gets it from Call.Bearer" {
 
         // A token for another service is not this one's: the call fails
         // before anything is sent, as it does without the layer.
-        provide { Signpost, aws.Call.Live(config), aws.Call.Bearer("codecatalyst", "another-token"), Ledger.Live } {
+        provide { Signpost, std.sys.Clock.Test, aws.Call.Live(config), aws.Call.Bearer("codecatalyst", "another-token"), Ledger.Live } {
             let answer = try Ledger.close_books()
             assert answer is .Err(e) && e.kind == .Credentials && e.code == "NoToken"
             assert Route.taken().len() == 0
@@ -1213,7 +1218,7 @@ test "a service that takes a bearer token gets it from Call.Bearer" {
 
         // A token never travels in the clear.
         let plain = aws.Config { region_name: "eu-west-1", endpoint_url: "http://127.0.0.1:4566" }
-        provide { Signpost, aws.Call.Live(plain), aws.Call.Bearer("ledger", "secret-token"), Ledger.Live } {
+        provide { Signpost, std.sys.Clock.Test, aws.Call.Live(plain), aws.Call.Bearer("ledger", "secret-token"), Ledger.Live } {
             let answer = try Ledger.close_books()
             assert answer is .Err(e) && e.kind == .Config && e.code == "InvalidEndpoint"
             assert Route.taken().len() == 0

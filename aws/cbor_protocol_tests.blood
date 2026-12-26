@@ -330,7 +330,7 @@ test "an rpcv2Cbor failure that is not one of the protocol is known by its statu
 
 test "Call.Live signs an rpcv2Cbor request and reads the failure of its answer" {
     let refusal = cbor_failure(400, ["__type", "smithy.protocoltests.rpcv2Cbor#InvalidGreeting", "Message", "Hi"])
-    provide { std.sys.Random.Fixed, Taped([.Ok(cbor_answer(200, "bf6576616c7565626869ff")), .Ok(refusal)]), Call.Live(eu()), RpcV2Protocol.Live } {
+    provide { std.sys.Random.Fixed, Taped([.Ok(cbor_answer(200, "bf6576616c7565626869ff")), .Ok(refusal)]), std.sys.Clock.Test, Call.Live(eu()), RpcV2Protocol.Live } {
         let out = RpcV2Protocol.optional_input_output(CborOptional { value: .Some("ho") })?
         assert out.value == .Some("hi")
         let sent = TapeCtl.sent()

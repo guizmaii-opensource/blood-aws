@@ -18,6 +18,24 @@ pub fn Blob.to_text(b: Blob) -> str fails { std.Malformed } {
     std.bytes.to_str(b.bytes)?
 }
 
+/// What the `Unknown` variant of a generated union holds: a member the service sent that
+/// this client does not know, which is one the model the client was generated from does not
+/// have. `name` is the member's name on the wire. It is empty for a union of which no member
+/// is set, which is what `std.Default` gives for a union: `aws.UnknownMember {}`.
+///
+/// Read it by field (`.Unknown(member) => member.name`), and build one, in a test, with the
+/// fields you mean: this struct may gain fields, each with a default, as the client learns to
+/// keep more of what it was sent.
+@derive(Eq, Default)
+pub struct UnknownMember {
+    pub name: str = ""
+}
+
+/// Whether no member of the union was set: the name is empty.
+pub fn UnknownMember.is_unset(m: UnknownMember) -> bool {
+    m.name.is_empty()
+}
+
 impl std.Json for Blob {
     fn to_json(x: Self, mut out: [u8], mut at: u64) {
         std.json.put_str(mut out, mut at, std.enc.base64_str(x.bytes, .Standard))

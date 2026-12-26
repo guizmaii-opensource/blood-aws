@@ -4821,14 +4821,14 @@ pub enum PolicyIdentifier {
     /// An inline policy identifier consisting of a policy name and the entity it is attached to.
     /// Wildcard characters (* and ?) in the entity name can match multiple entities.
     InlinePolicyIdentifier(InlinePolicyIdentifierType),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for PolicyIdentifier {
-    fn default() -> PolicyIdentifier { .Unknown("") }
+    fn default() -> PolicyIdentifier { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Query for PolicyIdentifier {
@@ -4837,7 +4837,7 @@ impl aws.Query for PolicyIdentifier {
             .PolicyType(v) => aws.internal.put_form<PolicyIdentifierPolicyType>(mut w, key, "PolicyType", v),
             .PolicyArn(v) => aws.internal.put_form<str>(mut w, key, "PolicyArn", v),
             .InlinePolicyIdentifier(v) => aws.internal.put_form<InlinePolicyIdentifierType>(mut w, key, "InlinePolicyIdentifier", v),
-            .Unknown(name) => aws.internal.form_unknown(mut w, "PolicyIdentifier", name),
+            .Unknown(member) => aws.internal.form_unknown(mut w, "PolicyIdentifier", member.name),
         }
     }
 }
@@ -6830,21 +6830,21 @@ pub struct WorkloadIdentityJwtSignerConfiguration {
 pub enum WorkloadIdentityOutboundSignerConfiguration {
     /// The Amazon Web Services Private CA certificate authority of the X.509 signer.
     X509(WorkloadIdentityPrivateCa),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for WorkloadIdentityOutboundSignerConfiguration {
-    fn default() -> WorkloadIdentityOutboundSignerConfiguration { .Unknown("") }
+    fn default() -> WorkloadIdentityOutboundSignerConfiguration { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Query for WorkloadIdentityOutboundSignerConfiguration {
     fn to_query(x: Self, key: str, mut w: aws.query.Writer) {
         match x {
             .X509(v) => aws.internal.put_form<WorkloadIdentityPrivateCa>(mut w, key, "X509", v),
-            .Unknown(name) => aws.internal.form_unknown(mut w, "WorkloadIdentityOutboundSignerConfiguration", name),
+            .Unknown(member) => aws.internal.form_unknown(mut w, "WorkloadIdentityOutboundSignerConfiguration", member.name),
         }
     }
 }
@@ -6853,13 +6853,13 @@ impl aws.Xml for WorkloadIdentityOutboundSignerConfiguration {
     fn to_xml(x: Self, mut w: aws.xml.Writer) {
         match x {
             .X509(v) => aws.internal.put_xml<WorkloadIdentityPrivateCa>(mut w, "X509", "", "", v),
-            .Unknown(name) => aws.internal.xml_unknown(mut w, "WorkloadIdentityOutboundSignerConfiguration", name),
+            .Unknown(member) => aws.internal.xml_unknown(mut w, "WorkloadIdentityOutboundSignerConfiguration", member.name),
         }
     }
 
     fn from_xml(node: aws.xml.Node) -> WorkloadIdentityOutboundSignerConfiguration fails { aws.Error } {
         if aws.internal.get_xml_opt<WorkloadIdentityPrivateCa>(node, "X509")? is .Some(m) { return .X509(m) }
-        .Unknown(aws.internal.xml_union_child(node))
+        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
 }
 
@@ -6872,14 +6872,14 @@ pub enum WorkloadIdentityOutboundSignerDetailConfiguration {
     X509(WorkloadIdentityPrivateCa),
     /// The IAM-managed signing key of the signer. Set when SignerType is JWT.
     Jwt(WorkloadIdentityJwtSignerConfiguration),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for WorkloadIdentityOutboundSignerDetailConfiguration {
-    fn default() -> WorkloadIdentityOutboundSignerDetailConfiguration { .Unknown("") }
+    fn default() -> WorkloadIdentityOutboundSignerDetailConfiguration { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Xml for WorkloadIdentityOutboundSignerDetailConfiguration {
@@ -6887,14 +6887,14 @@ impl aws.Xml for WorkloadIdentityOutboundSignerDetailConfiguration {
         match x {
             .X509(v) => aws.internal.put_xml<WorkloadIdentityPrivateCa>(mut w, "X509", "", "", v),
             .Jwt(v) => aws.internal.put_xml<WorkloadIdentityJwtSignerConfiguration>(mut w, "Jwt", "", "", v),
-            .Unknown(name) => aws.internal.xml_unknown(mut w, "WorkloadIdentityOutboundSignerDetailConfiguration", name),
+            .Unknown(member) => aws.internal.xml_unknown(mut w, "WorkloadIdentityOutboundSignerDetailConfiguration", member.name),
         }
     }
 
     fn from_xml(node: aws.xml.Node) -> WorkloadIdentityOutboundSignerDetailConfiguration fails { aws.Error } {
         if aws.internal.get_xml_opt<WorkloadIdentityPrivateCa>(node, "X509")? is .Some(m) { return .X509(m) }
         if aws.internal.get_xml_opt<WorkloadIdentityJwtSignerConfiguration>(node, "Jwt")? is .Some(m) { return .Jwt(m) }
-        .Unknown(aws.internal.xml_union_child(node))
+        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
 }
 

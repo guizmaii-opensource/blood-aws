@@ -109,7 +109,7 @@ test "every member the model has of the requests of a transfer has a place" {
 
         assert members_of(types, "PutObjectRequest") == [
             "acl", "body", "bucket", "cache_control", "content_disposition", "content_encoding", "content_language",
-            "content_length", "content_md5", "content_type", "checksum_algorithm", "checksum_crc32", "checksum_crc32_c",
+            "content_length", "content_md5", "content_type", "checksum_algorithm", "checksum_crc32", "checksum_crc32c",
             "checksum_crc64_nvme", "checksum_sha1", "checksum_sha256", "checksum_sha512", "checksum_md5",
             "checksum_xxhash64", "checksum_xxhash3", "checksum_xxhash128", "expires", "if_match", "if_none_match",
             "grant_full_control", "grant_read", "grant_read_acp", "grant_write_acp", "key", "write_offset_bytes",
@@ -133,7 +133,7 @@ test "every member the model has of the requests of a transfer has a place" {
         // `content_length`, `content_md5` and the ten `checksum_*` are of the body of one
         // part, which the client sees to: a transfer names the algorithm and no more.
         assert members_of(types, "UploadPartRequest") == [
-            "body", "bucket", "content_length", "content_md5", "checksum_algorithm", "checksum_crc32", "checksum_crc32_c",
+            "body", "bucket", "content_length", "content_md5", "checksum_algorithm", "checksum_crc32", "checksum_crc32c",
             "checksum_crc64_nvme", "checksum_sha1", "checksum_sha256", "checksum_sha512", "checksum_md5",
             "checksum_xxhash64", "checksum_xxhash3", "checksum_xxhash128", "key", "part_number", "upload_id",
             "sse_customer_algorithm", "sse_customer_key", "sse_customer_key_md5", "request_payer", "expected_bucket_owner",
@@ -141,7 +141,7 @@ test "every member the model has of the requests of a transfer has a place" {
         // Of the ten `checksum_*` a transfer fills the three CRCs, which are the checksums S3
         // has of the whole of an object that was uploaded in parts.
         assert members_of(types, "CompleteMultipartUploadRequest") == [
-            "bucket", "key", "multipart_upload", "upload_id", "checksum_crc32", "checksum_crc32_c", "checksum_crc64_nvme",
+            "bucket", "key", "multipart_upload", "upload_id", "checksum_crc32", "checksum_crc32c", "checksum_crc64_nvme",
             "checksum_sha1", "checksum_sha256", "checksum_sha512", "checksum_md5", "checksum_xxhash64",
             "checksum_xxhash3", "checksum_xxhash128", "checksum_type", "mpu_object_size", "request_payer",
             "expected_bucket_owner", "if_match", "if_none_match", "sse_customer_algorithm", "sse_customer_key",
@@ -149,7 +149,7 @@ test "every member the model has of the requests of a transfer has a place" {
         ]
         // Of a part, a transfer lists the six checksums the client computes.
         assert members_of(types, "CompletedPart") == [
-            "e_tag", "checksum_crc32", "checksum_crc32_c", "checksum_crc64_nvme", "checksum_sha1", "checksum_sha256",
+            "etag", "checksum_crc32", "checksum_crc32c", "checksum_crc64_nvme", "checksum_sha1", "checksum_sha256",
             "checksum_sha512", "checksum_md5", "checksum_xxhash64", "checksum_xxhash3", "checksum_xxhash128",
             "part_number",
         ]
@@ -209,7 +209,7 @@ priv fn everything() -> aws.s3.PutObjectRequest {
 }
 
 test "what the request says goes to the requests of the multipart upload that take it" {
-    provide { std.tasks.Tasks = std.tasks.PoolTasks, aws.Call.Offline, aws.s3.S3.Live, FakeWorld(Spec {}), FakeS3() } {
+    provide { std.tasks.Tasks = std.tasks.PoolTasks, FakeWorld(Spec {}), FakeS3() } {
         let _ = send(small(4, 2), everything(), letters(8))?
         let seen = Fake.seen()
         assert seen.events.len() == 4 && seen.puts.is_empty()
@@ -247,7 +247,7 @@ test "what the request says goes to the requests of the multipart upload that ta
         // The conditions are those of the request that writes the object.
         assert complete.if_match == .Some("\"old\"") && complete.if_none_match == .Some("*")
     }
-    provide { std.tasks.Tasks = std.tasks.PoolTasks, aws.Call.Offline, aws.s3.S3.Live, FakeWorld(Spec { fail_part: 1 }), FakeS3() } {
+    provide { std.tasks.Tasks = std.tasks.PoolTasks, FakeWorld(Spec { fail_part: 1 }), FakeS3() } {
         assert failure_of(try send(small(4, 1), everything(), letters(8))).code == "InternalError"
         let abort = Fake.seen().aborts[0]
         assert abort.bucket == "bucket" && abort.key == "key" && abort.upload_id == "u-1"
@@ -257,7 +257,7 @@ test "what the request says goes to the requests of the multipart upload that ta
 }
 
 test "what a multipart upload has no place for fails the upload before anything is sent" {
-    provide { std.tasks.Tasks = std.tasks.PoolTasks, aws.Call.Offline, aws.s3.S3.Live, FakeWorld(Spec {}), FakeS3() } {
+    provide { std.tasks.Tasks = std.tasks.PoolTasks, FakeWorld(Spec {}), FakeS3() } {
         let md5 = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", content_md5: .Some("1B2M2Y8AsgTpgAmY7PhCfg==") }
         let e = failure_of(try send(small(4, 1), md5, letters(8)))
         assert e.kind == .Config && e.code == "InvalidRequest"
@@ -270,9 +270,9 @@ test "what a multipart upload has no place for fails the upload before anything 
         let named = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_algorithm: .Some(aws.s3.ChecksumAlgorithm.SHA256) }
         assert failure_of(try send(small(4, 1), named, letters(8))).message.contains("ask for `ObjectChecksum.Composite`")
         // Two checksums of the whole body, or one that is not of the algorithm that is named.
-        let two = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_crc32: .Some("a"), checksum_crc32_c: .Some("b") }
+        let two = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_crc32: .Some("a"), checksum_crc32c: .Some("b") }
         assert failure_of(try send(small(4, 1), two, letters(8))).message.contains("is set for CRC32 and for CRC32C")
-        let odd = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_algorithm: .Some(aws.s3.ChecksumAlgorithm.CRC32_C), checksum_crc32: .Some("a") }
+        let odd = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_algorithm: .Some(aws.s3.ChecksumAlgorithm.CRC32C), checksum_crc32: .Some("a") }
         assert failure_of(try send(small(4, 1), odd, letters(8))).message == "the request names the checksum algorithm CRC32C and states a checksum of CRC32"
         assert Fake.seen().events.is_empty()
 
@@ -286,19 +286,19 @@ test "what a multipart upload has no place for fails the upload before anything 
 }
 
 test "a checksum of the whole body that the caller states is held against the bytes" {
-    provide { std.tasks.Tasks = std.tasks.PoolTasks, aws.Call.Offline, aws.s3.S3.Live, FakeWorld(Spec {}), FakeS3() } {
+    provide { std.tasks.Tasks = std.tasks.PoolTasks, FakeWorld(Spec {}), FakeS3() } {
         let body = letters(8)
         let right = aws.checksum.of(aws.checksum.CRC32C, body) ?? ""
-        let stated = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_crc32_c: .Some(right.clone()) }
+        let stated = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_crc32c: .Some(right.clone()) }
         let _ = send(small(4, 1), stated, body)?
         let seen = Fake.seen()
         // The algorithm of the upload is the one of the checksum that was stated.
-        assert seen.creates[0].checksum_algorithm == .Some(aws.s3.ChecksumAlgorithm.CRC32_C)
-        assert seen.parts[0].checksum_algorithm == .Some(aws.s3.ChecksumAlgorithm.CRC32_C)
-        assert seen.completes[0].checksum_crc32_c == .Some(right.clone()) && seen.completes[0].checksum_crc32.is_none()
+        assert seen.creates[0].checksum_algorithm == .Some(aws.s3.ChecksumAlgorithm.CRC32C)
+        assert seen.parts[0].checksum_algorithm == .Some(aws.s3.ChecksumAlgorithm.CRC32C)
+        assert seen.completes[0].checksum_crc32c == .Some(right.clone()) && seen.completes[0].checksum_crc32.is_none()
 
         // A checksum that is not the one of the bytes: nothing is completed.
-        let wrong = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_crc32_c: .Some("AAAAAA==") }
+        let wrong = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_crc32c: .Some("AAAAAA==") }
         let e = failure_of(try send(small(4, 1), wrong, body))
         assert e.code == "ChecksumMismatch"
         assert e.message == "the request states the CRC32C `AAAAAA==` of the body, and the bytes that were uploaded have `${right}`"
@@ -309,7 +309,7 @@ test "a checksum of the whole body that the caller states is held against the by
 }
 
 test "a composite checksum lists the checksums of the parts" {
-    provide { std.tasks.Tasks = std.tasks.PoolTasks, aws.Call.Offline, aws.s3.S3.Live, FakeWorld(Spec {}), FakeS3() } {
+    provide { std.tasks.Tasks = std.tasks.PoolTasks, FakeWorld(Spec {}), FakeS3() } {
         let composite = UploadOptions { multipart_threshold: 4, part_size: 4, concurrency: 1, checksum: .Composite }
         let sha = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_algorithm: .Some(aws.s3.ChecksumAlgorithm.SHA256) }
         let _ = send(composite, sha, letters(8))?
@@ -338,7 +338,7 @@ test "a composite checksum lists the checksums of the parts" {
 }
 
 test "an upload that states no checksum adds nothing of one, and not the size either" {
-    provide { std.tasks.Tasks = std.tasks.PoolTasks, aws.Call.Offline, aws.s3.S3.Live, FakeWorld(Spec {}), FakeS3() } {
+    provide { std.tasks.Tasks = std.tasks.PoolTasks, FakeWorld(Spec {}), FakeS3() } {
         let none = UploadOptions { multipart_threshold: 4, part_size: 4, concurrency: 1, checksum: ObjectChecksum.None }
         let _ = send(none, to("k"), letters(8))?
         let seen = Fake.seen()
@@ -352,7 +352,7 @@ test "an upload that states no checksum adds nothing of one, and not the size ei
         // without: nothing goes that the model does not require.
         assert last.mpu_object_size.is_none()
         let listed = (last.multipart_upload ?? aws.s3.CompletedMultipartUpload {}).parts ?? []
-        assert listed.len() == 2 && listed[0].e_tag == .Some("\"p1\"") && listed[0].checksum_crc32.is_none()
+        assert listed.len() == 2 && listed[0].etag == .Some("\"p1\"") && listed[0].checksum_crc32.is_none()
 
         // Naming an algorithm, or stating a checksum, and stating none cannot both be meant.
         let sha = aws.s3.PutObjectRequest { bucket: "bucket", key: "k", checksum_algorithm: .Some(aws.s3.ChecksumAlgorithm.SHA256) }

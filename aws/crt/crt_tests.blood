@@ -384,7 +384,7 @@ test "what a failed call of the shim becomes" {
     let closed_resolving = failure(ERR_CLOSED, "closed", true)
     assert closed_resolving.kind == .Config && closed_resolving.code == "RuntimeClosed"
     let odd = failure(-6, "odd", false)
-    assert odd.kind == .Transport && odd.code == "CrtFailure" && !odd.retryable
+    assert odd.kind == .Transport && odd.code == "TransportFailed" && !odd.retryable
 }
 
 test "the CRT refuses what it cannot sign or send" {
@@ -685,7 +685,7 @@ test "a bad CA bundle stops the runtime from starting" {
                 Runtime.close(move rt)
                 assert false
             },
-            .Err(e) => assert e.kind == .Config && e.code == "CrtStartFailed",
+            .Err(e) => assert e.kind == .Config && e.code == "RuntimeStartFailed",
         }
     }
 }

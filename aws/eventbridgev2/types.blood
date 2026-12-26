@@ -631,14 +631,14 @@ pub enum EventSourceConfiguration {
     /// Configuration for receiving events that a third-party provider sends to an HTTPS webhook
     /// URL.
     WebhookEventsConfiguration(WebhookEventsSourceConfiguration),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for EventSourceConfiguration {
-    fn default() -> EventSourceConfiguration { .Unknown("") }
+    fn default() -> EventSourceConfiguration { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Cbor for EventSourceConfiguration {
@@ -647,7 +647,7 @@ impl aws.Cbor for EventSourceConfiguration {
             .AwsServiceEventsConfiguration(v) => aws.internal.put_cbor_one<AwsServiceEventsSourceConfiguration>(mut out, "AwsServiceEventsConfiguration", v),
             .PartnerEventsConfiguration(v) => aws.internal.put_cbor_one<PartnerEventsSourceConfiguration>(mut out, "PartnerEventsConfiguration", v),
             .WebhookEventsConfiguration(v) => aws.internal.put_cbor_one<WebhookEventsSourceConfiguration>(mut out, "WebhookEventsConfiguration", v),
-            .Unknown(name) => aws.internal.cbor_unknown(mut out, "EventSourceConfiguration", name),
+            .Unknown(member) => aws.internal.cbor_unknown(mut out, "EventSourceConfiguration", member.name),
         }
     }
 
@@ -655,7 +655,7 @@ impl aws.Cbor for EventSourceConfiguration {
         if aws.internal.get_cbor_opt<AwsServiceEventsSourceConfiguration>(v, "AwsServiceEventsConfiguration")? is .Some(m) { return .AwsServiceEventsConfiguration(m) }
         if aws.internal.get_cbor_opt<PartnerEventsSourceConfiguration>(v, "PartnerEventsConfiguration")? is .Some(m) { return .PartnerEventsConfiguration(m) }
         if aws.internal.get_cbor_opt<WebhookEventsSourceConfiguration>(v, "WebhookEventsConfiguration")? is .Some(m) { return .WebhookEventsConfiguration(m) }
-        .Unknown(aws.internal.cbor_union_key(v)?)
+        .Unknown(aws.UnknownMember { name: aws.internal.cbor_union_key(v)? })
     }
 }
 
@@ -1982,14 +1982,14 @@ pub enum WebhookAuthConfiguration {
     BasicHttpAuthConfiguration(WebhookBasicHttpAuthConfiguration),
     /// The provider signs each request with an HMAC of the secret.
     HmacAuthConfiguration(WebhookHmacAuthConfiguration),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for WebhookAuthConfiguration {
-    fn default() -> WebhookAuthConfiguration { .Unknown("") }
+    fn default() -> WebhookAuthConfiguration { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Cbor for WebhookAuthConfiguration {
@@ -1998,7 +1998,7 @@ impl aws.Cbor for WebhookAuthConfiguration {
             .StaticTokenAuthConfiguration(v) => aws.internal.put_cbor_one<WebhookStaticTokenAuthConfiguration>(mut out, "StaticTokenAuthConfiguration", v),
             .BasicHttpAuthConfiguration(v) => aws.internal.put_cbor_one<WebhookBasicHttpAuthConfiguration>(mut out, "BasicHttpAuthConfiguration", v),
             .HmacAuthConfiguration(v) => aws.internal.put_cbor_one<WebhookHmacAuthConfiguration>(mut out, "HmacAuthConfiguration", v),
-            .Unknown(name) => aws.internal.cbor_unknown(mut out, "WebhookAuthConfiguration", name),
+            .Unknown(member) => aws.internal.cbor_unknown(mut out, "WebhookAuthConfiguration", member.name),
         }
     }
 
@@ -2006,7 +2006,7 @@ impl aws.Cbor for WebhookAuthConfiguration {
         if aws.internal.get_cbor_opt<WebhookStaticTokenAuthConfiguration>(v, "StaticTokenAuthConfiguration")? is .Some(m) { return .StaticTokenAuthConfiguration(m) }
         if aws.internal.get_cbor_opt<WebhookBasicHttpAuthConfiguration>(v, "BasicHttpAuthConfiguration")? is .Some(m) { return .BasicHttpAuthConfiguration(m) }
         if aws.internal.get_cbor_opt<WebhookHmacAuthConfiguration>(v, "HmacAuthConfiguration")? is .Some(m) { return .HmacAuthConfiguration(m) }
-        .Unknown(aws.internal.cbor_union_key(v)?)
+        .Unknown(aws.UnknownMember { name: aws.internal.cbor_union_key(v)? })
     }
 }
 
@@ -2037,14 +2037,14 @@ pub enum WebhookCredential {
     /// removes a leading "whsec_". The key must be 16 to 512 bytes; with BASE64 SecretEncoding,
     /// this is measured after decoding.
     HmacSecretValue(str),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for WebhookCredential {
-    fn default() -> WebhookCredential { .Unknown("") }
+    fn default() -> WebhookCredential { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.Cbor for WebhookCredential {
@@ -2053,7 +2053,7 @@ impl aws.Cbor for WebhookCredential {
             .StaticTokenSecretValue(v) => aws.internal.put_cbor_one<str>(mut out, "StaticTokenSecretValue", v),
             .BasicHttpPassword(v) => aws.internal.put_cbor_one<str>(mut out, "BasicHttpPassword", v),
             .HmacSecretValue(v) => aws.internal.put_cbor_one<str>(mut out, "HmacSecretValue", v),
-            .Unknown(name) => aws.internal.cbor_unknown(mut out, "WebhookCredential", name),
+            .Unknown(member) => aws.internal.cbor_unknown(mut out, "WebhookCredential", member.name),
         }
     }
 
@@ -2061,7 +2061,7 @@ impl aws.Cbor for WebhookCredential {
         if aws.internal.get_cbor_opt<str>(v, "StaticTokenSecretValue")? is .Some(m) { return .StaticTokenSecretValue(m) }
         if aws.internal.get_cbor_opt<str>(v, "BasicHttpPassword")? is .Some(m) { return .BasicHttpPassword(m) }
         if aws.internal.get_cbor_opt<str>(v, "HmacSecretValue")? is .Some(m) { return .HmacSecretValue(m) }
-        .Unknown(aws.internal.cbor_union_key(v)?)
+        .Unknown(aws.UnknownMember { name: aws.internal.cbor_union_key(v)? })
     }
 }
 

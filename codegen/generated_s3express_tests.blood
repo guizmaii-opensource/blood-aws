@@ -300,10 +300,10 @@ test "with session authentication off a directory bucket is signed for with the 
 test "without the session layer a call to a directory bucket is refused and nothing is sent" {
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(express_config()), aws.s3.S3.Live } {
         let refused = try express_head(EXPRESS_BUCKET, "k")
-        assert refused is .Err(e) && e.kind == .Config && e.code == aws.NO_S3EXPRESS_SESSION
+        assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert refused is .Err(e) && e.message == "S3 HeadObject goes to a directory bucket, whose calls are signed with the credentials of a session of the bucket, and nobody asked for one: provide `aws.Call.S3Express(config)` after `aws.Call.Live`, or set `Config.s3_disable_express_session_auth`"
         let unsigned = try aws.s3.presign.get_object(aws.s3.GetObjectRequest { bucket: EXPRESS_BUCKET, key: "k" }, 60)
-        assert unsigned is .Err(e) && e.code == aws.NO_S3EXPRESS_SESSION
+        assert unsigned is .Err(e) && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert ExpressCtl.sent().is_empty()
     }
 }
@@ -336,10 +336,10 @@ test "a session that is not given fails the call with its error, and the next ca
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake(script), aws.Signer.SigV4, aws.Call.Live(express_config()), aws.Call.S3Express(express_config()), aws.s3.S3.Live } {
         assert express_outcome("1") == "AccessDenied"
         assert express_outcome("2") == "ConnectionError"
-        assert express_outcome("3") == aws.S3EXPRESS_SESSION_FAILED
-        assert express_outcome("4") == aws.S3EXPRESS_SESSION_FAILED
-        assert express_outcome("5") == aws.S3EXPRESS_SESSION_FAILED
-        assert express_outcome("6") == aws.S3EXPRESS_SESSION_FAILED
+        assert express_outcome("3") == aws.error.S3_EXPRESS_SESSION_FAILED
+        assert express_outcome("4") == aws.error.S3_EXPRESS_SESSION_FAILED
+        assert express_outcome("5") == aws.error.S3_EXPRESS_SESSION_FAILED
+        assert express_outcome("6") == aws.error.S3_EXPRESS_SESSION_FAILED
         let odd = try express_head(EXPRESS_BUCKET, "x")
         // Nothing but the question went out so far: no call was sent without a session, and
         // no failure was kept in place of one.
@@ -592,7 +592,7 @@ test "a retry layer above gets a new session for its next try, where it tries ag
     api.retryable = "ExpiredToken"
     let marked = aws.Request { api, operation: "HeadObject", method: "HEAD", path: "/k", headers: [], body: [], bucket: EXPRESS_BUCKET }
     let plain = aws.Request { api: aws.s3.S3.api(), operation: "HeadObject", method: "HEAD", path: "/k", headers: [], body: [], bucket: EXPRESS_BUCKET }
-    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(express_config()), aws.Call.S3Express(express_config()), aws.Call.Retry(aws.RetryPolicy {}) } {
+    provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(express_config()), aws.Call.S3Express(express_config()), aws.Call.Retry.Simple(aws.RetryPolicy {}) } {
         ExpressCtl.answers([express_error(400, "ExpiredToken")])
         let _ = aws.Call.send(marked)?
         assert express_lines() == [
@@ -762,7 +762,7 @@ test "the credentials of a session that would write a header of their own are re
         let script: Vec<Result<aws.HttpResponse, aws.Error>> = [express_refused(200, "<CreateSessionResult><Credentials>${credentials}<Expiration>1970-01-01T00:05:00Z</Expiration></Credentials></CreateSessionResult>")]
         provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake(script), aws.Signer.SigV4, aws.Call.Live(express_config()), aws.Call.S3Express(express_config()), aws.s3.S3.Live } {
             let refused = try express_head(EXPRESS_BUCKET, "k")
-            assert refused is .Err(e) && e.kind == .Serialization && e.code == aws.S3EXPRESS_SESSION_FAILED
+            assert refused is .Err(e) && e.kind == .Serialization && e.code == aws.error.S3_EXPRESS_SESSION_FAILED
             assert refused is .Err(e) && e.message == "S3 CreateSession answered with credentials that hold a control character, and HeadObject on the directory bucket ${EXPRESS_BUCKET} is signed with nothing else"
             // Nothing went out with them, and the next call asks again.
             assert ExpressCtl.sent().len() == 1
@@ -779,7 +779,7 @@ test "the two layers are given one configuration, and what happens when they are
     // are off, it asks for none, and a `Call.Live` that was not told refuses the call.
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(on), aws.Call.S3Express(off), aws.s3.S3.Live } {
         let refused = try express_head(EXPRESS_BUCKET, "k")
-        assert refused is .Err(e) && e.code == aws.NO_S3EXPRESS_SESSION
+        assert refused is .Err(e) && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert ExpressCtl.sent().is_empty()
     }
     // The other way round a session is asked for that `Call.Live` has no use for: the call

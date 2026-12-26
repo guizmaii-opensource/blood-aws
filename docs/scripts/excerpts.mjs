@@ -200,22 +200,23 @@ export const SOURCES = {
   'request.blood': [decl('aws/call.blood', 'struct', 'Request')],
   'call.blood': [decl('aws/call.blood', 'service', 'Call')],
   'call-live.blood': [decl('aws/call.blood', 'layer', 'Call.Live')],
-  'call-retry.blood': [decl('aws/call.blood', 'layer', 'Call.Retry')],
+  'call-retry.blood': [decl('aws/retry.blood', 'layer', 'Call.Retry')],
   'call-logged.blood': [decl('aws/call.blood', 'layer', 'Call.Logged')],
-  'retry-policy.blood': [decl('aws/call.blood', 'struct', 'RetryPolicy'), decl('aws/call.blood', 'fn', 'RetryPolicy.delay_ms')],
-  // The retry strategies of the SDKs: the two layers, the structure they
+  'retry-policy.blood': [decl('aws/retry.blood', 'struct', 'RetryPolicy')],
+  // The retry strategies of the SDKs and the simple one: the three layers, the structure they
   // take, and tests that pin them down. The page says in its own words what the layers' comments say.
   'call-retry-sdk.blood': [
-    decl('aws/retry.blood', 'layer', 'Call.Retry.Standard', { doc: false }),
+    decl('aws/retry.blood', 'layer', 'Call.Retry', { doc: false }),
     decl('aws/retry.blood', 'layer', 'Call.Retry.Adaptive', { doc: false }),
+    decl('aws/retry.blood', 'layer', 'Call.Retry.Simple', { doc: false }),
   ],
   'retry-strategy.blood': [
-    decl('aws/retry.blood', 'struct', 'RetryStrategy'),
     decl('aws/retry.blood', 'const', 'RETRY_COST'),
     decl('aws/retry.blood', 'const', 'RETRY_COST_TRANSPORT'),
     decl('aws/retry.blood', 'const', 'RETRY_PAYBACK'),
-    decl('aws/retry.blood', 'fn', 'RetryStrategy.backoff_ms'),
-    decl('aws/retry.blood', 'fn', 'RetryStrategy.pause_ms'),
+    decl('aws/retry.blood', 'fn', 'RetryPolicy.backoff_ms'),
+    decl('aws/retry.blood', 'fn', 'RetryPolicy.pause_ms'),
+    decl('aws/retry.blood', 'fn', 'RetryPolicy.simple_delay_ms'),
   ],
   'test-retry-late.blood': [
     comment('examples/s3_tests.blood'),
@@ -224,7 +225,7 @@ export const SOURCES = {
   ],
   'test-retry-adaptive.blood': [test('aws/retry_tests.blood', 'Call.Retry.Adaptive makes tries wait once a service throttles')],
   // The pages and the waiters.
-  'pages.blood': [decl('aws/pages.blood', 'struct', 'Pages'), decl('aws/pages.blood', 'fn', 'Pages.of')],
+  'pages.blood': [decl('aws/pages.blood', 'struct', 'Pages'), decl('aws/pages.blood', 'fn', 'Pages.new')],
   'pages-example.blood': [comment('examples/list.blood'), decl('examples/list.blood', 'fn', 'queue_urls'), decl('examples/list.blood', 'fn', 'table_names')],
   'test-pages-s3.blood': [test('codegen/generated_pages_tests.blood', 'S3 list_objects_v2 pages follow the continuation token until IsTruncated is false')],
   'test-pages-again.blood': [test('aws/waiter_tests.blood', 'a page that fails can be asked for again, and the pages can be left early')],
@@ -567,15 +568,9 @@ export const TABLES = {
       request_id: 'The request id the service answered with, when it sent one.',
     },
   },
-  'retry-policy.md': {
-    file: 'aws/call.blood',
-    struct: 'RetryPolicy',
-    notes: {
-      base_delay_ms: 'The pause before the second try. It doubles with each further try.',
-      max_delay_ms: 'No pause is longer than this.',
-    },
-  },
-  'retry-strategy.md': { file: 'aws/retry.blood', struct: 'RetryStrategy' },
+  // One structure for the three retry layers since 1.0: both tables are of it.
+  'retry-policy.md': { file: 'aws/retry.blood', struct: 'RetryPolicy' },
+  'retry-strategy.md': { file: 'aws/retry.blood', struct: 'RetryPolicy' },
   'request.md': {
     file: 'aws/call.blood',
     struct: 'Request',

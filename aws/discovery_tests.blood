@@ -93,15 +93,15 @@ priv fn cell_written(word: str) -> str needs { Cells } {
 }
 
 test "without the discovery layer such a call is refused and nothing is sent, and an address of your own needs none" {
-    provide { std.sys.Random.Fixed, Taped([said("a")]), Call.Live(eu()), Cells.Live } {
+    provide { std.sys.Random.Fixed, Taped([said("a")]), std.sys.Clock.Test, Call.Live(eu()), Cells.Live } {
         let refused = try Cells.write(EchoInput { message: "1" })
-        assert refused is .Err(e) && e.kind == .Config && e.code == NO_DISCOVERY
+        assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.NO_ENDPOINT_DISCOVERY
         assert refused is .Err(e) && e.message == "Cells Write goes to an address that DescribeEndpoints returns, and nobody asked for it: provide `aws.Call.Discovery(config)` after `aws.Call.Live`"
         assert TapeCtl.sent().len() == 0
         assert Cells.plain(EchoInput { message: "2" })?.message == "a"
     }
     let local = Config { region_name: "eu-west-1", endpoint_url: "http://127.0.0.1:4566" }
-    provide { std.sys.Random.Fixed, Taped([said("a")]), Call.Live(local), Cells.Live } {
+    provide { std.sys.Random.Fixed, Taped([said("a")]), std.sys.Clock.Test, Call.Live(local), Cells.Live } {
         assert cell_written("1") == "a"
         assert TapeCtl.sent()[0].url == "http://127.0.0.1:4566/"
     }
@@ -113,7 +113,7 @@ test "without the discovery layer such a call is refused and nothing is sent, an
     // The pure question, where a call goes, has the same two answers.
     let req = Request { api: Cells.api(), operation: "Write", method: "POST", path: "/", headers: [], body: [] }
     let nowhere = try eu().target(req)
-    assert nowhere is .Err(e) && e.code == NO_DISCOVERY
+    assert nowhere is .Err(e) && e.code == aws.error.NO_ENDPOINT_DISCOVERY
     assert req.address.is_empty()
     req.address = test_address(Cells.api(), "https://cell-9.cells.eu-west-1.amazonaws.com")
     assert !req.address.is_empty()
@@ -132,8 +132,8 @@ test "a discovery that fails fails the call, and the next call asks again" {
     ]
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, Taped(script), Call.Live(eu()), Call.Discovery(eu()), Cells.Live } {
         assert cell_written("1") == "ThrottlingException"
-        assert cell_written("2") == DISCOVERY_FAILED
-        assert cell_written("3") == DISCOVERY_FAILED
+        assert cell_written("2") == aws.error.ENDPOINT_DISCOVERY_FAILED
+        assert cell_written("3") == aws.error.ENDPOINT_DISCOVERY_FAILED
         let odd = try Cells.write(EchoInput { message: "4" })
         assert odd is .Err(e) && e.message == "Cells DescribeEndpoints answered with what is not JSON, and Write has nowhere else to go"
         // Nothing but the question went out so far.
@@ -188,7 +188,7 @@ test "a discovery is trusted with a host name and nothing else: the call goes th
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, Taped(script), Call.Live(eu()), Call.Discovery(eu()), Cells.Live } {
         for address in hostile {
             let refused = try Cells.write(EchoInput { message: "1" })
-            assert refused is .Err(e) && e.code == DISCOVERY_FAILED
+            assert refused is .Err(e) && e.code == aws.error.ENDPOINT_DISCOVERY_FAILED
             assert refused is .Err(e) && e.message == "Cells DescribeEndpoints named an address that is not a host name, and Write has nowhere else to go"
         }
         // Nothing but the questions went out, each to the regional endpoint.
@@ -540,7 +540,7 @@ test "an operation that can be discovered and need not goes to the regional endp
     // Without the layer, and whatever the settings say: there is nobody to ask.
     let modes: Vec<EndpointDiscovery> = [.Auto, .Enabled, .Disabled]
     for mode in modes {
-        provide { std.sys.Random.Fixed, Taped([said("a")]), Call.Live(eu_discovering(mode)), Vaults.Live } {
+        provide { std.sys.Random.Fixed, Taped([said("a")]), std.sys.Clock.Test, Call.Live(eu_discovering(mode)), Vaults.Live } {
             assert vault_fetched("1") == "a"
             assert cells_sent() == ["vaults.eu-west-1.amazonaws.com Vaults_1.Fetch"]
         }
@@ -609,22 +609,22 @@ test "turned off, the operation that has nowhere else to go is refused with an a
     let wanted = "Vaults Must goes to an address that DescribeEndpoints returns and nowhere else, and endpoint discovery is turned off (`Config.endpoint_discovery`, AWS_ENDPOINT_DISCOVERY_ENABLED)"
     let req = Request { api: Vaults.api(), operation: "Must", method: "POST", path: "/", headers: [], body: [], address: test_address(Vaults.api(), "https://vault-1.vaults.eu-west-1.amazonaws.com") }
     let pure = try off.target(req)
-    assert pure is .Err(e) && e.kind == .Config && e.code == DISCOVERY_REQUIRED && e.message == wanted
+    assert pure is .Err(e) && e.kind == .Config && e.code == aws.error.ENDPOINT_DISCOVERY_REQUIRED && e.message == wanted
     // With the layer and without it, sent whole, begun or presigned.
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, Taped([said("a")]), Call.Live(off), Call.Discovery(off) } {
         let sent = try Call.send(req)
-        assert sent is .Err(e) && e.code == DISCOVERY_REQUIRED && e.message == wanted
+        assert sent is .Err(e) && e.code == aws.error.ENDPOINT_DISCOVERY_REQUIRED && e.message == wanted
         let upload = req.clone()
         upload.payload = "UNSIGNED-PAYLOAD"
         let begun = try Call.begin(upload)
-        assert begun is .Err(e) && e.code == DISCOVERY_REQUIRED
+        assert begun is .Err(e) && e.code == aws.error.ENDPOINT_DISCOVERY_REQUIRED
         let url = try Call.presign(req, 60)
-        assert url is .Err(e) && e.code == DISCOVERY_REQUIRED
+        assert url is .Err(e) && e.code == aws.error.ENDPOINT_DISCOVERY_REQUIRED
         assert TapeCtl.sent().is_empty() && TapeCtl.signed() == 0
     }
-    provide { std.sys.Random.Fixed, Taped([said("a")]), Call.Live(off) } {
+    provide { std.sys.Random.Fixed, Taped([said("a")]), std.sys.Clock.Test, Call.Live(off) } {
         let sent = try Call.send(req)
-        assert sent is .Err(e) && e.code == DISCOVERY_REQUIRED && e.message == wanted
+        assert sent is .Err(e) && e.code == aws.error.ENDPOINT_DISCOVERY_REQUIRED && e.message == wanted
         assert TapeCtl.sent().is_empty() && TapeCtl.signed() == 0
     }
     // The same request where the settings do not turn discovery off goes to its address.
@@ -749,10 +749,10 @@ test "a discovery that is answered with an error, or with what names no address,
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, Taped(script), Call.Live(on), Call.Discovery(on), Vaults.Live } {
         let denied = try Vaults.fetch(EchoInput { message: "1" })
         assert denied is .Err(e) && e.kind == .Service && e.code == "AccessDeniedException"
-        assert vault_fetched("2") == DISCOVERY_FAILED
+        assert vault_fetched("2") == aws.error.ENDPOINT_DISCOVERY_FAILED
         let odd = try Vaults.fetch(EchoInput { message: "3" })
         assert odd is .Err(e) && e.message == "Vaults DescribeEndpoints answered with what is not JSON, and Fetch is not sent anywhere on such an answer while endpoint discovery is turned on (`Config.endpoint_discovery`)"
-        assert vault_fetched("4") == DISCOVERY_FAILED
+        assert vault_fetched("4") == aws.error.ENDPOINT_DISCOVERY_FAILED
         // Nothing but the questions went out, and none of them was remembered as unanswered.
         assert TapeCtl.sent().len() == 4
         assert vault_fetched("5") == "a"
@@ -765,18 +765,18 @@ test "turned off, the operation that has nowhere else to go is refused before an
     let wanted = "Vaults Must goes to an address that DescribeEndpoints returns and nowhere else, and endpoint discovery is turned off (`Config.endpoint_discovery`, AWS_ENDPOINT_DISCOVERY_ENABLED)"
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, Taped([said("a")]), Call.Live(off), Call.Discovery(off), Vaults.Live } {
         let refused = try Vaults.must(EchoInput { message: "1" })
-        assert refused is .Err(e) && e.kind == .Config && e.code == DISCOVERY_REQUIRED && e.message == wanted
+        assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.ENDPOINT_DISCOVERY_REQUIRED && e.message == wanted
         assert TapeCtl.sent().len() == 0 && TapeCtl.signed() == 0
     }
     // Without the layer it is the settings that are named, not the layer that is missing.
-    provide { std.sys.Random.Fixed, Taped([said("a")]), Call.Live(off), Vaults.Live } {
+    provide { std.sys.Random.Fixed, Taped([said("a")]), std.sys.Clock.Test, Call.Live(off), Vaults.Live } {
         let refused = try Vaults.must(EchoInput { message: "1" })
-        assert refused is .Err(e) && e.code == DISCOVERY_REQUIRED && e.message == wanted
+        assert refused is .Err(e) && e.code == aws.error.ENDPOINT_DISCOVERY_REQUIRED && e.message == wanted
         assert TapeCtl.sent().len() == 0
     }
     let req = Request { api: Vaults.api(), operation: "Must", method: "POST", path: "/", headers: [], body: [] }
     let pure = try off.target(req)
-    assert pure is .Err(e) && e.code == DISCOVERY_REQUIRED
+    assert pure is .Err(e) && e.code == aws.error.ENDPOINT_DISCOVERY_REQUIRED
     // An address of your own is where the call goes, as in the AWS SDKs.
     let local = Config { region_name: "eu-west-1", endpoint_url: "http://127.0.0.1:4566", endpoint_discovery: .Disabled }
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, Taped([said("a")]), Call.Live(local), Call.Discovery(local), Vaults.Live } {
@@ -890,7 +890,7 @@ test "a discovery that was cancelled, or answered with too much, fails such a ca
     let on = eu_discovering(.Enabled)
     // What `aws.crt` fails a call with besides a lost connection and a timeout, the failure
     // of a checksum, and a code of some other transport.
-    let codes: Vec<str> = ["Cancelled", "ResponseTooLarge", "CrtFailure", "ChecksumMismatch", "SomethingElse"]
+    let codes: Vec<str> = ["Cancelled", "ResponseTooLarge", "TransportFailed", "ChecksumMismatch", "SomethingElse"]
     for code in codes {
         let script: Vec<Result<HttpResponse, Error>> = [lost(code), vault("vault-1", 5), said("a")]
         provide { std.sys.Random.Fixed, std.sys.Clock.Test, Taped(script), Call.Live(on), Call.Discovery(on), Vaults.Live } {

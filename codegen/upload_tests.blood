@@ -34,13 +34,13 @@ test "an operation says when the service takes its body without a signature over
     let variant = op_named(p, "put_crate_upload")
     assert whole.unsigned_payload && variant.unsigned_payload && variant.unhashed
     // Both forms say it, and the doc of the variant asks for no hash.
-    assert render_op(whole).ends_with("    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", unsigned_payload: true)\n    fn put_crate(input: PutCrateRequest) fails { aws.Error }\n")
+    assert render_op(whole).ends_with("    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", unsigned_payload: true)\n    fn put_crate(input: PutCrateRequest) fails { aws.Error } { fail aws.internal.not_provided(\"put_crate\") }\n")
     assert render_op(variant) == r#"    /// `put_crate` with its body as it comes, an `aws.Upload`: the request goes out with what the
     /// input says, the bytes are written to the upload piece by piece and are not kept in memory,
     /// and `finish` gives the answer. `body` stays out of the input, and the upload has to be
     /// closed.
     @aws.op(name: "PutCrate", method: "PUT", uri: "/{Depot}/{Key+}", unsigned_payload: true)
-    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error }
+    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided("put_crate_upload") }
 "#
     assert render_service_as(p, false).contains("checksum: false, unsigned_payload: true }, input, options)?")
 }
@@ -51,7 +51,7 @@ test "an upload to a service that signs like Amazon S3 asks for no hash, and one
     let p = plan_text(text).ok() ?? empty_plan()
     let variant = op_named(p, "put_crate_upload")
     assert variant.unhashed && !variant.unsigned_payload && variant.output == "GetPlaceOutput"
-    assert render_op(variant).ends_with("    /// closed.\n    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\")\n    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<GetPlaceOutput> fails { aws.Error }\n")
+    assert render_op(variant).ends_with("    /// closed.\n    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\")\n    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<GetPlaceOutput> fails { aws.Error } { fail aws.internal.not_provided(\"put_crate_upload\") }\n")
     assert render_service_as(p, false).contains("aws.internal.call_rest_upload<PutCrateRequest, GetPlaceOutput>(Depot.api(), ")
 }
 

@@ -26,15 +26,15 @@ priv enum EvFeed {
     Tick(EvTick),
     Chunk(EvChunk),
     Done(EvDone),
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for EvFeed {
-    fn default() -> EvFeed { .Unknown("") }
+    fn default() -> EvFeed { .Unknown(aws.UnknownMember {}) }
 }
 
 impl EventUnion for EvFeed {
-    fn of_event(name: str, payload: [u8]) -> Option<EvFeed> fails { Error } {
+    fn from_event(name: str, payload: [u8]) -> Option<EvFeed> fails { Error } {
         match name {
             "tick" => .Some(.Tick(aws.internal.event_json<EvTick>(payload)?)),
             "chunk" => .Some(.Chunk(EvChunk { bytes: .Some(Blob { bytes: payload.to_vec() }) })),
@@ -90,11 +90,11 @@ priv struct EvCborTick {
 
 priv enum EvCborFeed {
     Tick(EvCborTick),
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl EventUnion for EvCborFeed {
-    fn of_event(name: str, payload: [u8]) -> Option<EvCborFeed> fails { Error } {
+    fn from_event(name: str, payload: [u8]) -> Option<EvCborFeed> fails { Error } {
         match name {
             "tick" => .Some(.Tick(aws.internal.event_cbor<EvCborTick>(payload)?)),
             _ => .None,
@@ -688,7 +688,7 @@ test "the payload of an XML event is read whatever its root is called" {
 }
 
 priv fn ev_fake() -> Events<EvStarted, EvFeed> {
-    Events.of_events(
+    Events.from_events(
         EvStarted { session_id: .Some("fake") },
         [EvFeed.Tick(EvTick { n: .Some(1) }), EvFeed.Tick(EvTick { n: .Some(2) }), EvFeed.Done(EvDone {})],
     )
@@ -702,7 +702,7 @@ test "a fake answers with events of its own" {
         assert (feed.output.session_id ?? "") == "fake"
         assert ev_told<EvStarted>(mut feed) == "tick 1|tick 2|done|."
 
-        let body = Body.of_bytes(std.bytes.of_str("bytes of a fake"))
+        let body = Body.from_bytes(std.bytes.of_str("bytes of a fake"))
         assert std.text.from_utf8_lossy(body.rest()?) == "bytes of a fake"
 
         let sent = try Call.send(Request { api: ev_api("restJson1"), operation: "Listen", method: "GET", path: "/", headers: [], body: [] })
@@ -741,7 +741,7 @@ test "the rest of a stream is its events in memory, and the answer closed" {
 
 /// The messages of `bytes`, read with a reader of their own: their event types, and the end.
 priv fn ev_types(bytes: [u8]) -> str needs { Call } {
-    let messages = aws.eventstream.Reader.of(Body.of_bytes(bytes))
+    let messages = aws.eventstream.Reader.new(Body.from_bytes(bytes))
     defer messages.close()
     let out = ""
     for _ in 0..4u64 {

@@ -84,7 +84,7 @@ test "S3 put_object and upload_part carry a CRC32 of the body, and the algorithm
         let _ = aws.s3.S3.put_object(aws.s3.PutObjectRequest { bucket: "my-bucket", key: "k", body: .Some(aws.Blob.from_text("hello")), checksum_algorithm: .Some(aws.s3.ChecksumAlgorithm.SHA256) })?
         assert sum_headers() == "x-amz-sdk-checksum-algorithm: SHA256 | x-amz-checksum-sha256: LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ="
         // 9a71bb4c is the CRC-32C of `hello`, and the caller's own is not computed again.
-        let _ = aws.s3.S3.put_object(aws.s3.PutObjectRequest { bucket: "my-bucket", key: "k", body: .Some(aws.Blob.from_text("hello")), checksum_crc32_c: .Some("mnG7TA==") })?
+        let _ = aws.s3.S3.put_object(aws.s3.PutObjectRequest { bucket: "my-bucket", key: "k", body: .Some(aws.Blob.from_text("hello")), checksum_crc32c: .Some("mnG7TA==") })?
         assert sum_headers() == "x-amz-checksum-crc32c: mnG7TA=="
         // An operation that takes no checksum is sent none.
         let _ = try aws.s3.S3.get_object_tagging(aws.s3.GetObjectTaggingRequest { bucket: "my-bucket", key: "k" })
@@ -121,7 +121,7 @@ test "S3 operations that have to carry a checksum are given a CRC32 whatever the
     }
 }
 
-priv fn s3_got(headers: Vec<aws.Header>) -> str needs { aws.Signer, std.sys.Random } {
+priv fn s3_got(headers: Vec<aws.Header>) -> str needs { aws.Signer, std.sys.Random, std.sys.Clock } {
     provide { SumFake(s3_answer(headers, "hello world")), aws.Call.Live(in_region("eu-west-1")), aws.s3.S3.Live } {
         match try aws.s3.S3.get_object(aws.s3.GetObjectRequest { bucket: "my-bucket", key: "k" }) {
             .Ok(out) => "${std.text.from_utf8_lossy((out.body ?? aws.Blob { bytes: [] }).bytes)} ${sum_headers()}",
@@ -130,7 +130,7 @@ priv fn s3_got(headers: Vec<aws.Header>) -> str needs { aws.Signer, std.sys.Rand
     }
 }
 
-priv fn s3_got_streamed(headers: Vec<aws.Header>) -> str needs { aws.Signer, std.sys.Random } fails { aws.Error } {
+priv fn s3_got_streamed(headers: Vec<aws.Header>) -> str needs { aws.Signer, std.sys.Random, std.sys.Clock } fails { aws.Error } {
     provide { SumFake(s3_answer(headers, "hello world")), aws.Call.Live(in_region("eu-west-1")), aws.s3.S3.Live } {
         let answer = aws.s3.S3.get_object_stream(aws.s3.GetObjectRequest { bucket: "my-bucket", key: "k" })?
         defer answer.close()

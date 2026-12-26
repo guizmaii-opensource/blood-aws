@@ -92,7 +92,7 @@ priv fn eu() -> Config {
 }
 
 /// The failure of one `Demo.echo` call against `script`.
-priv fn echo_error(script: Vec<Result<HttpResponse, Error>>) -> Error needs { std.sys.Random } {
+priv fn echo_error(script: Vec<Result<HttpResponse, Error>>) -> Error needs { std.sys.Random, std.sys.Clock } {
     provide { Taped(script), Call.Live(eu()), Demo.Live } {
         let out = try Demo.echo(EchoInput { message: "x" })
         match out {
@@ -103,7 +103,7 @@ priv fn echo_error(script: Vec<Result<HttpResponse, Error>>) -> Error needs { st
 }
 
 test "Call.Live resolves the regional endpoint, signs and sends" {
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{\"Message\":\"pong\"}")]), Call.Live(eu()), Demo.Live } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{\"Message\":\"pong\"}")]), std.sys.Clock.Test, Call.Live(eu()), Demo.Live } {
         let out = Demo.echo(EchoInput { message: "ping" })?
         assert out.message == "pong"
 
@@ -131,7 +131,7 @@ priv shareable service Archive {
 
 test "the headers a service wants on every call are sent and signed, the call's own first" {
     assert Archive.api().headers.starts_with("x-archive-version: 2020-01-01\n")
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(eu()), Archive.Live } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(eu()), Archive.Live } {
         Archive.open()?
         let sent = TapeCtl.sent()
         assert (sent[0].header("x-archive-version") ?? "") == "2020-01-01"
@@ -150,7 +150,7 @@ test "the headers a service wants on every call are sent and signed, the call's 
 
 test "Call.Live sends to the endpoint override" {
     let local = Config { region_name: "us-east-1", endpoint_url: "http://127.0.0.1:4566/" }
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(local), Demo.Live } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(local), Demo.Live } {
         Demo.reset()?
         let sent = TapeCtl.sent()
         assert sent[0].url == "http://127.0.0.1:4566/"
@@ -162,7 +162,7 @@ test "Call.Live sends to the endpoint override" {
 
 test "a region that is not a region name never reaches the network" {
     let evil = Config { region_name: "x.attacker.example/" }
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(evil), Demo.Live } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(evil), Demo.Live } {
         let out = try Demo.reset()
         assert out is .Err(e) && e.kind == .Config && e.code == "InvalidRegion"
         assert TapeCtl.sent().len() == 0
@@ -170,7 +170,7 @@ test "a region that is not a region name never reaches the network" {
 }
 
 test "an error response fails with the code and message of the service" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let e = echo_error([reply(400, "{\"__type\":\"com.amazonaws.demo#ResourceNotFoundException\",\"message\":\"no such thing\"}")])
         assert e.kind == .Service
         assert e.code == "ResourceNotFoundException"
@@ -185,7 +185,7 @@ test "an error response fails with the code and message of the service" {
 }
 
 test "the x-amzn-errortype header names the error" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let e = echo_error([reply_typed(400, "ValidationException:http://internal.amazon.com/coral/com.amazon.coral.validate/", "{\"Message\":\"1 validation error detected\"}")])
         assert e.code == "ValidationException"
         assert e.message == "1 validation error detected"
@@ -195,7 +195,7 @@ test "the x-amzn-errortype header names the error" {
 }
 
 test "throttling and server errors can be retried, client errors cannot" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         assert echo_error([reply(400, "{\"__type\":\"ThrottlingException\",\"message\":\"Rate exceeded\"}")]).retryable
         assert echo_error([reply(400, "{\"__type\":\"com.amazonaws.dynamodb.v20120810#ProvisionedThroughputExceededException\"}")]).retryable
         assert echo_error([reply(429, "{}")]).retryable
@@ -211,7 +211,7 @@ test "throttling and server errors can be retried, client errors cannot" {
 }
 
 test "a success body that is not the modelled JSON is a serialization error" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let e = echo_error([reply(200, "<html>surprise</html>")])
         assert e.kind == .Serialization
         assert e.code == "MalformedResponse"
@@ -221,20 +221,20 @@ test "a success body that is not the modelled JSON is a serialization error" {
 }
 
 test "an empty success body decodes as an empty structure" {
-    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), Call.Live(eu()), Demo.Live } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), std.sys.Clock.Test, Call.Live(eu()), Demo.Live } {
         let out = Demo.peek()?
         assert out.message == ""
         assert out.payload is .None
     }
 }
 
-test "Call.Retry sends a retryable call again, signing each try afresh" {
+test "Call.Retry.Simple sends a retryable call again, signing each try afresh" {
     provide {
         std.sys.Clock.Test,
         Taped([reply(503, ""), broken(), reply(200, "{\"Message\":\"third time\"}")]),
         std.sys.Random.Fixed,
         Call.Live(eu()),
-        Call.Retry(RetryPolicy { max_attempts: 3, base_delay_ms: 100 }),
+        Call.Retry.Simple(RetryPolicy { max_attempts: 3, base_delay_ms: 100 }),
         Demo.Live,
     } {
         let out = Demo.echo(EchoInput { message: "x" })?
@@ -248,13 +248,13 @@ test "Call.Retry sends a retryable call again, signing each try afresh" {
     }
 }
 
-test "Call.Retry gives up at max_attempts and never repeats a client error" {
+test "Call.Retry.Simple gives up at max_attempts and never repeats a client error" {
     provide {
         std.sys.Clock.Test,
         Taped([reply(503, "")]),
         std.sys.Random.Fixed,
         Call.Live(eu()),
-        Call.Retry(RetryPolicy { max_attempts: 2 }),
+        Call.Retry.Simple(RetryPolicy { max_attempts: 2 }),
         Demo.Live,
     } {
         let out = try Demo.reset()
@@ -266,7 +266,7 @@ test "Call.Retry gives up at max_attempts and never repeats a client error" {
         Taped([reply(400, "{\"__type\":\"ValidationException\"}")]),
         std.sys.Random.Fixed,
         Call.Live(eu()),
-        Call.Retry(RetryPolicy { max_attempts: 5 }),
+        Call.Retry.Simple(RetryPolicy { max_attempts: 5 }),
         Demo.Live,
     } {
         let out = try Demo.reset()
@@ -315,17 +315,17 @@ test "an error the model marks as retryable is sent again, whatever its status a
     assert !aws.internal.marked(api.retryable, "") && !aws.internal.marked("", "TooBusyException")
 
     // The error says so itself.
-    provide { Taped([marked_conflict()]), std.sys.Random.Fixed, Call.Live(eu()), Marked.Live } {
+    provide { Taped([marked_conflict()]), std.sys.Random.Fixed, std.sys.Clock.Test, Call.Live(eu()), Marked.Live } {
         assert marked_write() == "WriteConflictException retryable=true sent=1"
     }
-    provide { std.sys.Clock.Test, Taped([marked_conflict(), marked_conflict(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry(RetryPolicy { max_attempts: 3 }), Marked.Live } {
+    provide { std.sys.Clock.Test, Taped([marked_conflict(), marked_conflict(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry.Simple(RetryPolicy { max_attempts: 3 }), Marked.Live } {
         assert marked_write() == "ok sent=3"
     }
-    provide { std.sys.Clock.Test, Taped([marked_conflict(), marked_conflict(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry.Standard(RetryStrategy {}), Marked.Live } {
+    provide { std.sys.Clock.Test, Taped([marked_conflict(), marked_conflict(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry(RetryPolicy {}), Marked.Live } {
         assert marked_write() == "ok sent=3"
     }
     // The same answer to a service whose model does not mark the error is final, as it was.
-    provide { std.sys.Clock.Test, Taped([marked_conflict(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry.Standard(RetryStrategy {}), Demo.Live } {
+    provide { std.sys.Clock.Test, Taped([marked_conflict(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry(RetryPolicy {}), Demo.Live } {
         let out = try Demo.reset()
         assert out is .Err(e) && e.code == "WriteConflictException" && !e.retryable
         assert TapeCtl.sent().len() == 1
@@ -333,7 +333,7 @@ test "an error the model marks as retryable is sent again, whatever its status a
 }
 
 test "an error the model marks as throttling slows the adaptive strategy down" {
-    provide { std.sys.Clock.Test, Taped([marked_busy(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry.Adaptive(RetryStrategy { base_delay_ms: 0 }), Marked.Live } {
+    provide { std.sys.Clock.Test, Taped([marked_busy(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry.Adaptive(RetryPolicy { base_delay_ms: 0 }), Marked.Live } {
         assert marked_write() == "ok sent=2"
         // Throttled once, the limiter is on at its lowest rate, a token in two seconds: the
         // second try waited for one.
@@ -341,7 +341,7 @@ test "an error the model marks as throttling slows the adaptive strategy down" {
     }
     // An error that is retryable and no throttling is sent again without that wait, and so
     // is the throttling one where the model of the service does not mark it.
-    provide { std.sys.Clock.Test, Taped([marked_conflict(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry.Adaptive(RetryStrategy { base_delay_ms: 0 }), Marked.Live } {
+    provide { std.sys.Clock.Test, Taped([marked_conflict(), marked_done()]), std.sys.Random.Fixed, Call.Live(eu()), Call.Retry.Adaptive(RetryPolicy { base_delay_ms: 0 }), Marked.Live } {
         assert marked_write() == "ok sent=2"
         assert std.sys.Clock.Test.reading() == 0
     }
@@ -349,13 +349,13 @@ test "an error the model marks as throttling slows the adaptive strategy down" {
 
 test "the retry pause grows, stays jittered within its upper half and is capped" {
     let policy = RetryPolicy { base_delay_ms: 100, max_delay_ms: 2_000 }
-    assert policy.delay_ms(1, 0) == 50
-    assert policy.delay_ms(1, 50) == 100
-    assert policy.delay_ms(2, 0) == 100
-    assert policy.delay_ms(3, 0) == 200
+    assert policy.simple_delay_ms(1, 0) == 50
+    assert policy.simple_delay_ms(1, 50) == 100
+    assert policy.simple_delay_ms(2, 0) == 100
+    assert policy.simple_delay_ms(3, 0) == 200
     for attempt in 0u32..40u32 {
         for entropy in [0u64, 1u64, 999u64, 123_456_789u64, std.u64.MAX] {
-            let pause = policy.delay_ms(attempt, entropy)
+            let pause = policy.simple_delay_ms(attempt, entropy)
             assert pause >= 50 && pause <= 2_000
         }
     }
@@ -501,9 +501,9 @@ test "without endpoint rules a FIPS or a dual-stack endpoint is refused, and not
         Config { region_name: "eu-west-1", endpoint_url: "http://127.0.0.1:4566", use_fips: true },
     ]
     for config in asked {
-        provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(config.clone()), Demo.Live } {
+        provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(config.clone()), Demo.Live } {
             let out = try Demo.echo(EchoInput { message: "ping" })
-            assert out is .Err(e) && e.kind == .Config && e.code == aws.rules.NO_ENDPOINT
+            assert out is .Err(e) && e.kind == .Config && e.code == aws.error.NO_ENDPOINT
             assert TapeCtl.sent().len() == 0
         }
     }
@@ -708,7 +708,7 @@ test "Call.Live makes a version 4 UUID, and every try of a call carries the same
         std.sys.Random.Fixed,
         Taped([reply(503, ""), broken(), reply(200, "{}")]),
         Call.Live(eu()),
-        Call.Retry(RetryPolicy { max_attempts: 3 }),
+        Call.Retry.Simple(RetryPolicy { max_attempts: 3 }),
         Demo.Live,
     } {
         Demo.unmake(MakeInput { name: .Some("a") })?
@@ -734,7 +734,7 @@ test "the wrapping layers hand a request for a token on, and two requests get tw
         LogTape,
         Taped([]),
         Call.Live(eu()),
-        Call.Retry(RetryPolicy {}),
+        Call.Retry.Simple(RetryPolicy {}),
         Call.Logged,
     } {
         let one = Call.token()?

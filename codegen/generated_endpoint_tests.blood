@@ -63,7 +63,7 @@ priv fn in_region(name: str) -> aws.Config {
     aws.Config { region_name: name.clone() }
 }
 
-priv fn iam_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn iam_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.iam.Iam.Live } {
@@ -73,7 +73,7 @@ priv fn iam_goes(config: aws.Config) -> str needs { std.sys.Random } {
 }
 
 test "IAM is one endpoint for a partition, signed for the region the partition names" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         assert iam_goes(in_region("eu-west-1")) == "POST https://iam.amazonaws.com/ for us-east-1/iam"
         assert iam_goes(in_region("us-east-1")) == "POST https://iam.amazonaws.com/ for us-east-1/iam"
         assert iam_goes(in_region("ap-southeast-2")) == "POST https://iam.amazonaws.com/ for us-east-1/iam"
@@ -89,7 +89,7 @@ test "IAM is one endpoint for a partition, signed for the region the partition n
     }
 }
 
-priv fn sts_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn sts_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.sts.Sts.Live } {
@@ -99,7 +99,7 @@ priv fn sts_goes(config: aws.Config) -> str needs { std.sys.Random } {
 }
 
 test "STS is regional, and global only when asked for" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         assert sts_goes(in_region("eu-west-1")) == "POST https://sts.eu-west-1.amazonaws.com/ for eu-west-1/sts"
         assert sts_goes(in_region("us-east-1")) == "POST https://sts.us-east-1.amazonaws.com/ for us-east-1/sts"
         assert sts_goes(in_region("aws-global")) == "POST https://sts.amazonaws.com/ for us-east-1/sts"
@@ -112,12 +112,12 @@ test "STS is regional, and global only when asked for" {
 }
 
 test "STS takes a web identity token from a caller that has no credentials yet" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let w = net()
         defer net_hang_up(move w)
         // The model says of two operations that they take no authentication: they are how a
         // caller gets its first credentials. They are sent as they are, to the same endpoint.
-        let failure = provide { NetFake(w), aws.Call.Live(in_region("eu-west-1")), aws.sts.Sts.Live } {
+        let failure = provide { NetFake(w), std.sys.Clock.Test, aws.Call.Live(in_region("eu-west-1")), aws.sts.Sts.Live } {
             let input = aws.sts.AssumeRoleWithWebIdentityRequest {
                 role_arn: "arn:aws:iam::123456789012:role/ci",
                 role_session_name: .Some("build"),
@@ -130,7 +130,7 @@ test "STS takes a web identity token from a caller that has no credentials yet" 
     }
 }
 
-priv fn sqs_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn sqs_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.sqs.Sqs.Live } {
@@ -139,7 +139,7 @@ priv fn sqs_goes(config: aws.Config) -> str needs { std.sys.Random } {
     went(net_sent(w), failure)
 }
 
-priv fn dynamodb_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn dynamodb_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.dynamodb.DynamoDb.Live } {
@@ -148,7 +148,7 @@ priv fn dynamodb_goes(config: aws.Config) -> str needs { std.sys.Random } {
     went(net_sent(w), failure)
 }
 
-priv fn lambda_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn lambda_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.lambda.Lambda.Live } {
@@ -157,7 +157,7 @@ priv fn lambda_goes(config: aws.Config) -> str needs { std.sys.Random } {
     went(net_sent(w), failure)
 }
 
-priv fn scheduler_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn scheduler_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.scheduler.Scheduler.Live } {
@@ -166,7 +166,7 @@ priv fn scheduler_goes(config: aws.Config) -> str needs { std.sys.Random } {
     went(net_sent(w), failure)
 }
 
-priv fn sns_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn sns_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.sns.Sns.Live } {
@@ -175,7 +175,7 @@ priv fn sns_goes(config: aws.Config) -> str needs { std.sys.Random } {
     went(net_sent(w), failure)
 }
 
-priv fn ec2_goes(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn ec2_goes(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.ec2.Ec2.Live } {
@@ -185,7 +185,7 @@ priv fn ec2_goes(config: aws.Config) -> str needs { std.sys.Random } {
 }
 
 test "the regional services follow the region, FIPS and dual stack as their models say" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         assert sqs_goes(in_region("eu-west-1")) == "POST https://sqs.eu-west-1.amazonaws.com/ for eu-west-1/sqs"
         assert sqs_goes(aws.Config { region_name: "us-east-1", use_fips: true }) == "POST https://sqs-fips.us-east-1.amazonaws.com/ for us-east-1/sqs"
         assert sqs_goes(aws.Config { region_name: "us-east-1", use_dual_stack: true }) == "POST https://sqs.us-east-1.api.aws/ for us-east-1/sqs"
@@ -217,7 +217,7 @@ test "the regional services follow the region, FIPS and dual stack as their mode
     }
 }
 
-priv fn s3_get(config: aws.Config, bucket: str, key: str) -> str needs { std.sys.Random } {
+priv fn s3_get(config: aws.Config, bucket: str, key: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.s3.S3.Live } {
@@ -226,7 +226,7 @@ priv fn s3_get(config: aws.Config, bucket: str, key: str) -> str needs { std.sys
     went(net_sent(w), failure)
 }
 
-priv fn s3_head_bucket(config: aws.Config, bucket: str) -> str needs { std.sys.Random } {
+priv fn s3_head_bucket(config: aws.Config, bucket: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.s3.S3.Live } {
@@ -235,7 +235,7 @@ priv fn s3_head_bucket(config: aws.Config, bucket: str) -> str needs { std.sys.R
     went(net_sent(w), failure)
 }
 
-priv fn s3_list_buckets(config: aws.Config) -> str needs { std.sys.Random } {
+priv fn s3_list_buckets(config: aws.Config) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.s3.S3.Live } {
@@ -245,7 +245,7 @@ priv fn s3_list_buckets(config: aws.Config) -> str needs { std.sys.Random } {
 }
 
 test "S3 puts a bucket in the host name when the name allows it, else in the path" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         assert s3_get(in_region("eu-west-1"), "my-bucket", "a/b c.txt") == "GET https://my-bucket.s3.eu-west-1.amazonaws.com/a/b%20c.txt?x-id=GetObject for eu-west-1/s3"
         assert s3_get(in_region("us-east-1"), "my-bucket", "k") == "GET https://my-bucket.s3.us-east-1.amazonaws.com/k?x-id=GetObject for us-east-1/s3"
         assert s3_get(in_region("aws-global"), "my-bucket", "k") == "GET https://my-bucket.s3.amazonaws.com/k?x-id=GetObject for us-east-1/s3"
@@ -267,7 +267,7 @@ test "S3 puts a bucket in the host name when the name allows it, else in the pat
 }
 
 test "S3 behind a custom endpoint keeps the bucket in the path" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let local = aws.Config { region_name: "us-east-1", endpoint_url: "http://127.0.0.1:4566" }
         assert s3_get(local, "my-bucket", "a/b.txt") == "GET http://127.0.0.1:4566/my-bucket/a/b.txt?x-id=GetObject for us-east-1/s3"
         assert s3_head_bucket(local, "my-bucket") == "HEAD http://127.0.0.1:4566/my-bucket for us-east-1/s3"
@@ -279,7 +279,7 @@ test "S3 behind a custom endpoint keeps the bucket in the path" {
 }
 
 test "S3 reaches an access point by its ARN and signs for the region of the ARN" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let point = "arn:aws:s3:us-west-2:123456789012:accesspoint:myendpoint"
         assert s3_get(in_region("us-east-1"), point, "k") == "GET https://myendpoint-123456789012.s3-accesspoint.us-west-2.amazonaws.com/k?x-id=GetObject for us-west-2/s3"
         assert s3_get(in_region("us-east-1"), "arn:aws:not-s3:us-west-2:123456789012:accesspoint:myendpoint", "k") == "NoEndpoint: Invalid ARN: The ARN was not for the S3 service, found: not-s3"
@@ -294,7 +294,7 @@ test "S3 reaches an access point by its ARN and signs for the region of the ARN"
     }
 }
 
-priv fn s3_write_response(config: aws.Config, route: str) -> str needs { std.sys.Random } {
+priv fn s3_write_response(config: aws.Config, route: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.s3.S3.Live } {
@@ -308,7 +308,7 @@ priv fn s3_write_response(config: aws.Config, route: str) -> str needs { std.sys
 }
 
 test "S3 answers an Object Lambda request at the route of that request" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         // The model fixes `UseObjectLambdaEndpoint` for the operation, and its rules then give
         // the host of S3 Object Lambda and the name to sign for. The route of the request,
         // which the model makes a label of the host prefix, goes in front.
@@ -342,7 +342,7 @@ test "every generated service carries the rule set of its model" {
     assert !std.text.contains(aws.sqs.endpoint_rules(), "operationParams")
 }
 
-priv fn dynamodb_describe(config: aws.Config, table: str) -> str needs { std.sys.Random } {
+priv fn dynamodb_describe(config: aws.Config, table: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.dynamodb.DynamoDb.Live } {
@@ -352,7 +352,7 @@ priv fn dynamodb_describe(config: aws.Config, table: str) -> str needs { std.sys
 }
 
 test "DynamoDB hands its rules the table, and goes to the account its ARN names unless that is turned off" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         // The model binds the table's name to the rules' `ResourceArn`. A name is no account:
         // the call stays regional. An ARN names one, and the call goes to its endpoint, as the
         // SDKs send it, unless the endpoints of an account are turned off.
@@ -396,7 +396,7 @@ priv layer OwnedNetFake(w: std.sync.Shared<std.sync.Mutex<Vec<str>>>, account: s
     }
 }
 
-priv fn dynamodb_owned(config: aws.Config, account: str, table: str) -> str needs { std.sys.Random } {
+priv fn dynamodb_owned(config: aws.Config, account: str, table: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { OwnedNetFake(w, account), aws.Call.Live(config), aws.dynamodb.DynamoDb.Live } {
@@ -406,7 +406,7 @@ priv fn dynamodb_owned(config: aws.Config, account: str, table: str) -> str need
 }
 
 test "DynamoDB goes to the endpoint of the account its credentials name, as the mode says" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let preferred = in_region("us-east-1")
         assert dynamodb_owned(preferred, "111111111111", "jobs") == "POST https://111111111111.ddb.us-east-1.amazonaws.com/ for us-east-1/dynamodb"
         // A table named by its ARN is reached in the account of the ARN, not the caller's.
@@ -543,7 +543,7 @@ test "DynamoDB asks where its calls go only when the settings turn discovery on,
 
 priv const USERS_TABLE: str = "arn:aws:dynamodb:us-east-1:333333333333:table/users"
 
-priv fn dynamodb_batch(config: aws.Config, account: str, tables: Vec<str>) -> str needs { std.sys.Random } {
+priv fn dynamodb_batch(config: aws.Config, account: str, tables: Vec<str>) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let items: Map<str, aws.dynamodb.KeysAndAttributes> = Map.new()
@@ -587,7 +587,7 @@ test "DynamoDB's batch and transaction operations hand their rules the tables th
     assert shown_params(written) == "ResourceArnList=[${USERS_TABLE}, orders];"
     assert shown_params(aws.dynamodb.endpoint.transact_write_items(aws.dynamodb.TransactWriteItemsInput { transact_items: [] })) == "ResourceArnList=[];"
 
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let preferred = in_region("us-east-1")
         // The first table decides: named by its ARN, the call goes to the account of the ARN.
         assert dynamodb_batch(preferred, "", [USERS_TABLE, "orders"]) == "POST https://333333333333.ddb.us-east-1.amazonaws.com/ for us-east-1/dynamodb"
@@ -600,7 +600,7 @@ test "DynamoDB's batch and transaction operations hand their rules the tables th
     }
 }
 
-priv fn dynamodb_batch_write(config: aws.Config, account: str, tables: Vec<str>) -> str needs { std.sys.Random } {
+priv fn dynamodb_batch_write(config: aws.Config, account: str, tables: Vec<str>) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let items: Map<str, Vec<aws.dynamodb.WriteRequest>> = Map.new()
@@ -613,7 +613,7 @@ priv fn dynamodb_batch_write(config: aws.Config, account: str, tables: Vec<str>)
     went(net_sent(w), failure)
 }
 
-priv fn dynamodb_transact_write(config: aws.Config, account: str, tables: Vec<str>) -> str needs { std.sys.Random } {
+priv fn dynamodb_transact_write(config: aws.Config, account: str, tables: Vec<str>) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let writes: Vec<aws.dynamodb.TransactWriteItem> = []
@@ -627,7 +627,7 @@ priv fn dynamodb_transact_write(config: aws.Config, account: str, tables: Vec<st
 }
 
 test "a DynamoDB batch write and a transaction go, as calls of the client, to the account of the table they name first" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let preferred = in_region("us-east-1")
         let at_users = "POST https://333333333333.ddb.us-east-1.amazonaws.com/ for us-east-1/dynamodb"
         let at_caller = "POST https://111111111111.ddb.us-east-1.amazonaws.com/ for us-east-1/dynamodb"
@@ -678,7 +678,7 @@ priv layer AskedNetFake(w: std.sync.Shared<std.sync.Mutex<Vec<str>>>, account: s
 }
 
 /// What a `DescribeTable` did with the signer and the network, and how it ended.
-priv fn dynamodb_asked(config: aws.Config, account: str) -> Vec<str> needs { std.sys.Random } {
+priv fn dynamodb_asked(config: aws.Config, account: str) -> Vec<str> needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { AskedNetFake(w, account), aws.Call.Live(config), aws.dynamodb.DynamoDb.Live } {
@@ -690,7 +690,7 @@ priv fn dynamodb_asked(config: aws.Config, account: str) -> Vec<str> needs { std
 }
 
 test "the account is asked for once where it can change the answer, and not at all with an address of your own" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let preferred = in_region("us-east-1")
         assert dynamodb_asked(preferred, "111111111111") == ["asked for the account", "sent to https://111111111111.ddb.us-east-1.amazonaws.com/"]
         // An emulator is addressed as given whatever the account: nobody waits for credentials
@@ -715,10 +715,10 @@ test "the account is asked for once where it can change the answer, and not at a
 }
 
 test "a service whose rules take no account does not ask the signer for one" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let w = net()
         defer net_hang_up(move w)
-        provide { AskedNetFake(w, "111111111111"), aws.Call.Live(in_region("eu-west-1")), aws.sqs.Sqs.Live } {
+        provide { AskedNetFake(w, "111111111111"), std.sys.Clock.Test, aws.Call.Live(in_region("eu-west-1")), aws.sqs.Sqs.Live } {
             let _ = try aws.sqs.Sqs.list_queues(aws.sqs.ListQueuesRequest {})
         }
         assert net_sent(w) == ["sent to https://sqs.eu-west-1.amazonaws.com/"]
@@ -731,7 +731,7 @@ test "a service whose rules take no account does not ask the signer for one" {
 // says so, the one botocore 1.45.8 resolves for the same setting.
 
 test "S3 Transfer Acceleration is the endpoint of the bucket, and is refused where it cannot be" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let fast = aws.Config { region_name: "us-west-2", s3_accelerate: true }
         // "accelerate (dualstack=false)@us-west-2"; botocore, `use_accelerate_endpoint`.
         assert s3_get(fast, "bucket-name", "k") == "GET https://bucket-name.s3-accelerate.amazonaws.com/k?x-id=GetObject for us-west-2/s3"
@@ -756,7 +756,7 @@ test "S3 Transfer Acceleration is the endpoint of the bucket, and is refused whe
 }
 
 test "the addressing style says whether an S3 bucket is in the host name or in the path" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         // "vanilla path style@us-west-2"; botocore, `addressing_style: path`.
         let path = aws.Config { region_name: "us-west-2", s3_addressing_style: .Path }
         assert s3_get(path, "bucket-name", "k") == "GET https://s3.us-west-2.amazonaws.com/bucket-name/k?x-id=GetObject for us-west-2/s3"
@@ -787,7 +787,7 @@ test "the addressing style says whether an S3 bucket is in the host name or in t
 }
 
 test "an S3 ARN of another region is followed there unless the settings say not to" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let point = "arn:aws:s3:us-east-1:123456789012:accesspoint:myendpoint"
         // "vanilla access point arn with region mismatch and UseArnRegion=true" (there with the
         // two regions the other way round); botocore, by default and with
@@ -807,7 +807,7 @@ test "an S3 ARN of another region is followed there unless the settings say not 
 }
 
 test "a Multi-Region Access Point of S3 is refused where the settings turn them off" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let everywhere = "arn:aws:s3::123456789012:accesspoint:mfzwi23gnjvgw.mrap"
         // "MRAP explicitly disabled"; botocore, `s3_disable_multiregion_access_points` and
         // `AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS=true`.
@@ -818,7 +818,7 @@ test "a Multi-Region Access Point of S3 is refused where the settings turn them 
 }
 
 test "S3 in us-east-1 is called at its regional endpoint, and at the one of old where the settings say legacy" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         // The default is the regional endpoint, as before (botocore: `regional`).
         assert s3_get(in_region("us-east-1"), "bucket-name", "k") == "GET https://bucket-name.s3.us-east-1.amazonaws.com/k?x-id=GetObject for us-east-1/s3"
         let old = aws.Config { region_name: "us-east-1", s3_us_east_1_regional_endpoint: .Legacy }
@@ -843,7 +843,7 @@ test "S3 in us-east-1 is called at its regional endpoint, and at the one of old 
 }
 
 test "STS is called at the one endpoint of old where the settings say legacy and the region was served there" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let old = aws.Config { region_name: "eu-west-1", sts_regional_endpoints: .Legacy }
         // "UseGlobalEndpoint with legacy region `eu-west-1`"; botocore,
         // `AWS_STS_REGIONAL_ENDPOINTS=legacy`.
@@ -860,7 +860,7 @@ test "STS is called at the one endpoint of old where the settings say legacy and
     }
 }
 
-priv fn s3_put(config: aws.Config, bucket: str, key: str) -> str needs { std.sys.Random } {
+priv fn s3_put(config: aws.Config, bucket: str, key: str) -> str needs { std.sys.Random, std.sys.Clock } {
     let w = net()
     defer net_hang_up(move w)
     let failure = provide { NetFake(w), aws.Call.Live(config), aws.s3.S3.Live } {
@@ -870,7 +870,7 @@ priv fn s3_put(config: aws.Config, bucket: str, key: str) -> str needs { std.sys
 }
 
 test "S3 on Outposts is reached through an access point ARN, at the endpoint of the outpost and signed as s3-outposts" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let point = "arn:aws:s3-outposts:us-west-2:123456789012:outpost:op-01234567890123456:accesspoint:myaccesspoint"
         // "outposts arn@us-west-2" of the model, and botocore: the endpoint offers SigV4A
         // first and Signature Version 4 second, and this client signs with the second, as

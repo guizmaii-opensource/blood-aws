@@ -20,7 +20,7 @@ priv fn archive(
 
     let _ = aws.sqs.Sqs.send_message(aws.sqs.SendMessageRequest {
         queue_url: queue_url.clone(),
-        message_body: "stored, ETag ${put.e_tag ?? "?"}",
+        message_body: "stored, ETag ${put.etag ?? "?"}",
     })?
 }
 // #endregion hero
@@ -195,7 +195,7 @@ priv fn show(value: aws.dynamodb.AttributeValue) -> str {
         .S(s) => s.clone(),
         .N(n) => n.clone(),
         .BOOL(b) => "${b}",
-        .Unknown(name) => "a ${name}?",
+        .Unknown(member) => "a ${member.name}?",
         _ => "?",
     }
 }
@@ -318,7 +318,8 @@ priv fn advice(e: aws.Error) -> str {
         .Signing => "The request could not be signed: ${e.message}",
         .Serialization => "A body could not be written or read: ${e.message}",
         .Config => "The client is not set up: ${e.message}",
-        .Wait => "What was waited for did not come: ${e.message}",
+        // A release may add a kind: end with `_`, not with the last kind there is today.
+        _ => "What was waited for did not come: ${e.message}",
     }
 }
 // #endregion errors-kind
@@ -340,8 +341,8 @@ priv fn first_queue() -> str needs { aws.sqs.Sqs } fails { aws.Error } {
 // ---------------------------------------------------------------------------------------
 
 // #region retry-policy
-/// Five tries in all: 100 to 200 ms before the second, twice that before each one after,
-/// never above 5 s.
+/// Five tries in all: a random pause under 200 ms before the second, under twice that before
+/// each one after, never above 5 s.
 priv fn patient() -> aws.RetryPolicy {
     aws.RetryPolicy { max_attempts: 5, base_delay_ms: 200, max_delay_ms: 5_000 }
 }
@@ -475,7 +476,7 @@ priv fn save_note(bucket: str, key: str, note: str) -> str needs { aws.s3.S3 } f
         content_type: .Some("text/plain; charset=utf-8"),
         metadata: .Some(meta),
     })?
-    put.e_tag ?? ""
+    put.etag ?? ""
 }
 // #endregion s3-put
 
@@ -578,7 +579,7 @@ priv fn upload_in_parts(bucket: str, key: str, parts: Vec<Vec<u8>>) -> str needs
                 part_number: number,
                 body: .Some(aws.Blob.from_bytes(part)),
             })?
-            done.push(aws.s3.CompletedPart { part_number: .Some(number), e_tag: sent.e_tag.clone() })
+            done.push(aws.s3.CompletedPart { part_number: .Some(number), etag: sent.etag.clone() })
         }
         aws.s3.S3.complete_multipart_upload(aws.s3.CompleteMultipartUploadRequest {
             bucket: bucket.clone(),
@@ -588,7 +589,7 @@ priv fn upload_in_parts(bucket: str, key: str, parts: Vec<Vec<u8>>) -> str needs
         })?
     }
     match outcome {
-        .Ok(completed) => completed.e_tag ?? "",
+        .Ok(completed) => completed.etag ?? "",
         .Err(e) => {
             // Parts that are never completed are kept, and paid for, until they are aborted.
             let aborted = try aws.s3.S3.abort_multipart_upload(aws.s3.AbortMultipartUploadRequest { bucket: bucket.clone(), key: key.clone(), upload_id })
@@ -670,7 +671,9 @@ priv fn follow(function: str, input: str) -> u64 needs { aws.lambda.Lambda, aws.
                     fail aws.Error { kind: .Service, code: code.clone(), message: done.error_details ?? "" }
                 }
             },
-            .Unknown(_) => (),
+            // AWS may add an event to the stream, and one this client does not know arrives
+            // as `.Unknown`: `_` takes both.
+            _ => (),
         }
     }
     chunks
@@ -714,7 +717,7 @@ priv fn next_patiently<O, E: aws.EventUnion>(mut answer: aws.Events<O, E>, tries
         match next {
             .Ok(event) => return event,
             .Err(e) => {
-                let quiet = e.kind == .Transport && e.code == "Timeout"
+                let quiet = e.kind == .Transport && e.code == aws.error.TIMEOUT
                 if !quiet || left <= 1 { fail e }
                 continue(left - 1)
             },

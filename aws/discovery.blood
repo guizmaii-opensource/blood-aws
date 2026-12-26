@@ -6,9 +6,6 @@ namespace aws
 // DynamoDB handles its operations at the regional endpoint and has such addresses as well:
 // its calls go there only when the settings ask for it (`Config.endpoint_discovery`).
 
-/// The code of the error of a discovery that found no address.
-pub const DISCOVERY_FAILED: str = "EndpointDiscoveryFailed"
-
 /// The code a service refuses a call with at an address that is no longer the one to call.
 priv const INVALID_ENDPOINT: str = "InvalidEndpointException"
 
@@ -28,13 +25,13 @@ priv const FAILED_FOR_NS: u64 = 60_000_000_000
 /// would otherwise put a question before every call.
 priv const KEPT_AT_LEAST_MIN: u64 = 1
 
-/// Where a call goes in place of the endpoint of its rules, on the request that is sent there
-/// (`Request.address`): the address the discovery operation of its service returned.
-/// `aws.Call.Discovery` is what makes one, and `aws.Call.Live` what reads it: a program can hand
-/// one on with its request, and can neither write one nor change what it holds, so no request
-/// is aimed at a host by anything but an answer of its service. It is good for the service it
-/// was asked of only. A request that carries none has an empty one (`is_empty`), which is
-/// what a request is written with when it does not say.
+/// Support. Where a call goes in place of the endpoint of its rules, on the request that is
+/// sent there (`Request.address`): the address the discovery operation of its service returned.
+/// `aws.Call.Discovery` is what makes one, and `aws.Call.Live` what reads it: a program can
+/// hand one on with its request, and can neither write one nor change what it holds, so no
+/// request is aimed at a host by anything but an answer of its service. It is good for the
+/// service it was asked of only. A request that carries none has an empty one (`is_empty`),
+/// which is what a request is written with when it does not say.
 pub struct DiscoveredAddress {
     priv service: str = ""
     priv url: str = ""
@@ -148,8 +145,8 @@ priv fn DiscoveryState.keep(mut s: DiscoveryState, service: str, who: str, addre
     s.found = kept
 }
 
-/// Whether `address` is what a call may be sent to in place of the endpoint of its rules:
-/// `https://` and a host name, nothing else. No other scheme, no port, no user, no path.
+/// Support. Whether `address` is what a call may be sent to in place of the endpoint of its
+/// rules: `https://` and a host name, nothing else. No other scheme, no port, no user, no path.
 pub fn discovered_address_ok(address: str) -> bool {
     address.starts_with("https://") && address.len() <= 261 && aws.rules.is_valid_host_label(address[8..], true)
 }
@@ -162,7 +159,7 @@ priv fn looked_up(config: Config, req: Request) -> bool {
 }
 
 priv fn address_refused(req: Request, why: str) -> Error {
-    Error { kind: .Config, code: "InvalidEndpoint", message: "${req.api.sdk_id} ${req.operation} carries a discovered address (`Request.address`), and ${why}" }
+    Error { kind: .Config, code: aws.error.INVALID_ENDPOINT, message: "${req.api.sdk_id} ${req.operation} carries a discovered address (`Request.address`), and ${why}" }
 }
 
 /// The URL the call `req` goes to in place of the endpoint of its rules: what the address it
@@ -208,12 +205,12 @@ priv fn discovered_base(config: Config, req: Request) -> str fails { Error } {
 ///   nothing of the service: the call fails as cancelled, and nothing is noted.
 /// - `ResponseTooLarge`: the service answered, with more than is kept in memory. An answer
 ///   that cannot be used: it fails the call.
-/// - `CrtFailure`: the CRT failed in a way that is none of the above, which is a fault on
+/// - `TransportFailed`: the transport failed in a way that is none of the above, which is a fault on
 ///   this side and no silence of the service. It fails the call.
 /// - `ChecksumMismatch`, and any code a transport of your own gives: an answer came, or
 ///   nothing is known of what happened. It fails the call.
 priv fn unanswered(e: Error) -> bool {
-    e.kind == .Transport && (e.code == "ConnectionError" || e.code == "Timeout")
+    e.kind == .Transport && (e.code == aws.error.CONNECTION_ERROR || e.code == aws.error.TIMEOUT)
 }
 
 /// Whose calls these are, as far as the signer says: the access key id it signs with, else
@@ -229,7 +226,7 @@ priv fn discovery_failed(req: Request, why: str) -> Error {
     // An operation the regional endpoint handles is not sent there past an answer that
     // cannot be used: that would hide a discovery that never works.
     let so = if req.discovered() { "and ${req.operation} has nowhere else to go" } else { "and ${req.operation} is not sent anywhere on such an answer while endpoint discovery is turned on (`Config.endpoint_discovery`)" }
-    Error { kind: .Serialization, code: DISCOVERY_FAILED, message: "${req.api.sdk_id} ${req.api.discovery} ${why}, ${so}" }
+    Error { kind: .Serialization, code: aws.error.ENDPOINT_DISCOVERY_FAILED, message: "${req.api.sdk_id} ${req.api.discovery} ${why}, ${so}" }
 }
 
 /// Asks the service of `req` where its calls go: the first endpoint of the answer, as a URL,
@@ -240,7 +237,7 @@ priv fn discovery_failed(req: Request, why: str) -> Error {
 /// name a scheme, a port, a user or a path.
 priv fn discover(req: Request) -> (str, u64) needs { Call } fails { Error } {
     if req.api.protocol != "awsJson1_0" && req.api.protocol != "awsJson1_1" {
-        fail Error { kind: .Config, code: NO_DISCOVERY, message: "${req.api.sdk_id} speaks ${req.api.protocol}, and endpoint discovery is written for the awsJson protocols" }
+        fail Error { kind: .Config, code: aws.error.NO_ENDPOINT_DISCOVERY, message: "${req.api.sdk_id} speaks ${req.api.protocol}, and endpoint discovery is written for the awsJson protocols" }
     }
     // The operation itself is one the regional endpoint handles, and takes nothing.
     let api = req.api.clone()
@@ -364,7 +361,7 @@ priv fn located(state: std.sync.Mutex<DiscoveryState>, flights: std.sync.SingleF
             if !optional || !unanswered(e) { fail e }
             last_known(state, req, who)
         },
-        .Err(_) => fail Error { kind: .Transport, code: "Cancelled", message: "${req.api.sdk_id} ${req.operation} was cancelled while ${req.api.discovery} was asked where it goes" },
+        .Err(_) => fail Error { kind: .Transport, code: aws.error.CANCELLED, message: "${req.api.sdk_id} ${req.operation} was cancelled while ${req.api.discovery} was asked where it goes" },
     }
     aimed_at(req, address)
 }

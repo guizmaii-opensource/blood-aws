@@ -5,7 +5,7 @@ pub struct Downloaded {
     /// How many bytes the object has, all of which were handed over.
     pub size: u64 = 0
     /// The ETag of the object that was read, which every request for its bytes named.
-    pub e_tag: str = ""
+    pub etag: str = ""
     /// How many `GetObject` requests read it. 0 for an empty object.
     pub requests: u64 = 0
     /// The algorithm of the checksum that what was read was held against.
@@ -28,7 +28,7 @@ priv fn whole_checksum(head: aws.s3.HeadObjectOutput) -> Option<aws.checksum.Sta
     let stated: Vec<(str, Option<str>)> = [
         (aws.checksum.CRC64NVME, head.checksum_crc64_nvme.clone()),
         (aws.checksum.CRC32, head.checksum_crc32.clone()),
-        (aws.checksum.CRC32C, head.checksum_crc32_c.clone()),
+        (aws.checksum.CRC32C, head.checksum_crc32c.clone()),
         (aws.checksum.SHA256, head.checksum_sha256.clone()),
         (aws.checksum.SHA1, head.checksum_sha1.clone()),
         (aws.checksum.SHA512, head.checksum_sha512.clone()),
@@ -73,9 +73,9 @@ priv struct RangeResult {
 
 /// The failure of a request whose ETag no longer matched, with a message that says what that
 /// means. The code and the status stay those of S3, `PreconditionFailed` and 412.
-priv fn changed(e: aws.Error, key: str, e_tag: str) -> aws.Error {
+priv fn changed(e: aws.Error, key: str, etag: str) -> aws.Error {
     let said = e.clone()
-    said.message = "`${key}` changed while it was downloaded: it is no longer the object with the ETag ${e_tag} (${e.message})"
+    said.message = "`${key}` changed while it was downloaded: it is no longer the object with the ETag ${etag} (${e.message})"
     said
 }
 
@@ -88,17 +88,17 @@ priv fn body_of(move answer: aws.s3.GetObjectOutput) -> Vec<u8> {
 }
 
 /// Asks for one range of the object. The answer has to be exactly the range.
-priv fn read_range(request: aws.s3.GetObjectRequest, e_tag: str, range: Range) -> Vec<u8> needs { aws.s3.S3 } fails { aws.Error } {
+priv fn read_range(request: aws.s3.GetObjectRequest, etag: str, range: Range) -> Vec<u8> needs { aws.s3.S3 } fails { aws.Error } {
     let asked = try aws.s3.S3.get_object(aws.s3.GetObjectRequest {
         range: .Some("bytes=${range.first}-${range.last}"),
-        if_match: .Some(e_tag.clone()),
+        if_match: .Some(etag.clone()),
         checksum_mode: .None,
         ..request.clone()
     })
     let answer = match asked {
         .Ok(answer) => answer,
         .Err(e) => {
-            if e.status == 412 { fail changed(e, request.key, e_tag) }
+            if e.status == 412 { fail changed(e, request.key, etag) }
             fail e
         },
     }
@@ -107,7 +107,7 @@ priv fn read_range(request: aws.s3.GetObjectRequest, e_tag: str, range: Range) -
     if bytes.len() != wanted {
         fail aws.Error {
             kind: .Transport,
-            code: "RangeMismatch",
+            code: aws.error.RANGE_MISMATCH,
             message: "the bytes ${range.first} to ${range.last} of `${request.key}` were asked for, which are ${wanted}, and ${bytes.len()} came",
         }
     }
@@ -116,7 +116,7 @@ priv fn read_range(request: aws.s3.GetObjectRequest, e_tag: str, range: Range) -
 
 /// Asks for the ranges that come through `ranges`, one after the other, until that channel is
 /// closed. A range that fails stops the download, as a part that fails stops an upload.
-priv fn read_ranges(ranges: std.sync.Channel<Range>, results: std.sync.Channel<RangeResult>, stop: std.sync.Atomic<bool>, request: aws.s3.GetObjectRequest, e_tag: str) needs { aws.s3.S3 } {
+priv fn read_ranges(ranges: std.sync.Channel<Range>, results: std.sync.Channel<RangeResult>, stop: std.sync.Atomic<bool>, request: aws.s3.GetObjectRequest, etag: str) needs { aws.s3.S3 } {
     loop {
         let got = try ranges.recv()
         let .Ok(range) = got else { break }
@@ -124,7 +124,7 @@ priv fn read_ranges(ranges: std.sync.Channel<Range>, results: std.sync.Channel<R
         let outcome: RangeOutcome = if stop.load(.Acquire) {
             .Skipped
         } else {
-            let read = try read_range(request, e_tag, range)
+            let read = try read_range(request, etag, range)
             match read {
                 .Ok(bytes) => .Read(bytes),
                 .Err(e) => .Failed(e),
@@ -136,11 +136,11 @@ priv fn read_ranges(ranges: std.sync.Channel<Range>, results: std.sync.Channel<R
 }
 
 /// `readers` tasks that ask for ranges, and their end.
-priv fn run_readers(readers: u64, ranges: std.sync.Channel<Range>, results: std.sync.Channel<RangeResult>, stop: std.sync.Atomic<bool>, request: aws.s3.GetObjectRequest, e_tag: str) needs { aws.s3.S3, std.tasks.Tasks } {
+priv fn run_readers(readers: u64, ranges: std.sync.Channel<Range>, results: std.sync.Channel<RangeResult>, stop: std.sync.Atomic<bool>, request: aws.s3.GetObjectRequest, etag: str) needs { aws.s3.S3, std.tasks.Tasks } {
     scope {
         let tasks: Vec<std.tasks.Task<(), std.tasks.NoError>> = Vec.new_linear()
         for _ in 0..readers {
-            tasks.push_linear(fork { read_ranges(ranges, results, stop, request, e_tag) })
+            tasks.push_linear(fork { read_ranges(ranges, results, stop, request, etag) })
         }
         std.Vec.drain_with(move tasks) { move task => std.tasks.Task.join_ok(move task) }
     }
@@ -210,7 +210,7 @@ priv fn hand_over(
 /// are under way have ended. It answers how many ranges there were.
 priv fn download_ranges(
     request: aws.s3.GetObjectRequest,
-    e_tag: str,
+    etag: str,
     size: u64,
     range_size: u64,
     concurrency: u64,
@@ -226,7 +226,7 @@ priv fn download_ranges(
     let stop: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
     let failure: Option<aws.Error> = .None
     scope {
-        let reading = fork { run_readers(readers, ranges, results, stop, request, e_tag) }
+        let reading = fork { run_readers(readers, ranges, results, stop, request, etag) }
         failure = hand_over(ranges, results, size, range_size, count, concurrency, mut sum, sink)
         if failure.is_some() { stop.store(true, .Release) }
         std.sync.Channel.close(ranges)
@@ -287,37 +287,37 @@ pub fn download(
     sink: [u8] -> Result<(), aws.Error>,
 ) -> Downloaded needs { aws.s3.S3, std.tasks.Tasks } fails { aws.Error } {
     if options.concurrency == 0 {
-        fail refuse("InvalidOptions", "a download asks for at least one range at a time: `concurrency` is 0")
+        fail refuse(aws.error.INVALID_OPTIONS, "a download asks for at least one range at a time: `concurrency` is 0")
     }
     if options.range_size == 0 {
-        fail refuse("InvalidOptions", "a range has at least one byte: `range_size` is 0")
+        fail refuse(aws.error.INVALID_OPTIONS, "a range has at least one byte: `range_size` is 0")
     }
     let requests = reads(input, options.verify)?
     let head = aws.s3.S3.head_object(requests.head)?
     let length = head.content_length ?? -1
     if length < 0 {
-        fail aws.Error { kind: .Serialization, code: "NoContentLength", message: "Amazon S3 answered HeadObject for `${input.key}` without the length of the object" }
+        fail aws.Error { kind: .Serialization, code: aws.error.NO_CONTENT_LENGTH, message: "Amazon S3 answered HeadObject for `${input.key}` without the length of the object" }
     }
     let size = length.to_u64()
-    let e_tag = head.e_tag.clone() ?? ""
-    if e_tag.is_empty() {
-        fail aws.Error { kind: .Serialization, code: "NoETag", message: "Amazon S3 answered HeadObject for `${input.key}` without an ETag, and a download names the ETag of what it reads in every request" }
+    let etag = head.etag.clone() ?? ""
+    if etag.is_empty() {
+        fail aws.Error { kind: .Serialization, code: aws.error.NO_ETAG, message: "Amazon S3 answered HeadObject for `${input.key}` without an ETag, and a download names the ETag of what it reads in every request" }
     }
     let stated: Option<aws.checksum.Stated> = if options.verify { whole_checksum(head) } else { .None }
     let sum: Option<aws.checksum.Running> = if stated is .Some(said) { aws.checksum.Running.new(said.algorithm) } else { .None }
     let count: u64 = 0
     if size > 0 && size <= options.range_size {
-        let asked = try aws.s3.S3.get_object(aws.s3.GetObjectRequest { if_match: .Some(e_tag.clone()), ..requests.get.clone() })
+        let asked = try aws.s3.S3.get_object(aws.s3.GetObjectRequest { if_match: .Some(etag.clone()), ..requests.get.clone() })
         let answer = match asked {
             .Ok(answer) => answer,
             .Err(e) => {
-                if e.status == 412 { fail changed(e, input.key, e_tag) }
+                if e.status == 412 { fail changed(e, input.key, etag) }
                 fail e
             },
         }
         let bytes = body_of(move answer)
         if bytes.len() != size {
-            fail aws.Error { kind: .Transport, code: "RangeMismatch", message: "`${input.key}` has ${size} bytes, and ${bytes.len()} came" }
+            fail aws.Error { kind: .Transport, code: aws.error.RANGE_MISMATCH, message: "`${input.key}` has ${size} bytes, and ${bytes.len()} came" }
         }
         if sum is .Some(running) {
             let next = running.clone()
@@ -327,7 +327,7 @@ pub fn download(
         if sink(bytes) is .Err(e) { fail e }
         count = 1
     } else if size > 0 {
-        count = download_ranges(requests.get, e_tag, size, options.range_size, options.concurrency, mut sum, sink)?
+        count = download_ranges(requests.get, etag, size, options.range_size, options.concurrency, mut sum, sink)?
     }
     let checked: Option<aws.s3.ChecksumAlgorithm> = .None
     if stated is .Some(said) && sum is .Some(running) {
@@ -340,7 +340,7 @@ pub fn download(
         }
         checked = .Some(aws.s3.ChecksumAlgorithm { value: said.algorithm.clone() })
     }
-    Downloaded { size, e_tag, requests: count, checked, head }
+    Downloaded { size, etag, requests: count, checked, head }
 }
 
 /// `download` into memory: the bytes of the object, and what the download says of it. For an
@@ -412,7 +412,7 @@ pub fn download_file(input: aws.s3.GetObjectRequest, options: DownloadOptions, p
         .Ok(done) => {
             let renamed = try std.sys.Fs.rename(partial, path)
             let .Err(e) = renamed else { return done }
-            aws.Error { kind: .Transport, code: "FileError", message: "cannot give `${partial}` the name `${path}`: ${e.kind.message()}" }
+            aws.Error { kind: .Transport, code: aws.error.FILE_ERROR, message: "cannot give `${partial}` the name `${path}`: ${e.kind.message()}" }
         },
         .Err(e) => e,
     }

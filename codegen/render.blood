@@ -214,7 +214,12 @@ priv fn checksum_keys(op: OpDef) -> str {
 
 /// The operation as the service declares it. `derived` says `@derive(aws.Client)` writes the
 /// client: the operation then tells it how it travels, with `@aws.op(...)`.
-priv fn render_op(op: OpDef, derived: bool = true) -> str {
+///
+/// `owner` is the service by its full name, `aws.sqs.Sqs`. Every operation has a body, which
+/// fails as `aws.error.NOT_PROVIDED` and names the operation: a layer of the service may then
+/// give some operations and not others, as a fake in a test does, and a model that gains an
+/// operation breaks no layer a program wrote. The `Live` layer gives every operation.
+priv fn render_op(op: OpDef, derived: bool = true, owner: str = "") -> str {
     if !op.skipped.is_empty() {
         return note_line("    ", "skipped: ${op.wire}: ${op.skipped}")
     }
@@ -235,7 +240,8 @@ priv fn render_op(op: OpDef, derived: bool = true) -> str {
         if op.http2 { how.push(", http2: true") }
         out.push("    @aws.op(${how})\n")
     }
-    out.push("    ${op_signature(op)}\n")
+    let named = if owner.is_empty() { op.name.clone() } else { "${owner}.${op.name}" }
+    out.push("    ${op_signature(op)} { fail aws.internal.not_provided(${string_literal(named)}) }\n")
     out
 }
 
@@ -360,7 +366,7 @@ priv fn render_service_as(p: Plan, derived: bool) -> str {
         out.push("pub shareable service ${p.service} {\n")
         for i in 0..p.ops.len() {
             if i > 0 { out.push("\n") }
-            out.push(render_op(p.ops[i], derived))
+            out.push(render_op(p.ops[i], derived, "${p.package}.${p.service}"))
         }
         out.push("}\n")
     }
@@ -587,12 +593,12 @@ priv fn render_events(d: StructDef) -> str {
     if has_headers(d) {
         // An event has members in the headers of its message: the events are read from their
         // messages, and a payload alone is a message without headers.
-        out.push("    fn of_event(name: str, payload: [u8]) -> Option<${d.name}> fails { aws.Error } {\n")
-        out.push("        ${d.name}.of_message(name, aws.eventstream.Message { payload: payload.to_vec() })?\n")
+        out.push("    fn from_event(name: str, payload: [u8]) -> Option<${d.name}> fails { aws.Error } {\n")
+        out.push("        ${d.name}.from_message(name, aws.eventstream.Message { payload: payload.to_vec() })?\n")
         out.push("    }\n\n")
-        out.push("    fn of_message(name: str, message: aws.eventstream.Message) -> Option<${d.name}> fails { aws.Error } {\n")
+        out.push("    fn from_message(name: str, message: aws.eventstream.Message) -> Option<${d.name}> fails { aws.Error } {\n")
     } else {
-        out.push("    fn of_event(name: str, payload: [u8]) -> Option<${d.name}> fails { aws.Error } {\n")
+        out.push("    fn from_event(name: str, payload: [u8]) -> Option<${d.name}> fails { aws.Error } {\n")
     }
     let payload = if has_headers(d) { "message.payload" } else { "payload" }
     out.push("        match name {\n")
@@ -663,7 +669,7 @@ priv fn event_payload(e: EventDef, value: str) -> (str, str) {
 }
 
 /// `impl aws.EventInput` for the union of an event stream a program sends: the message of the
-/// variant an event is, called what the model calls the member, with the payload `of_event`
+/// variant an event is, called what the model calls the member, with the payload `from_event`
 /// would read it from.
 priv fn render_sends(d: StructDef) -> str {
     let out = "\nimpl aws.EventInput for ${d.name} {\n"
@@ -697,7 +703,7 @@ priv fn render_sends(d: StructDef) -> str {
         out.push("                message\n")
         out.push("            },\n")
     }
-    out.push("            .Unknown(name) => fail aws.internal.unknown_event(${string_literal(d.name)}, name),\n")
+    out.push("            .Unknown(member) => fail aws.internal.unknown_event(${string_literal(d.name)}, member.name),\n")
     out.push("        }\n")
     out.push("    }\n")
     out.push("}\n")
@@ -727,14 +733,14 @@ priv fn render_union_json(d: StructDef) -> str {
         let write = if f.float { "json_float_one" } else { "json_one" }
         out.push("            .${f.variant}(v) => aws.internal.${write}<${sent_type(f)}>(mut out, mut at, ${string_literal(f.wire)}, ${to_wire(f.wire_ty, "v")}),\n")
     }
-    out.push("            .Unknown(name) => aws.internal.json_unknown(mut out, mut at, ${string_literal(d.name)}, name),\n")
+    out.push("            .Unknown(member) => aws.internal.json_unknown(mut out, mut at, ${string_literal(d.name)}, member.name),\n")
     out.push("        }\n")
     out.push("    }\n\n")
     out.push("    fn from_json(bytes: [u8], mut at: u64) -> ${d.name} fails { std.json.Bad } {\n")
     out.push("        ${d.name}.from_json_at(bytes, mut at, 0)?\n")
     out.push("    }\n\n")
     out.push("    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ${d.name} fails { std.json.Bad } {\n")
-    out.push("        let out: ${d.name} = .Unknown(\"\")\n")
+    out.push("        let out: ${d.name} = .Unknown(aws.UnknownMember {})\n")
     out.push("        aws.internal.json_open(bytes, mut at, depth)?\n")
     out.push("        let first = true\n")
     out.push("        loop {\n")
@@ -748,7 +754,7 @@ priv fn render_union_json(d: StructDef) -> str {
     // A member the client knows wins over one it does not, wherever they stand.
     out.push("                _ => {\n")
     out.push("                    aws.internal.json_skip(bytes, mut at, depth)?\n")
-    out.push("                    if out is .Unknown(\"\") { out = .Unknown(key) }\n")
+    out.push("                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }\n")
     out.push("                },\n")
     out.push("            }\n")
     out.push("        }\n")
@@ -769,14 +775,14 @@ priv fn render_union_cbor(d: StructDef) -> str {
     for f in d.fields {
         out.push("            .${f.variant}(v) => aws.internal.put_cbor_one<${sent_type(f)}>(mut out, ${string_literal(f.wire)}, ${to_wire(f.wire_ty, "v")}),\n")
     }
-    out.push("            .Unknown(name) => aws.internal.cbor_unknown(mut out, ${string_literal(d.name)}, name),\n")
+    out.push("            .Unknown(member) => aws.internal.cbor_unknown(mut out, ${string_literal(d.name)}, member.name),\n")
     out.push("        }\n")
     out.push("    }\n\n")
     out.push("    fn from_cbor(v: aws.cbor.Value) -> ${d.name} fails { aws.Error } {\n")
     for f in d.fields {
         out.push("        if aws.internal.get_cbor_opt<${sent_type(f)}>(v, ${string_literal(f.wire)})? is .Some(m) { return .${f.variant}(${from_wire(f.wire_ty, "m")}) }\n")
     }
-    out.push("        .Unknown(aws.internal.cbor_union_key(v)?)\n")
+    out.push("        .Unknown(aws.UnknownMember { name: aws.internal.cbor_union_key(v)? })\n")
     out.push("    }\n")
     out.push("}\n")
     out
@@ -804,7 +810,7 @@ priv fn render_union_xml(d: StructDef) -> str {
         if !f.wire_ty.is_empty() { put = "${put[0..put.len() - 2]}${to_wire(f.wire_ty, "v")})" }
         out.push("            .${f.variant}(v) => aws.internal.${put},\n")
     }
-    out.push("            .Unknown(name) => aws.internal.xml_unknown(mut w, ${string_literal(d.name)}, name),\n")
+    out.push("            .Unknown(member) => aws.internal.xml_unknown(mut w, ${string_literal(d.name)}, member.name),\n")
     out.push("        }\n")
     out.push("    }\n\n")
     out.push("    fn from_xml(node: aws.xml.Node) -> ${d.name} fails { aws.Error } {\n")
@@ -822,7 +828,7 @@ priv fn render_union_xml(d: StructDef) -> str {
         }
         out.push("        if aws.internal.${get}? is .Some(m) { return .${f.variant}(${from_wire(f.wire_ty, "m")}) }\n")
     }
-    out.push("        .Unknown(aws.internal.xml_union_child(node))\n")
+    out.push("        .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })\n")
     out.push("    }\n")
     out.push("}\n")
     out
@@ -857,7 +863,7 @@ priv fn render_union_query(d: StructDef) -> str {
         if !f.wire_ty.is_empty() { put = "${put[0..put.len() - 2]}${to_wire(f.wire_ty, "v")})" }
         out.push("            .${f.variant}(v) => aws.internal.${put},\n")
     }
-    out.push("            .Unknown(name) => aws.internal.form_unknown(mut w, ${string_literal(d.name)}, name),\n")
+    out.push("            .Unknown(member) => aws.internal.form_unknown(mut w, ${string_literal(d.name)}, member.name),\n")
     out.push("        }\n")
     out.push("    }\n")
     out.push("}\n")
@@ -887,13 +893,13 @@ priv fn render_union(d: StructDef) -> str {
         out.push(doc_comment(f.doc, "    "))
         out.push("    ${f.variant}(${f.ty}),\n")
     }
-    out.push("    /// A member this client does not know, by its name: the service has it and the model\n")
-    out.push("    /// this was generated from does not. Empty for a value of which no member is set,\n")
+    out.push("    /// A member this client does not know: the service has it and the model this was\n")
+    out.push("    /// generated from does not. Its `name` is empty for a value of which no member is set,\n")
     out.push("    /// which is the default. It cannot be sent: a call whose input holds one fails.\n")
-    out.push("    Unknown(str),\n")
+    out.push("    Unknown(aws.UnknownMember),\n")
     out.push("}\n\n")
     out.push("impl std.Default for ${d.name} {\n")
-    out.push("    fn default() -> ${d.name} { .Unknown(\"\") }\n")
+    out.push("    fn default() -> ${d.name} { .Unknown(aws.UnknownMember {}) }\n")
     out.push("}\n")
     if d.query { out.push(render_union_query(d)) }
     if d.in_body && d.xml { out.push(render_union_xml(d)) }

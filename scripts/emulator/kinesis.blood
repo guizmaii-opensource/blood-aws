@@ -116,7 +116,7 @@ priv fn run() needs { aws.kinesis.Kinesis, aws.Call, std.sys.Clock, std.sys.Stdi
     // `NextToken` of an answer goes into the next request, while `HasMoreStreams` says so.
     let found: u64 = 0
     let count: u64 = 0
-    let pages = aws.Pages.of(aws.kinesis.ListStreamsInput { limit: .Some(1) })
+    let pages = aws.Pages.new(aws.kinesis.ListStreamsInput { limit: .Some(1) })
     while aws.kinesis.pages.list_streams(mut pages)? is .Some(page) {
         count += 1
         for name in page.stream_names {

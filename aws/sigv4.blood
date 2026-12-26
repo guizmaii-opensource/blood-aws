@@ -32,7 +32,7 @@ pub shareable service Signer {
     fn sign_v4a(req: HttpRequest, region_set: str, signing_name: str) -> HttpRequest fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoSigV4A",
+            code: aws.error.NO_SIGV4A,
             message: "this signer signs with Signature Version 4 and not with 4A, which this endpoint takes alone (${req.method} for ${signing_name} in the regions ${region_set}): the layers of `aws.crt` sign both",
         }
     }
@@ -47,7 +47,7 @@ pub shareable service Signer {
     fn sign_s3express(req: HttpRequest, signing_region: str, signing_name: str, session: Credentials) -> HttpRequest fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoSessionSigning",
+            code: aws.error.NO_SESSION_SIGNING,
             message: "this signer signs with its own credentials and not with those of an S3 Express session (${req.method} for ${signing_name} in ${signing_region}): `aws.Signer.SigV4` and the layers of `aws.crt` sign with both",
         }
     }
@@ -67,7 +67,7 @@ pub shareable service Signer {
     fn sign_event(prior: str, message: Vec<u8>, signing_region: str, signing_name: str, key_id: str) -> EventSigned fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoEventSigning",
+            code: aws.error.NO_EVENT_SIGNING,
             message: "this signer signs requests and no events (${message.len()} bytes for ${signing_name} in ${signing_region}, after a signature of ${prior.len()} digits, key ${key_id}): `aws.Signer.SigV4` and the layers of `aws.crt` sign both",
         }
     }
@@ -81,7 +81,7 @@ pub shareable service Signer {
     fn presign(req: HttpRequest, signing_region: str, signing_name: str, expires_s: u64) -> Presigned fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoPresigning",
+            code: aws.error.NO_PRESIGNING,
             message: "this signer presigns nothing (${req.method} for ${signing_name} in ${signing_region}, ${expires_s} seconds): `aws.Signer.SigV4` and the layers of `aws.crt` do",
         }
     }
@@ -100,7 +100,7 @@ pub struct Presigned {
     pub headers: Vec<Header> = []
 }
 
-/// An event as it goes out, and what the next one is signed after.
+/// Support. An event as it goes out, and what the next one is signed after.
 pub struct EventSigned {
     /// The encoded message: the event inside, the time and the signature in its headers.
     pub bytes: Vec<u8>
@@ -156,6 +156,8 @@ priv fn has_control(text: str) -> bool {
     false
 }
 
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
 namespace aws.sigv4
 
 /// What a signature was computed from.
@@ -173,7 +175,7 @@ priv struct Pair {
 }
 
 priv fn bad(message: str) -> aws.Error {
-    aws.Error { kind: .Signing, code: "InvalidRequest", message: message.clone() }
+    aws.Error { kind: .Signing, code: aws.error.INVALID_REQUEST, message: message.clone() }
 }
 
 /// Headers that stay out of the signature: the ones a proxy may rewrite on the way, which
@@ -333,7 +335,7 @@ priv fn said_of_body(payload: str) -> str fails { aws.Error } {
         }
     }
     if !hex {
-        fail aws.Error { kind: .Signing, code: "SigningFailed", message: "what a signature says of a body is its SHA-256 in 64 lowercase hex digits, UNSIGNED-PAYLOAD, STREAMING-AWS4-HMAC-SHA256-EVENTS or STREAMING-UNSIGNED-PAYLOAD-TRAILER" }
+        fail aws.Error { kind: .Signing, code: aws.error.SIGNING_FAILED, message: "what a signature says of a body is its SHA-256 in 64 lowercase hex digits, UNSIGNED-PAYLOAD, STREAMING-AWS4-HMAC-SHA256-EVENTS or STREAMING-UNSIGNED-PAYLOAD-TRAILER" }
     }
     payload.clone()
 }
@@ -399,7 +401,7 @@ pub fn sign_s3express(req: aws.HttpRequest, session: aws.Credentials, signing_re
 /// refuses them: a session has an access key, a secret key and a token.
 priv fn session_checked(session: aws.Credentials) fails { aws.Error } {
     if session.access_key_id.is_empty() || session.secret_access_key.is_empty() || session.session_token.is_empty() {
-        fail aws.Error { kind: .Credentials, code: "NoCredentials", message: "a request to S3 Express is signed with the access key, the secret key and the token of a session" }
+        fail aws.Error { kind: .Credentials, code: aws.error.NO_CREDENTIALS, message: "a request to S3 Express is signed with the access key, the secret key and the token of a session" }
     }
 }
 
@@ -411,7 +413,7 @@ priv fn header_safe(creds: aws.Credentials) fails { aws.Error } {
     let member = if aws.has_control(creds.access_key_id) { "access_key_id" } else if aws.has_control(creds.session_token) { "session_token" } else { return }
     fail aws.Error {
         kind: .Credentials,
-        code: "InvalidCredentials",
+        code: aws.error.INVALID_CREDENTIALS,
         message: "`Credentials.${member}` holds a control character, a line break for one, and it is written into a header of the request as it is: nothing is signed with such credentials",
     }
 }
@@ -644,7 +646,7 @@ pub fn same_key(creds: aws.Credentials, key_id: str) fails { aws.Error } {
     if key_id.is_empty() || creds.access_key_id == key_id { return }
     fail aws.Error {
         kind: .Credentials,
-        code: "CredentialsChanged",
+        code: aws.error.CREDENTIALS_CHANGED,
         message: "the credentials changed since the request of this stream was signed (it was signed with the access key ${key_id}): its events cannot be signed with another key, so the call ends here and is begun again",
     }
 }

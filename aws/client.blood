@@ -1,6 +1,6 @@
 namespace aws
 
-/// Service header attribute carrying the Smithy service traits:
+/// Support. Service header attribute carrying the Smithy service traits:
 /// `@aws.api(sdk_id: "SQS", endpoint_prefix: "sqs", signing_name: "sqs", protocol: "awsJson1_0",
 /// target_prefix: "AmazonSQS", version: "2012-11-05")`. An awsJson service has a
 /// `target_prefix`, and so has an rpcv2Cbor service, whose `target_prefix` is the name its
@@ -30,10 +30,10 @@ namespace aws
 /// `aws.Api.discoverable`).
 pub trait api {}
 
-/// Operation attribute. `name` is the operation's name in the model, and all an operation
-/// of an awsJson, awsQuery, ec2Query or rpcv2Cbor service needs:
-/// `@aws.op(name: "SendMessage")`. A REST operation adds its `method` and `uri`:
-/// `@aws.op(name: "GetFunction", method: "GET", uri: "/2015-03-31/functions/{FunctionName}")`.
+/// Support. Operation attribute. `name` is the operation's name in the model, and all an
+/// operation of an awsJson, awsQuery, ec2Query or rpcv2Cbor service needs: `@aws.op(name:
+/// "SendMessage")`. A REST operation adds its `method` and `uri`: `@aws.op(name: "GetFunction",
+/// method: "GET", uri: "/2015-03-31/functions/{FunctionName}")`.
 ///
 /// Optional: `host_prefix` goes in front of the endpoint's host name, `bucket` names the
 /// label that is an S3 bucket, and `checksum: true` says the service wants a checksum of the
@@ -130,9 +130,25 @@ pub trait op {}
         aws.internal.call_rest_duplex, aws.internal.call_json_events_h2,
     ],
 )
+/// Support.
 pub trait Client {}
 
 namespace aws.internal
+
+/// The failure of an operation of a generated service that the layer provided for the service
+/// does not give: the body every generated operation has in its `service`. `operation` is the
+/// operation by its full name, `aws.sqs.Sqs.delete_queue`.
+///
+/// It is why a layer of a generated service may give only some of its operations, as a fake in
+/// a test does, and why a service that gains an operation breaks no such layer. The derived
+/// `Live` layer gives every operation, so a program that provides it never sees this.
+pub fn not_provided(operation: str) -> aws.Error {
+    aws.Error {
+        kind: .Config,
+        code: aws.error.NOT_PROVIDED,
+        message: "`${operation}` was called, and the layer that is provided for its service does not give it: a layer of a generated service gives the operations it writes and fails so for the rest; a layer that wraps another one passes the rest on by ending in `..`",
+    }
+}
 
 priv fn refused(field: str, reason: str) -> std.meta.Refused {
     std.meta.Refused { field: field.clone(), reason: reason.clone() }

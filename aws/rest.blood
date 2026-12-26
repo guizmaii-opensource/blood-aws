@@ -7,7 +7,8 @@
 /// `@derive(aws.RestInput)` and `@derive(aws.RestOutput)` turn that into code.
 namespace aws
 
-/// How one operation travels over HTTP. `@derive(aws.Client)` builds it from `@aws.op(...)`.
+/// Support. How one operation travels over HTTP. `@derive(aws.Client)` builds it from
+/// `@aws.op(...)`.
 pub struct RestOp {
     /// The operation's name in the model: `PutObject`.
     pub name: str
@@ -45,7 +46,7 @@ pub struct RestOp {
     pub unsigned_payload: bool = false
 }
 
-/// The pieces of the HTTP request an input is bound to.
+/// Support. The pieces of the HTTP request an input is bound to.
 pub struct HttpParts {
     pub labels: Vec<Header> = []
     /// Labels of `RestOp.host_prefix`.
@@ -71,7 +72,7 @@ pub struct HttpParts {
     pub refused: str = ""
 }
 
-/// What `@aws.Http(...)` may say.
+/// Support. What `@aws.Http(...)` may say.
 ///
 /// On a member, where it travels. One of `label`, `query`, `query_map`, `header`,
 /// `prefix_headers`, `status`, `payload` and `body`; a member that says nothing is a member of
@@ -133,7 +134,7 @@ pub struct HttpAttrs {
     pub time: str = ""
 }
 
-/// Owns the `@aws.Http(...)` attribute; nothing derives it.
+/// Support. Owns the `@aws.Http(...)` attribute; nothing derives it.
 @deriver(aws.internal.derive_nothing, attrs: aws.HttpAttrs)
 pub trait Http {}
 
@@ -160,6 +161,7 @@ pub trait Http {}
         aws.internal.WireDateTime, aws.internal.WireHttpDate, aws.internal.WireEpoch,
     ],
 )
+/// Support.
 pub trait RestInput {
     fn bind(x: Self, mut parts: HttpParts)
 }
@@ -181,6 +183,7 @@ pub trait RestInput {
         aws.internal.WireDateTime, aws.internal.WireHttpDate, aws.internal.WireEpoch,
     ],
 )
+/// Support.
 pub trait RestOutput {
     fn unbind(resp: HttpResponse) -> Self fails { Error }
 
@@ -190,7 +193,7 @@ pub trait RestOutput {
     fn xml_document() -> bool { false }
 }
 
-/// The output of an operation that has none: what `aws.Upload` gives for one.
+/// Support. The output of an operation that has none: what `aws.Upload` gives for one.
 @derive(Default)
 pub struct NoOutput {}
 
@@ -207,7 +210,7 @@ pub fn Upload.finish<O: RestOutput>(mut u: Upload<O>) -> O needs { Call } fails 
     aws.internal.rest_output<O>(resp)?
 }
 
-/// A map whose entries travel as query parameters or as headers.
+/// Support. A map whose entries travel as query parameters or as headers.
 pub trait HttpMap {
     fn to_pairs(x: Self, at: Place, mut out: Vec<Header>)
     fn from_pairs(pairs: Vec<Header>) -> Self fails { Error }
@@ -261,7 +264,7 @@ impl<M: HttpMap> HttpMap for Option<M> {
     }
 }
 
-/// A member that is the whole body as it is: bytes or text.
+/// Support. A member that is the whole body as it is: bytes or text.
 pub trait Payload {
     /// The body, or nothing for an absent value.
     fn to_payload(x: Self) -> Option<Vec<u8>>
@@ -465,7 +468,7 @@ pub fn absent<T: std.Default>() -> T {
 
 /// The failure of reading the member at `place` ("header `ETag`") of a response.
 priv fn misread(place: str, e: aws.Error) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedResponse", message: "${place}: ${e.message}" }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_RESPONSE, message: "${place}: ${e.message}" }
 }
 
 pub fn get_header<T: aws.HttpValue>(resp: aws.HttpResponse, name: str) -> T fails { aws.Error } {
@@ -522,7 +525,7 @@ priv fn blank(body: [u8]) -> bool {
 }
 
 priv fn bad_json(place: str, at: u64, expected: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedResponse", message: "${place} is not the JSON the model describes: expected ${expected} at byte ${at}" }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_RESPONSE, message: "${place} is not the JSON the model describes: expected ${expected} at byte ${at}" }
 }
 
 /// The member `name` of the JSON object the response's body is; a missing or `null` member is
@@ -579,7 +582,7 @@ priv fn xml_document(resp: aws.HttpResponse) -> aws.xml.Node fails { aws.Error }
     let root = try { aws.xml.parse(resp.body)? } catch {
         aws.xml.Bad { at, reason } => fail aws.Error {
             kind: .Serialization,
-            code: "MalformedResponse",
+            code: aws.error.MALFORMED_RESPONSE,
             message: "the response body is not the XML the model describes: ${reason} at byte ${at}",
         },
     }
@@ -665,7 +668,7 @@ pub fn get_payload_xml_opt<T: aws.Xml>(resp: aws.HttpResponse) -> Option<T> fail
 }
 
 priv fn invalid(op: aws.RestOp, message: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "InvalidInput", message: "${op.name}: ${message}" }
+    aws.Error { kind: .Serialization, code: aws.error.INVALID_INPUT, message: "${op.name}: ${message}" }
 }
 
 priv fn find_pair(pairs: Vec<aws.Header>, name: str) -> Option<str> {
@@ -961,9 +964,9 @@ priv fn streamed<O: aws.RestOutput>(move resp: aws.HttpResponse, answers: str, p
     let head = aws.HttpResponse { status: resp.status, headers: resp.headers.clone(), stream: HEAD_ONLY }
     let stated = aws.checksum.to_check(answers, path, resp.status, resp.headers)
     match try decoded<O>(head) {
-        .Ok(output) => aws.Streamed.of<O>(move output, aws.Body.checked(move resp, stated)),
+        .Ok(output) => aws.Streamed.new<O>(move output, aws.Body.checked(move resp, stated)),
         .Err(e) => {
-            aws.Body.of(move resp).close()
+            aws.Body.new(move resp).close()
             fail e
         }
     }

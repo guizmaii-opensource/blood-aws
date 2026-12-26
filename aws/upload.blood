@@ -17,9 +17,9 @@ pub struct UploadOptions {
     pub sha256: str = ""
 }
 
-/// The most of a body a transport is handed in one `Transport.write` without cutting it: what
-/// the transport of `aws.crt` keeps of a body that is on its way (256 KiB), and so the most it
-/// takes at once. A longer piece is handed to it in two.
+/// Support. The most of a body a transport is handed in one `Transport.write` without cutting
+/// it: what the transport of `aws.crt` keeps of a body that is on its way (256 KiB), and so the
+/// most it takes at once. A longer piece is handed to it in two.
 pub const TRANSPORT_WINDOW: u64 = 262_144
 
 /// The most the chunk of an `aws-chunked` body is longer than the piece in it: the length in
@@ -90,11 +90,12 @@ pub linear struct Upload<O> {
 }
 
 priv fn upload_misuse(request: Request, message: str) -> Error {
-    Error { kind: .Config, code: "InvalidRequest", message: "${request.api.sdk_id} ${request.operation}: ${message}" }
+    Error { kind: .Config, code: aws.error.INVALID_REQUEST, message: "${request.api.sdk_id} ${request.operation}: ${message}" }
 }
 
-/// Begins the call `request`, whose body is what is written to the upload afterwards. The
-/// generated clients call it, through the protocol of their service; `options` is the caller's.
+/// Support. Begins the call `request`, whose body is what is written to the upload afterwards.
+/// The generated clients call it, through the protocol of their service; `options` is the
+/// caller's.
 ///
 /// `unsigned` says that the service takes a body its signature does not cover.
 pub fn Upload.begin<O>(request: Request, options: UploadOptions, unsigned: bool) -> Upload<O> needs { Call } fails { Error } {
@@ -146,7 +147,7 @@ priv fn ended_early(request: Request, id: u64) -> Error needs { Call } {
             if resp.status >= 200 && resp.status < 300 {
                 return Error {
                     kind: .Transport,
-                    code: "UploadCut",
+                    code: aws.error.UPLOAD_CUT,
                     message: "${request.api.sdk_id} ${request.operation} was answered with ${resp.status} before its body was written",
                     status: resp.status,
                     request_id: aws.internal.request_id(resp),
@@ -209,9 +210,9 @@ priv fn upload_answer<O>(mut u: Upload<O>) -> HttpResponse needs { Call } fails 
     fail aws.internal.error_for(u.request.api, move resp)
 }
 
-/// Ends the body and returns the response of the service, for the protocol of the operation to
-/// read: the generated clients' side of `finish`. An error response is the failure, as it is of
-/// every call.
+/// Support. Ends the body and returns the response of the service, for the protocol of the
+/// operation to read: the generated clients' side of `finish`. An error response is the
+/// failure, as it is of every call.
 pub fn Upload.finish_response<O>(mut u: Upload<O>) -> HttpResponse needs { Call } fails { Error } {
     upload_answer<O>(mut u)?
 }

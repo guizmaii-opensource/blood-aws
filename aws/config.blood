@@ -219,7 +219,7 @@ priv fn env_checksums(name: str) -> Checksums needs { std.sys.Env } fails { Erro
     let word = std.text.ascii_lower_str(written)
     if word == "when_supported" { return .WhenSupported }
     if word == "when_required" { return .WhenRequired }
-    fail Error { kind: .Config, code: "InvalidChecksumSetting", message: "${name} is `${written}`, and it can be `when_supported` or `when_required`" }
+    fail Error { kind: .Config, code: aws.error.INVALID_CHECKSUM_SETTING, message: "${name} is `${written}`, and it can be `when_supported` or `when_required`" }
 }
 
 /// Whether the environment variable `name` says `true`, in upper or lower case.
@@ -235,7 +235,7 @@ priv fn env_account_mode() -> AccountIdEndpointMode needs { std.sys.Env } fails 
     if word == "preferred" { return .Preferred }
     if word == "disabled" { return .Disabled }
     if word == "required" { return .Required }
-    fail Error { kind: .Config, code: "InvalidAccountIdEndpointMode", message: "AWS_ACCOUNT_ID_ENDPOINT_MODE is `${written}`, and it can be `preferred`, `disabled` or `required`" }
+    fail Error { kind: .Config, code: aws.error.INVALID_ACCOUNT_ID_ENDPOINT_MODE, message: "AWS_ACCOUNT_ID_ENDPOINT_MODE is `${written}`, and it can be `preferred`, `disabled` or `required`" }
 }
 
 /// `AWS_ENDPOINT_DISCOVERY_ENABLED`: `true`, `false` or `auto`, in upper or lower case, with
@@ -247,11 +247,11 @@ priv fn env_discovery() -> EndpointDiscovery needs { std.sys.Env } fails { Error
     if word == "auto" { return .Auto }
     if word == "true" { return .Enabled }
     if word == "false" { return .Disabled }
-    fail Error { kind: .Config, code: "InvalidEndpointDiscovery", message: "AWS_ENDPOINT_DISCOVERY_ENABLED is `${written}`, and it can be `true`, `false` or `auto`" }
+    fail Error { kind: .Config, code: aws.error.INVALID_ENDPOINT_DISCOVERY, message: "AWS_ENDPOINT_DISCOVERY_ENABLED is `${written}`, and it can be `true`, `false` or `auto`" }
 }
 
-/// Whether `set` can be the regions of a Signature Version 4A: `*`, or region names with
-/// commas between them. It goes into a header that is signed, so nothing else is let in.
+/// Support. Whether `set` can be the regions of a Signature Version 4A: `*`, or region names
+/// with commas between them. It goes into a header that is signed, so nothing else is let in.
 pub fn region_set_ok(set: str) -> bool {
     if set.is_empty() || set.len() > 1024 { return false }
     for name in set.split(",") {
@@ -267,7 +267,7 @@ priv fn env_regional(name: str) -> RegionalEndpoints needs { std.sys.Env } fails
     let written = std.sys.Env.var_non_empty(name) ?? "regional"
     if written == "regional" { return .Regional }
     if written == "legacy" { return .Legacy }
-    fail Error { kind: .Config, code: "InvalidRegionalEndpoints", message: "${name} is `${written}`, and it can be `regional` or `legacy`" }
+    fail Error { kind: .Config, code: aws.error.INVALID_REGIONAL_ENDPOINTS, message: "${name} is `${written}`, and it can be `regional` or `legacy`" }
 }
 
 /// What the environment variable `name` says of a switch that has a default of its own:
@@ -281,7 +281,7 @@ priv fn env_flag_opt(name: str) -> Option<bool> needs { std.sys.Env } {
 priv fn env_region_set() -> str needs { std.sys.Env } fails { Error } {
     let written = std.sys.Env.var_non_empty("AWS_SIGV4A_SIGNING_REGION_SET") ?? ""
     if !written.is_empty() && !region_set_ok(written) {
-        fail Error { kind: .Config, code: "InvalidRegion", message: "AWS_SIGV4A_SIGNING_REGION_SET is `${written}`, and it can be `*` or region names with commas between them" }
+        fail Error { kind: .Config, code: aws.error.INVALID_REGION, message: "AWS_SIGV4A_SIGNING_REGION_SET is `${written}`, and it can be `*` or region names with commas between them" }
     }
     written
 }
@@ -297,7 +297,7 @@ priv fn env_region_set() -> str needs { std.sys.Env } fails { Error } {
 pub fn Config.from_env() -> Config needs { std.sys.Env } fails { Error } {
     let name = std.sys.Env.var_non_empty("AWS_REGION") ?? (std.sys.Env.var_non_empty("AWS_DEFAULT_REGION") ?? "")
     if name.is_empty() {
-        fail Error { kind: .Config, code: "NoRegion", message: "set AWS_REGION or AWS_DEFAULT_REGION" }
+        fail Error { kind: .Config, code: aws.error.NO_REGION, message: "set AWS_REGION or AWS_DEFAULT_REGION" }
     }
     Config {
         region_name: name,
@@ -317,12 +317,12 @@ pub fn Config.from_env() -> Config needs { std.sys.Env } fails { Error } {
     }
 }
 
-/// The DNS suffix of the partition a region belongs to.
+/// Support. The DNS suffix of the partition a region belongs to.
 pub fn dns_suffix(region_name: str) -> str {
     aws.rules.partition_of(region_name).dns_suffix
 }
 
-/// Whether `name` can be written into a host name.
+/// Support. Whether `name` can be written into a host name.
 pub fn region_ok(name: str) -> bool {
     if name.is_empty() || name.len() > 32 { return false }
     for i in 0..name.len() {
@@ -333,7 +333,7 @@ pub fn region_ok(name: str) -> bool {
     true
 }
 
-/// Where a service with `endpoint_prefix` lives when nothing more is known about it:
+/// Support. Where a service with `endpoint_prefix` lives when nothing more is known about it:
 /// `endpoint_url` when set, else the regional endpoint `https://{prefix}.{region}.{suffix}`.
 ///
 /// This is the regional pattern only, for an `aws.Api` written by hand. A generated client
@@ -345,7 +345,7 @@ pub fn Config.endpoint(config: Config, endpoint_prefix: str) -> str fails { Erro
         return std.text.trim_matches(config.endpoint_url, "/")
     }
     if !region_ok(config.region_name) {
-        fail Error { kind: .Config, code: "InvalidRegion", message: "`${config.region_name}` is not a region name" }
+        fail Error { kind: .Config, code: aws.error.INVALID_REGION, message: "`${config.region_name}` is not a region name" }
     }
     "https://${endpoint_prefix}.${config.region_name}.${dns_suffix(config.region_name)}"
 }

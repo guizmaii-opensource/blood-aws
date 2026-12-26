@@ -7,7 +7,7 @@ namespace aws
 /// call through the service, so a fake of the service answers it.
 ///
 /// ```blood
-/// let pages = aws.Pages.of(aws.dynamodb.ScanInput { table_name: "jobs" })
+/// let pages = aws.Pages.new(aws.dynamodb.ScanInput { table_name: "jobs" })
 /// while aws.dynamodb.pages.scan(mut pages)? is .Some(page) {
 ///     for item in page.items ?? [] { ... }
 /// }
@@ -28,7 +28,7 @@ pub struct Pages<I> {
     pub done: bool = false
 }
 
-pub fn Pages.of<I>(move input: I) -> Pages<I> {
+pub fn Pages.new<I>(move input: I) -> Pages<I> {
     Pages { input }
 }
 

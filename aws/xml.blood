@@ -1,3 +1,6 @@
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
+///
 /// A small XML reader and writer for the protocols that speak XML: restXml, which Amazon S3
 /// speaks, and the answers of awsQuery and ec2Query. `parse` reads a whole document into a
 /// tree of `Node`, `Writer` builds one as text.

@@ -59,9 +59,9 @@ pub struct Error {
     pub body: Vec<u8> = []
 }
 
-/// The most bytes of an error response that `Error.body` keeps: 1 MiB. An error lives as long
-/// as the program holds it, in a log line or a retry, and a service decides how long its body
-/// is.
+/// Support. The most bytes of an error response that `Error.body` keeps: 1 MiB. An error lives
+/// as long as the program holds it, in a log line or a retry, and a service decides how long
+/// its body is.
 pub const ERROR_BODY_MAX: u64 = 1048576
 
 /// One line for logs and for `main`'s last `catch`.

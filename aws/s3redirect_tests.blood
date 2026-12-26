@@ -114,7 +114,7 @@ test "the regions of 1024 buckets are remembered, and the one learned longest ag
 }
 
 test "Call.Live sends a call to the region its request carries for its bucket, and signs for it" {
-    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), Call.Live(Config { region_name: "eu-west-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1" }) } {
         let _ = Call.send(head_of("my-bucket"))?
         let _ = Call.send(in_bucket_region(head_of("my-bucket"), "us-west-2"))?
         let sent = TapeCtl.sent()
@@ -124,7 +124,7 @@ test "Call.Live sends a call to the region its request carries for its bucket, a
         assert sent.len() == 2
     }
     // In another partition, the regions of that partition, at its names.
-    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), Call.Live(Config { region_name: "cn-north-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), std.sys.Clock.Test, Call.Live(Config { region_name: "cn-north-1" }) } {
         let _ = Call.send(in_bucket_region(head_of("my-bucket"), "cn-northwest-1"))?
         assert TapeCtl.sent()[0].url == "https://my-bucket.s3.cn-northwest-1.amazonaws.com.cn/k" && TapeCtl.sent()[0].header("x-signed-for") == .Some("cn-northwest-1/s3")
     }
@@ -135,26 +135,26 @@ test "Call.Live refuses the region of another partition on a request, and a name
     // `my-bucket.s3.cn-north-1.amazonaws.com.cn`, `my-bucket.s3.us-iso-east-1.c2s.ic.gov`,
     // `my-bucket.s3.evil.amazonaws.com`.
     let names = ["cn-north-1", "us-gov-west-1", "us-iso-east-1", "us-isob-east-1", "eu-isoe-west-1", "us-isof-south-1", "eusc-de-east-1", "evil", "bogus-region-9", "fips-us-gov-west-1", "us-east-1-fips", "aws-global", "s3-external-1"]
-    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), Call.Live(Config { region_name: "eu-west-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1" }) } {
         for name in names {
             let req = in_bucket_region(head_of("my-bucket"), name)
             let refused = try Call.send(req)
-            assert refused is .Err(e) && e.kind == .Config && e.code == BUCKET_REGION_REFUSED
+            assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.INVALID_BUCKET_REGION
             assert refused is .Err(e) && e.message == "S3 HeadObject carries a region for its bucket (`Request.bucket_region`), and `${name}` is no region of the partition the settings are in (`eu-west-1`): such a call goes where the settings say and nowhere else, so it is not sent"
             let begun = req.clone()
             begun.payload = UNSIGNED_PAYLOAD
             let not_begun = try Call.begin(begun)
-            assert not_begun is .Err(e) && e.code == BUCKET_REGION_REFUSED
+            assert not_begun is .Err(e) && e.code == aws.error.INVALID_BUCKET_REGION
             let url = try Call.presign(req, 60)
-            assert url is .Err(e) && e.code == BUCKET_REGION_REFUSED
+            assert url is .Err(e) && e.code == aws.error.INVALID_BUCKET_REGION
         }
         assert TapeCtl.sent().is_empty() && TapeCtl.signed() == 0
     }
     // The other way round: a region of `aws` under settings of another partition.
     for home in ["cn-north-1", "us-gov-west-1"] {
-        provide { std.sys.Random.Fixed, Taped([reply(200, "")]), Call.Live(Config { region_name: home.clone() }) } {
+        provide { std.sys.Random.Fixed, Taped([reply(200, "")]), std.sys.Clock.Test, Call.Live(Config { region_name: home.clone() }) } {
             let refused = try Call.send(in_bucket_region(head_of("my-bucket"), "us-east-1"))
-            assert refused is .Err(e) && e.code == BUCKET_REGION_REFUSED && std.text.contains(e.message, "`us-east-1` is no region of the partition the settings are in (`${home}`)")
+            assert refused is .Err(e) && e.code == aws.error.INVALID_BUCKET_REGION && std.text.contains(e.message, "`us-east-1` is no region of the partition the settings are in (`${home}`)")
             assert TapeCtl.sent().is_empty() && TapeCtl.signed() == 0
             ()
         }
@@ -197,24 +197,24 @@ test "Call.Live refuses a region on a request that is not a call of Amazon S3 to
         (addressed, "it goes to a discovered address"),
         (odd, "`us-west-2.example.com/` is not a region name"),
     ]
-    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), Call.Live(Config { region_name: "eu-west-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1" }) } {
         for (req, why) in cases {
             let refused = try Call.send(req)
-            assert refused is .Err(e) && e.kind == .Config && e.code == BUCKET_REGION_REFUSED
+            assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.INVALID_BUCKET_REGION
             assert refused is .Err(e) && e.message == "${req.api.sdk_id} ${req.operation} carries a region for its bucket (`Request.bucket_region`), and ${why}: such a call goes where the settings say and nowhere else, so it is not sent"
             let begun = req.clone()
             begun.payload = UNSIGNED_PAYLOAD
             let not_begun = try Call.begin(begun)
-            assert not_begun is .Err(e) && e.code == BUCKET_REGION_REFUSED
+            assert not_begun is .Err(e) && e.code == aws.error.INVALID_BUCKET_REGION
             let url = try Call.presign(req, 60)
-            assert url is .Err(e) && e.code == BUCKET_REGION_REFUSED
+            assert url is .Err(e) && e.code == aws.error.INVALID_BUCKET_REGION
         }
         assert TapeCtl.sent().is_empty() && TapeCtl.signed() == 0
     }
     // Under settings with an address of their own every call goes to that address.
-    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), Call.Live(Config { region_name: "eu-west-1", endpoint_url: "https://store.example.com" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1", endpoint_url: "https://store.example.com" }) } {
         let refused = try Call.send(in_bucket_region(head_of("my-bucket"), "us-west-2"))
-        assert refused is .Err(e) && e.code == BUCKET_REGION_REFUSED
+        assert refused is .Err(e) && e.code == aws.error.INVALID_BUCKET_REGION
         assert refused is .Err(e) && e.message == "S3 HeadObject carries a region for its bucket (`Request.bucket_region`), and the settings name an address of their own (`Config.endpoint_url`): such a call goes where the settings say and nowhere else, so it is not sent"
         assert TapeCtl.sent().is_empty() && TapeCtl.signed() == 0
     }
@@ -235,7 +235,7 @@ priv fn region_found(state: std.sync.Mutex<BucketRegions>, here: Config, req: Re
 }
 
 test "a call whose refusal names no region goes where another task has learned the bucket is, and nobody is asked" {
-    provide { std.sys.Random.Fixed, Taped([bare_301()]), Call.Live(Config { region_name: "eu-west-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([bare_301()]), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1" }) } {
         let state = new_bucket_regions()
         let here = Config { region_name: "eu-west-1" }
         let refusal = Error { kind: .Service, code: "MovedPermanently", message: "", status: 301 }
@@ -272,7 +272,7 @@ test "a call whose refusal names no region goes where another task has learned t
 
 test "the redirect layer passes on what is not a call to a bucket of Amazon S3 without looking at its answer" {
     let config = Config { region_name: "eu-west-1" }
-    provide { std.sys.Random.Fixed, Taped([bare_301()]), Call.Live(config), Call.S3Redirect(config) } {
+    provide { std.sys.Random.Fixed, Taped([bare_301()]), std.sys.Clock.Test, Call.Live(config), Call.S3Redirect(config) } {
         // Another service that answers with a 301, and that has a bucket in its request.
         let other = Request { api: presign_api(), operation: "HeadObject", method: "HEAD", path: "/k", headers: [], body: [], bucket: "my-bucket" }
         let refused = try Call.send(other)
@@ -291,8 +291,8 @@ test "what shows that a bucket is not in the region it was called in, and what s
     let no_bucket = Error { kind: .Service, code: "NoSuchBucket", message: "", status: 404 }
     let no_answer = Error { kind: .Transport, code: "ConnectionError", message: "", retryable: true }
     let timeout = Error { kind: .Transport, code: "Timeout", message: "", retryable: true }
-    let no_endpoint = Error { kind: .Config, code: aws.rules.NO_ENDPOINT, message: "" }
-    let refused = Error { kind: .Config, code: BUCKET_REGION_REFUSED, message: "" }
+    let no_endpoint = Error { kind: .Config, code: aws.error.NO_ENDPOINT, message: "" }
+    let refused = Error { kind: .Config, code: aws.error.INVALID_BUCKET_REGION, message: "" }
     assert not_sent_there(no_endpoint) && not_sent_there(refused) && !not_sent_there(no_answer) && !not_sent_there(elsewhere)
     // A bare 400 says that the bucket is elsewhere to a `HEAD` of an object alone.
     assert !region_disproved("GetObject", bare)
@@ -377,7 +377,7 @@ priv fn moved_to(there: str) -> Result<HttpResponse, Error> {
 
 test "a call that cannot be sent to the region an answer named fails with the answer it got, and nothing is remembered" {
     let config = Config { region_name: "eu-west-1" }
-    provide { std.sys.Random.Fixed, Taped([moved_to("us-west-2"), moved_to("us-west-2"), reply(200, "")]), Call.Live(config), Call.S3Redirect(config) } {
+    provide { std.sys.Random.Fixed, Taped([moved_to("us-west-2"), moved_to("us-west-2"), reply(200, "")]), std.sys.Clock.Test, Call.Live(config), Call.S3Redirect(config) } {
         for _ in 0..2 {
             let refused = try Call.send(store_head("my-bucket"))
             // Not the `NoEndpoint` of the second try, which was never sent.
@@ -396,19 +396,19 @@ test "a call that cannot be sent to the region an answer named fails with the an
 test "Call.Live refuses a region on a request whose endpoint is signed with a session of a directory bucket" {
     // The rules of Amazon S3 answer such an endpoint for the name of a directory bucket alone,
     // which is refused by its name: only rules written by hand get this far.
-    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), Call.Live(Config { region_name: "eu-west-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1" }) } {
         let req = in_bucket_region(store_head("my-bucket"), "ap-south-1")
         let refused = try Call.send(req)
-        assert refused is .Err(e) && e.kind == .Config && e.code == BUCKET_REGION_REFUSED
+        assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.INVALID_BUCKET_REGION
         assert refused is .Err(e) && e.message == "S3 HeadObject carries a region for its bucket (`Request.bucket_region`), and its endpoint is signed with a session of a directory bucket: such a call goes where the settings say and nowhere else, so it is not sent"
         let url = try Call.presign(req, 60)
-        assert url is .Err(e) && e.code == BUCKET_REGION_REFUSED
+        assert url is .Err(e) && e.code == aws.error.INVALID_BUCKET_REGION
         assert TapeCtl.sent().is_empty() && TapeCtl.signed() == 0
     }
     // The same call under settings of that region is one without a session, as it always was.
-    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), Call.Live(Config { region_name: "ap-south-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "")]), std.sys.Clock.Test, Call.Live(Config { region_name: "ap-south-1" }) } {
         let refused = try Call.send(store_head("my-bucket"))
-        assert refused is .Err(e) && e.code == NO_S3EXPRESS_SESSION
+        assert refused is .Err(e) && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert TapeCtl.sent().is_empty()
     }
 }
@@ -510,15 +510,15 @@ priv fn remembered_after_begin(failure: Error) -> str {
 
 test "a call that cannot be begun in the region that is remembered drops it" {
     assert remembered_after_begin(Error { kind: .Transport, code: "ConnectionError", message: "", retryable: true }) == "nothing"
-    assert remembered_after_begin(Error { kind: .Config, code: aws.rules.NO_ENDPOINT, message: "" }) == "nothing"
-    assert remembered_after_begin(Error { kind: .Config, code: BUCKET_REGION_REFUSED, message: "" }) == "nothing"
+    assert remembered_after_begin(Error { kind: .Config, code: aws.error.NO_ENDPOINT, message: "" }) == "nothing"
+    assert remembered_after_begin(Error { kind: .Config, code: aws.error.INVALID_BUCKET_REGION, message: "" }) == "nothing"
     // What is refused for another reason says nothing of the region.
     assert remembered_after_begin(Error { kind: .Config, code: "InvalidRequest", message: "" }) == "us-west-2"
     assert remembered_after_begin(Error { kind: .Credentials, code: "NoCredentials", message: "" }) == "us-west-2"
 }
 
 test "Call.Live signs with no session a call whose Api gives the endpoint rules a bucket of their own" {
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(Config { region_name: "ap-south-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(Config { region_name: "ap-south-1" }) } {
         let req = zone_request()
         req.bucket = "mine--use1-az4--x-s3"
         // The session of the bucket of the request signs the call to it.
@@ -529,11 +529,11 @@ test "Call.Live signs with no session a call whose Api gives the endpoint rules 
         let twice = alone.clone()
         twice.api.endpoint_params.push(aws.rules.Param { name: "Bucket", value: aws.rules.Value.Text { value: "victim--use1-az4--x-s3" } })
         let refused = try Call.send(twice)
-        assert refused is .Err(e) && e.kind == .Config && e.code == NO_S3EXPRESS_SESSION
+        assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert refused is .Err(e) && e.message == "Ledger Audit gives its endpoint rules a `Bucket` of their own (`Api.endpoint_params`) beside the bucket of the request, and goes to the former: it is not signed with a session, which is one of the bucket of the request"
         twice.payload = UNSIGNED_PAYLOAD
         let begun = try Call.begin(twice)
-        assert begun is .Err(e) && e.code == NO_S3EXPRESS_SESSION
+        assert begun is .Err(e) && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert TapeCtl.sent().len() == 1 && TapeCtl.signed() == 1
     }
 }

@@ -2680,7 +2680,7 @@ pub struct AvailableCapacity {
     pub available_instance_capacity: Option<Vec<InstanceCapacity>> = .None
     /// The number of vCPUs available for launching instances onto the Dedicated Host.
     @aws.Xml(name: "availableVCpus")
-    pub available_v_cpus: Option<i32> = .None
+    pub available_vcpus: Option<i32> = .None
 }
 
 /// The minimum and maximum baseline bandwidth to Amazon EBS, in Mbps. For more information, see
@@ -24411,7 +24411,7 @@ pub struct FpgaDeviceInfo {
 pub struct FpgaDeviceMemoryInfo {
     /// The size of the memory available to the FPGA accelerator, in MiB.
     @aws.Xml(name: "sizeInMiB")
-    pub size_in_mi_b: Option<i32> = .None
+    pub size_in_mib: Option<i32> = .None
 }
 
 /// Describes an Amazon FPGA image (AFI).
@@ -24506,7 +24506,7 @@ pub struct FpgaInfo {
     pub fpgas: Option<Vec<FpgaDeviceInfo>> = .None
     /// The total memory of all FPGA accelerators for the instance type.
     @aws.Xml(name: "totalFpgaMemoryInMiB")
-    pub total_fpga_memory_in_mi_b: Option<i32> = .None
+    pub total_fpga_memory_in_mib: Option<i32> = .None
 }
 
 @derive(aws.Query, Default)
@@ -27164,7 +27164,7 @@ pub struct GpuDeviceInfo {
 pub struct GpuDeviceMemoryInfo {
     /// The size of the memory available to the GPU accelerator, in MiB.
     @aws.Xml(name: "sizeInMiB")
-    pub size_in_mi_b: Option<i32> = .None
+    pub size_in_mib: Option<i32> = .None
 }
 
 /// Describes the GPU accelerators for the instance type.
@@ -27175,7 +27175,7 @@ pub struct GpuInfo {
     pub gpus: Option<Vec<GpuDeviceInfo>> = .None
     /// The total size of the memory for the GPU accelerators for the instance type, in MiB.
     @aws.Xml(name: "totalGpuMemoryInMiB")
-    pub total_gpu_memory_in_mi_b: Option<i32> = .None
+    pub total_gpu_memory_in_mib: Option<i32> = .None
 }
 
 /// Describes a security group.
@@ -27467,7 +27467,7 @@ pub struct HostProperties {
     pub sockets: Option<i32> = .None
     /// The total number of vCPUs on the Dedicated Host.
     @aws.Xml(name: "totalVCpus")
-    pub total_v_cpus: Option<i32> = .None
+    pub total_vcpus: Option<i32> = .None
 }
 
 /// Details about the Dedicated Host Reservation and associated Dedicated Hosts.
@@ -28717,7 +28717,7 @@ pub struct InferenceAcceleratorInfo {
     pub accelerators: Option<Vec<InferenceDeviceInfo>> = .None
     /// The total size of the memory for the inference accelerators for the instance type, in MiB.
     @aws.Xml(name: "totalInferenceMemoryInMiB")
-    pub total_inference_memory_in_mi_b: Option<i32> = .None
+    pub total_inference_memory_in_mib: Option<i32> = .None
 }
 
 /// Describes the Inference accelerators for the instance type.
@@ -28742,7 +28742,7 @@ pub struct InferenceDeviceInfo {
 pub struct InferenceDeviceMemoryInfo {
     /// The size of the memory available to the inference accelerator, in MiB.
     @aws.Xml(name: "sizeInMiB")
-    pub size_in_mi_b: Option<i32> = .None
+    pub size_in_mib: Option<i32> = .None
 }
 
 /// Information about the volume initialization. For more information, see Initialize Amazon EBS
@@ -29826,11 +29826,11 @@ pub struct InstanceRequirements {
     /// The minimum and maximum number of vCPUs.
     @aws.Query(name: "VCpuCount")
     @aws.Xml(name: "vCpuCount")
-    pub v_cpu_count: Option<VCpuCountRange> = .None
+    pub vcpu_count: Option<VCpuCountRange> = .None
     /// The minimum and maximum amount of memory, in MiB.
     @aws.Query(name: "MemoryMiB")
     @aws.Xml(name: "memoryMiB")
-    pub memory_mi_b: Option<MemoryMiB> = .None
+    pub memory_mib: Option<MemoryMiB> = .None
     /// The CPU manufacturers to include.
     @aws.Query(name: "CpuManufacturerSet")
     @aws.Xml(name: "cpuManufacturerSet", list: "item")
@@ -29838,7 +29838,7 @@ pub struct InstanceRequirements {
     /// The minimum and maximum amount of memory per vCPU, in GiB.
     @aws.Query(name: "MemoryGiBPerVCpu")
     @aws.Xml(name: "memoryGiBPerVCpu")
-    pub memory_gi_b_per_v_cpu: Option<MemoryGiBPerVCpu> = .None
+    pub memory_gib_per_vcpu: Option<MemoryGiBPerVCpu> = .None
     /// The instance types to exclude.
     @aws.Query(name: "ExcludedInstanceTypeSet")
     @aws.Xml(name: "excludedInstanceTypeSet", list: "item")
@@ -29924,7 +29924,7 @@ pub struct InstanceRequirements {
     /// The minimum and maximum amount of total accelerator memory, in MiB.
     @aws.Query(name: "AcceleratorTotalMemoryMiB")
     @aws.Xml(name: "acceleratorTotalMemoryMiB")
-    pub accelerator_total_memory_mi_b: Option<AcceleratorTotalMemoryMiB> = .None
+    pub accelerator_total_memory_mib: Option<AcceleratorTotalMemoryMiB> = .None
     /// The minimum and maximum amount of network bandwidth, in gigabits per second (Gbps).
     @aws.Query(name: "NetworkBandwidthGbps")
     @aws.Xml(name: "networkBandwidthGbps")
@@ -29969,11 +29969,11 @@ pub struct InstanceRequirementsRequest {
     /// The minimum and maximum number of vCPUs.
     @aws.Query(name: "VCpuCount")
     @aws.Xml(name: "VCpuCount")
-    pub v_cpu_count: Option<VCpuCountRangeRequest> = .None
+    pub vcpu_count: Option<VCpuCountRangeRequest> = .None
     /// The minimum and maximum amount of memory, in MiB.
     @aws.Query(name: "MemoryMiB")
     @aws.Xml(name: "MemoryMiB")
-    pub memory_mi_b: Option<MemoryMiBRequest> = .None
+    pub memory_mib: Option<MemoryMiBRequest> = .None
     /// The CPU manufacturers to include.
     @aws.Query(name: "CpuManufacturer")
     @aws.Xml(name: "CpuManufacturer", list: "item")
@@ -29981,7 +29981,7 @@ pub struct InstanceRequirementsRequest {
     /// The minimum and maximum amount of memory per vCPU, in GiB.
     @aws.Query(name: "MemoryGiBPerVCpu")
     @aws.Xml(name: "MemoryGiBPerVCpu")
-    pub memory_gi_b_per_v_cpu: Option<MemoryGiBPerVCpuRequest> = .None
+    pub memory_gib_per_vcpu: Option<MemoryGiBPerVCpuRequest> = .None
     /// The instance types to exclude.
     @aws.Query(name: "ExcludedInstanceType")
     @aws.Xml(name: "ExcludedInstanceType", list: "item")
@@ -30067,7 +30067,7 @@ pub struct InstanceRequirementsRequest {
     /// The minimum and maximum amount of total accelerator memory, in MiB.
     @aws.Query(name: "AcceleratorTotalMemoryMiB")
     @aws.Xml(name: "AcceleratorTotalMemoryMiB")
-    pub accelerator_total_memory_mi_b: Option<AcceleratorTotalMemoryMiBRequest> = .None
+    pub accelerator_total_memory_mib: Option<AcceleratorTotalMemoryMiBRequest> = .None
     /// The minimum and maximum amount of baseline network bandwidth, in gigabits per second (Gbps).
     /// For more information, see Amazon EC2 instance network bandwidth in the Amazon EC2 User
     /// Guide.
@@ -30499,7 +30499,7 @@ pub struct InstanceTypeInfo {
     pub processor_info: Option<ProcessorInfo> = .None
     /// Describes the vCPU configurations for the instance type.
     @aws.Xml(name: "vCpuInfo")
-    pub v_cpu_info: Option<VCpuInfo> = .None
+    pub vcpu_info: Option<VCpuInfo> = .None
     /// Describes the memory for the instance type.
     @aws.Xml(name: "memoryInfo")
     pub memory_info: Option<MemoryInfo> = .None
@@ -34119,7 +34119,7 @@ pub struct MediaAcceleratorInfo {
     pub accelerators: Option<Vec<MediaDeviceInfo>> = .None
     /// The total size of the memory for the media accelerators for the instance type, in MiB.
     @aws.Xml(name: "totalMediaMemoryInMiB")
-    pub total_media_memory_in_mi_b: Option<i32> = .None
+    pub total_media_memory_in_mib: Option<i32> = .None
 }
 
 /// Describes the media accelerators for the instance type.
@@ -34144,7 +34144,7 @@ pub struct MediaDeviceInfo {
 pub struct MediaDeviceMemoryInfo {
     /// The size of the memory available to each media accelerator, in MiB.
     @aws.Xml(name: "sizeInMiB")
-    pub size_in_mi_b: Option<i32> = .None
+    pub size_in_mib: Option<i32> = .None
 }
 
 /// The minimum and maximum amount of memory per vCPU, in GiB.
@@ -34182,7 +34182,7 @@ pub struct MemoryGiBPerVCpuRequest {
 pub struct MemoryInfo {
     /// The size of the memory, in MiB.
     @aws.Xml(name: "sizeInMiB")
-    pub size_in_mi_b: Option<i64> = .None
+    pub size_in_mib: Option<i64> = .None
 }
 
 /// The minimum and maximum amount of memory, in MiB.
@@ -38924,7 +38924,7 @@ pub struct NeuronDeviceInfo {
 pub struct NeuronDeviceMemoryInfo {
     /// The size of the memory available to the neuron accelerator, in MiB.
     @aws.Xml(name: "sizeInMiB")
-    pub size_in_mi_b: Option<i32> = .None
+    pub size_in_mib: Option<i32> = .None
 }
 
 /// Describes the neuron accelerators for the instance type.
@@ -38935,7 +38935,7 @@ pub struct NeuronInfo {
     pub neuron_devices: Option<Vec<NeuronDeviceInfo>> = .None
     /// The total size of the memory for the neuron accelerators for the instance type, in MiB.
     @aws.Xml(name: "totalNeuronDeviceMemoryInMiB")
-    pub total_neuron_device_memory_in_mi_b: Option<i32> = .None
+    pub total_neuron_device_memory_in_mib: Option<i32> = .None
 }
 
 /// Describes a DHCP configuration option.
@@ -48473,7 +48473,7 @@ pub struct VCpuCountRangeRequest {
 pub struct VCpuInfo {
     /// The default number of vCPUs for the instance type.
     @aws.Xml(name: "defaultVCpus")
-    pub default_v_cpus: Option<i32> = .None
+    pub default_vcpus: Option<i32> = .None
     /// The default number of cores for the instance type.
     @aws.Xml(name: "defaultCores")
     pub default_cores: Option<i32> = .None

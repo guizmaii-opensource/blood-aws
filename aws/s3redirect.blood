@@ -5,10 +5,6 @@ namespace aws
 // then send the call again, to that region and signed for it, and remember where the bucket
 // is. `aws.Call.S3Redirect` does the same, as botocore does it (`S3RegionRedirectorv2`).
 
-/// The code of the error of a call that carries a region for its bucket (`Request.bucket_region`)
-/// and is not a call that is sent to one.
-pub const BUCKET_REGION_REFUSED: str = "InvalidBucketRegion"
-
 /// The header in which Amazon S3 names the region of a bucket.
 priv const BUCKET_REGION_HEADER: str = "x-amz-bucket-region"
 
@@ -20,13 +16,13 @@ priv const BUCKET_REGIONS_MOST: u64 = 1024
 /// names the region of the bucket is learned from. A call past that number is sent all the same.
 priv const BEGUN_BUCKETS_MOST: u64 = 1024
 
-/// The region a call to a bucket of Amazon S3 goes to in place of the region of the settings,
-/// on the request that is sent there (`Request.bucket_region`): the region Amazon S3 named when
-/// it refused a call to that bucket. `aws.Call.S3Redirect` is what makes one, and `aws.Call.Live`
-/// what reads it: a program can neither write one nor change what it holds. It can hand one on,
-/// and so can put one it took from a request onto another call to the same bucket: what
-/// `Call.Live` holds such a call to is that it is a call of Amazon S3 to that bucket, and that
-/// the region is one of the partition of the settings.
+/// Support. The region a call to a bucket of Amazon S3 goes to in place of the region of the
+/// settings, on the request that is sent there (`Request.bucket_region`): the region Amazon S3
+/// named when it refused a call to that bucket. `aws.Call.S3Redirect` is what makes one, and
+/// `aws.Call.Live` what reads it: a program can neither write one nor change what it holds. It
+/// can hand one on, and so can put one it took from a request onto another call to the same
+/// bucket: what `Call.Live` holds such a call to is that it is a call of Amazon S3 to that
+/// bucket, and that the region is one of the partition of the settings.
 pub struct BucketRegion {
     priv bucket: str
     priv name: str
@@ -67,7 +63,7 @@ priv fn in_bucket_region(req: Request, there: str) -> Request {
 priv fn bucket_region_refused(req: Request, why: str) -> Error {
     Error {
         kind: .Config,
-        code: BUCKET_REGION_REFUSED,
+        code: aws.error.INVALID_BUCKET_REGION,
         message: "${req.api.sdk_id} ${req.operation} carries a region for its bucket (`Request.bucket_region`), and ${why}: such a call goes where the settings say and nowhere else, so it is not sent",
     }
 }
@@ -200,7 +196,7 @@ priv const NO_SUCH_BUCKET: str = "NoSuchBucket"
 /// at: the endpoint rules have no endpoint there under these settings (`NoEndpoint`, as for a
 /// FIPS endpoint a region lacks), or `Call.Live` refused the region (`InvalidBucketRegion`).
 priv fn not_sent_there(e: Error) -> bool {
-    e.kind == .Config && (e.code == aws.rules.NO_ENDPOINT || e.code == BUCKET_REGION_REFUSED)
+    e.kind == .Config && (e.code == aws.error.NO_ENDPOINT || e.code == aws.error.INVALID_BUCKET_REGION)
 }
 
 /// Whether `e`, the failure of the operation `operation` on a bucket in the region it was

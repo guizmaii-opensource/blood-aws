@@ -1,6 +1,6 @@
 namespace aws
 
-/// Where a member bound to the HTTP message travels.
+/// Support. Where a member bound to the HTTP message travels.
 @derive(Copy, Eq)
 pub enum Place {
     Header
@@ -9,7 +9,7 @@ pub enum Place {
     Label
 }
 
-/// A value that travels as text in a header, a query parameter or a path label.
+/// Support. A value that travels as text in a header, a query parameter or a path label.
 ///
 /// `to_http` appends the texts `x` stands for: none for an absent value, one for a scalar,
 /// one for each element of a list. `from_http` reads a value back from the texts a message
@@ -27,7 +27,7 @@ namespace aws.internal
 
 /// The failure of reading `text` as `what` ("a number").
 pub fn unreadable(text: str, what: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedResponse", message: "`${text}` is not ${what}" }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_RESPONSE, message: "`${text}` is not ${what}" }
 }
 
 /// The one text a scalar is read from. Several values under one header name are one list.

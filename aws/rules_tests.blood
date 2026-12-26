@@ -20,7 +20,7 @@ priv fn outcome(rules: str, params: Vec<aws.rules.Param>) -> str {
     let resolved = try aws.rules.resolve(rules, "", params, [])
     match resolved {
         .Ok(endpoint) => endpoint.url.clone(),
-        .Err(e) => if e.code == aws.rules.NO_ENDPOINT { "error: ${e.message}" } else { "broken: ${e.message}" },
+        .Err(e) => if e.code == aws.error.NO_ENDPOINT { "error: ${e.message}" } else { "broken: ${e.message}" },
     }
 }
 
@@ -159,7 +159,7 @@ test "getAttr follows keys and indexes, and finds nothing past the end" {
     assert (aws.rules.get_attr(url, "isIp")?.as_flag() ?? true) == false
 
     let bad = try aws.rules.get_attr(arn, "resourceId[x]")
-    assert bad is .Err(e) && e.code == aws.rules.INVALID_RULES
+    assert bad is .Err(e) && e.code == aws.error.INVALID_ENDPOINT_RULES
 }
 
 test "aws.parseArn wants six parts and a resource" {
@@ -352,7 +352,7 @@ priv fn ledger_api() -> Api {
 }
 
 /// What one `Ledger.balance` call with `config` was sent to and signed for: `url region/name`.
-priv fn balance_with(config: Config) -> str needs { std.sys.Random } {
+priv fn balance_with(config: Config) -> str needs { std.sys.Random, std.sys.Clock } {
     provide { Taped([reply(200, "{}")]), Call.Live(config), Ledger.Live } {
         let out = try Ledger.balance()
         match out {
@@ -366,7 +366,7 @@ priv fn balance_with(config: Config) -> str needs { std.sys.Random } {
 }
 
 test "Call.Live sends where the endpoint rules say and signs for what they say" {
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         // One host for the partition, signed for its global region whatever the client's is.
         assert balance_with(Config { region_name: "eu-west-1" }) == "https://ledger.amazonaws.com/ us-east-1/ledger"
         assert balance_with(Config { region_name: "cn-north-1" }) == "https://ledger.amazonaws.com.cn/ cn-northwest-1/ledger"
@@ -386,7 +386,7 @@ test "Call.Live sends where the endpoint rules say and signs for what they say" 
 }
 
 /// What one `Ledger.audit` of `plane` with `config` was sent to and signed for, or its error.
-priv fn audit_with(config: Config, plane: str) -> str needs { std.sys.Random } {
+priv fn audit_with(config: Config, plane: str) -> str needs { std.sys.Random, std.sys.Clock } {
     provide { Taped([reply(200, "{}")]), Call.Live(config), Ledger.Live } {
         let out = try Ledger.audit(AuditInput { plane: plane.clone() })
         match out {
@@ -401,7 +401,7 @@ priv fn audit_with(config: Config, plane: str) -> str needs { std.sys.Random } {
 
 test "an endpoint that offers sigv4a and no sigv4 is signed with Signature Version 4A, for the regions it names or the settings name" {
     let south = Config { region_name: "ap-south-1" }
-    provide { std.sys.Random.Fixed } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         // Every region, as the endpoint says; the name to sign for is the service's own where
         // the endpoint names none.
         assert audit_with(south, "everywhere") == "https://ledger.global.api.aws/ v4a */ledger"
@@ -452,7 +452,7 @@ priv layer OnlyV4: Transport, Signer {
 }
 
 test "a signer without Signature Version 4A fails such a call as NoSigV4A, and the pure-Blood signer is one" {
-    provide { std.sys.Random.Fixed, OnlyV4, Call.Live(Config { region_name: "ap-south-1" }), Ledger.Live } {
+    provide { std.sys.Random.Fixed, OnlyV4, std.sys.Clock.Test, Call.Live(Config { region_name: "ap-south-1" }), Ledger.Live } {
         let out = try Ledger.replicate()
         assert out is .Err(e) && e.kind == .Config && e.code == "NoSigV4A"
         assert out is .Err(e) && e.message == "this signer signs with Signature Version 4 and not with 4A, which this endpoint takes alone (POST for ledger in the regions *): the layers of `aws.crt` sign both"
@@ -469,7 +469,7 @@ test "a signer without Signature Version 4A fails such a call as NoSigV4A, and t
 }
 
 test "a stream of events and a presigned URL are refused for an endpoint that is not signed with Signature Version 4" {
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(Config { region_name: "ap-south-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(Config { region_name: "ap-south-1" }) } {
         let req = Request { api: Ledger.api(), operation: "Replicate", method: "POST", path: "/", headers: [], body: [] }
         let events = try Call.begin_events(req)
         assert events is .Err(e) && e.kind == .Config && e.code == "UnsupportedAuth"
@@ -486,9 +486,9 @@ test "a stream of events and a presigned URL are refused for an endpoint that is
         let zone_events = try Call.begin_events(zone)
         assert zone_events is .Err(e) && e.code == "UnsupportedAuth"
         let sent = try Call.send(zone)
-        assert sent is .Err(e) && e.kind == .Config && e.code == NO_S3EXPRESS_SESSION
+        assert sent is .Err(e) && e.kind == .Config && e.code == aws.error.NO_S3_EXPRESS_SESSION
         let zone_url = try Call.presign(zone, 60)
-        assert zone_url is .Err(e) && e.code == NO_S3EXPRESS_SESSION
+        assert zone_url is .Err(e) && e.code == aws.error.NO_S3_EXPRESS_SESSION
         assert TapeCtl.sent().is_empty() && TapeCtl.signed() == 0
 
         // With a session the call is signed with it, for the region and the name of the endpoint.
@@ -505,7 +505,7 @@ test "a stream of events and a presigned URL are refused for an endpoint that is
 }
 
 test "an operation's fixed parameters, its host prefix and the endpoint's headers reach the request" {
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(Config { region_name: "ap-south-1" }), Ledger.Live } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(Config { region_name: "ap-south-1" }), Ledger.Live } {
         Ledger.append()?
         let sent = TapeCtl.sent()
         assert sent[0].url == "https://tenant-data.ledger.ap-south-1.api.aws/"
@@ -516,14 +516,14 @@ test "an operation's fixed parameters, its host prefix and the endpoint's header
         assert (sent[0].header("x-amz-target") ?? "") == "Ledger.Append"
     }
     // With a custom endpoint the host prefix stays away, as without rules.
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(Config { region_name: "ap-south-1", endpoint_url: "http://localhost:9000" }), Ledger.Live } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(Config { region_name: "ap-south-1", endpoint_url: "http://localhost:9000" }), Ledger.Live } {
         Ledger.append()?
         assert TapeCtl.sent()[0].url == "http://localhost:9000/"
     }
 }
 
 test "an operation gives the endpoint rules the members of its input the model binds to them" {
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(Config { region_name: "ap-south-1" }), Ledger.Live } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(Config { region_name: "ap-south-1" }), Ledger.Live } {
         Ledger.audit(AuditInput { plane: "data" })?
         Ledger.audit(AuditInput { plane: "control", note: .Some("n") })?
         Ledger.balance()?
@@ -556,7 +556,7 @@ test "rules that cannot be evaluated say so" {
     ]
     for c in cases {
         let out = try aws.rules.resolve(c[0], "", one("Region", "eu-west-1"), [])
-        assert out is .Err(e) && e.kind == .Config && e.code == aws.rules.INVALID_RULES
+        assert out is .Err(e) && e.kind == .Config && e.code == aws.error.INVALID_ENDPOINT_RULES
         assert out is .Err(e) && std.text.contains(e.message, c[1])
     }
     // Doubled braces are braces.
@@ -577,7 +577,7 @@ test "a parsed rule set answers any number of calls" {
     assert set.resolve("", [], one("AWS::Region", "us-east-2"))?.url == "https://us-east-2.example.com"
     // What one call bound is gone for the next.
     let none = try set.resolve("", [], [])
-    assert none is .Err(e) && e.code == aws.rules.INVALID_RULES
+    assert none is .Err(e) && e.code == aws.error.INVALID_ENDPOINT_RULES
 }
 
 test "a cache parses a rule set once, and tells rule sets of one name apart by their text" {
@@ -594,7 +594,7 @@ test "a cache parses a rule set once, and tells rule sets of one name apart by t
     // Rules that are not JSON are not kept, and fail every time.
     for i in 0..2 {
         let bad = try cache.resolve("Broken", "not json", "", [], [])
-        assert bad is .Err(e) && e.code == aws.rules.INVALID_RULES
+        assert bad is .Err(e) && e.code == aws.error.INVALID_ENDPOINT_RULES
     }
     assert cache.parsed == 3
 }

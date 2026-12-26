@@ -8,7 +8,7 @@ namespace examples.list
 /// page with the token of the last, until an answer has none.
 priv fn queue_urls() -> Vec<str> needs { aws.sqs.Sqs } fails { aws.Error } {
     let all: Vec<str> = []
-    let pages = aws.Pages.of(aws.sqs.ListQueuesRequest { max_results: .Some(100) })
+    let pages = aws.Pages.new(aws.sqs.ListQueuesRequest { max_results: .Some(100) })
     while aws.sqs.pages.list_queues(mut pages)? is .Some(page) {
         for url in page.queue_urls ?? [] {
             all.push(url.clone())
@@ -20,7 +20,7 @@ priv fn queue_urls() -> Vec<str> needs { aws.sqs.Sqs } fails { aws.Error } {
 /// The same for the tables, whose token is the last name of a page.
 priv fn table_names() -> Vec<str> needs { aws.dynamodb.DynamoDb } fails { aws.Error } {
     let all: Vec<str> = []
-    let pages = aws.Pages.of(aws.dynamodb.ListTablesInput {})
+    let pages = aws.Pages.new(aws.dynamodb.ListTablesInput {})
     while aws.dynamodb.pages.list_tables(mut pages)? is .Some(page) {
         for name in page.table_names ?? [] {
             all.push(name.clone())

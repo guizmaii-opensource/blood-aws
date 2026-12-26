@@ -261,7 +261,7 @@ test "DynamoDB reads an attribute of a type it does not know as Unknown, and doe
         let out = aws.dynamodb.DynamoDb.get_item(aws.dynamodb.GetItemInput { table_name: "users", key })?
         let item: Map<str, aws.dynamodb.AttributeValue> = out.item ?? []
         assert item.lookup("pk") is .Some(.S(_))
-        assert item.lookup("v") is .Some(.Unknown("VEC"))
+        assert item.lookup("v") is .Some(.Unknown(aws.UnknownMember { name: "VEC" }))
         // What was read cannot be written back as it is: the call says so, and nothing goes out.
         let put = try aws.dynamodb.DynamoDb.put_item(aws.dynamodb.PutItemInput { table_name: "users", item })
         assert put is .Err(e) && e.kind == .Config && e.code == "InvalidRequest" && e.message == "the member `VEC` of the union `AttributeValue` is one this client does not know: it cannot be sent"
@@ -348,8 +348,8 @@ test "the generated services describe themselves" {
 test "generated structures have defaults and survive a JSON round trip" {
     // The default of a union is the value of which no member is set, which is what `{}` reads as.
     let empty: aws.dynamodb.AttributeValue = std.Default.default()
-    assert empty is .Unknown("")
-    assert std.json.decode<aws.dynamodb.AttributeValue>("{}")? is .Unknown("")
+    assert empty is .Unknown(aws.UnknownMember { name: "" })
+    assert std.json.decode<aws.dynamodb.AttributeValue>("{}")? is .Unknown(aws.UnknownMember { name: "" })
     let request: aws.sqs.SendMessageRequest = std.Default.default()
     assert request.queue_url == ""
     assert request.delay_seconds is .None
@@ -362,4 +362,46 @@ test "generated structures have defaults and survive a JSON round trip" {
     let name = std.json.decode<aws.sqs.QueueAttributeName>("\"Policy\"")?
     assert name == aws.sqs.QueueAttributeName.POLICY
     assert std.json.encode(aws.dynamodb.KeyType.RANGE) == "\"RANGE\""
+}
+
+/// A fake of a generated service that gives one operation of its twenty-three, and one of a
+/// service too large to derive (EC2, whose `Live` layer the generator writes out).
+priv layer OnePurge: aws.sqs.Sqs {
+    fn purge_queue(input: aws.sqs.PurgeQueueRequest) fails { aws.Error } {
+        if input.queue_url != "q" { fail aws.Error { kind: .Service, code: aws.sqs.error.QUEUE_DOES_NOT_EXIST, message: "no ${input.queue_url}" } }
+    }
+}
+
+priv layer NoInstances: aws.ec2.Ec2 {
+    fn describe_instances(input: aws.ec2.DescribeInstancesRequest) -> aws.ec2.DescribeInstancesResult fails { aws.Error } {
+        aws.ec2.DescribeInstancesResult {}
+    }
+}
+
+test "a layer of a generated service gives the operations it writes, and every other one fails as NotProvided" {
+    provide { OnePurge, NoInstances } {
+        aws.sqs.Sqs.purge_queue(aws.sqs.PurgeQueueRequest { queue_url: "q" })?
+        assert (try aws.sqs.Sqs.purge_queue(aws.sqs.PurgeQueueRequest { queue_url: "r" })) is .Err(e) && e.is(aws.sqs.error.QUEUE_DOES_NOT_EXIST)
+
+        // An operation the layer does not write: the body of the service answers, and names it.
+        let unlisted = try aws.sqs.Sqs.delete_queue(aws.sqs.DeleteQueueRequest { queue_url: "q" })
+        assert unlisted is .Err(e) && e.kind == .Config && e.code == aws.error.NOT_PROVIDED && e.code == "NotProvided"
+        assert unlisted is .Err(e) && e.message.starts_with("`aws.sqs.Sqs.delete_queue` was called") && !e.retryable
+        // One with an output, and one without an input.
+        assert (try aws.sqs.Sqs.send_message(aws.sqs.SendMessageRequest { queue_url: "q", message_body: "m" })) is .Err(e) && e.code == aws.error.NOT_PROVIDED
+
+        assert aws.ec2.Ec2.describe_instances(aws.ec2.DescribeInstancesRequest {})?.reservations is .None
+        assert (try aws.ec2.Ec2.describe_regions(aws.ec2.DescribeRegionsRequest {})) is .Err(e) && e.code == aws.error.NOT_PROVIDED && e.message.contains("aws.ec2.Ec2.describe_regions")
+    }
+}
+
+test "the Live layer of a generated service still sends every operation" {
+    let w = wire(200, "{}")
+    defer hang_up(move w)
+    provide { Fake(w), aws.sqs.Sqs.Live } {
+        aws.sqs.Sqs.delete_queue(aws.sqs.DeleteQueueRequest { queue_url: "q" })?
+        aws.sqs.Sqs.purge_queue(aws.sqs.PurgeQueueRequest { queue_url: "q" })?
+        ()
+    }
+    assert sent(w) == ["POST / AmazonSQS.DeleteQueue application/x-amz-json-1.0 {\"QueueUrl\":\"q\"}", "POST / AmazonSQS.PurgeQueue application/x-amz-json-1.0 {\"QueueUrl\":\"q\"}"]
 }

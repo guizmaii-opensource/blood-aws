@@ -1,3 +1,6 @@
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
+///
 /// CBOR (RFC 8949) as the Smithy RPC v2 CBOR protocol uses it. `decode` reads one data item
 /// into a `Value`, the `put_*` functions write items, and `aws.Cbor` is what a value
 /// implements to travel in the body of an rpcv2Cbor request or answer.
@@ -364,7 +367,7 @@ pub fn put_tag(mut out: Vec<u8>, number: u64) {
 
 namespace aws
 
-/// What `@aws.Cbor(...)` may say.
+/// Support. What `@aws.Cbor(...)` may say.
 pub struct CborAttrs {
     /// On a member: its key in the map of its structure. A member without one takes its
     /// field's name.
@@ -404,6 +407,7 @@ pub struct CborAttrs {
         aws.internal.WireDateTime, aws.internal.WireHttpDate, aws.internal.WireEpoch,
     ],
 )
+/// Support.
 pub trait Cbor {
     /// Appends `x` as one data item.
     fn to_cbor(x: Self, mut out: Vec<u8>)
@@ -632,12 +636,12 @@ namespace aws.internal
 
 /// The failure of reading the item `v` as `what` ("a text").
 pub fn not_cbor(v: aws.cbor.Value, what: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedResponse", message: "expected ${what}, found ${aws.cbor.kind(v)}" }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_RESPONSE, message: "expected ${what}, found ${aws.cbor.kind(v)}" }
 }
 
 /// The failure `e`, with where in the answer it happened in front.
 pub fn cbor_at(place: str, e: aws.Error) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedResponse", message: "${place}: ${e.message}" }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_RESPONSE, message: "${place}: ${e.message}" }
 }
 
 pub fn cbor_is_null(v: aws.cbor.Value) -> bool {

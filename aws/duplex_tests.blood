@@ -8,7 +8,7 @@ namespace aws
 priv enum EvSay {
     Tick(EvTick),
     Chunk(EvChunk),
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl EventInput for EvSay {
@@ -16,7 +16,7 @@ impl EventInput for EvSay {
         match event {
             .Tick(tick) => aws.eventstream.Message.event("tick", "application/json", std.bytes.of_str(std.json.encode(tick))),
             .Chunk(chunk) => aws.eventstream.Message.event("chunk", "application/octet-stream", (chunk.bytes ?? Blob { bytes: [] }).bytes),
-            .Unknown(name) => fail aws.internal.unknown_event("EvSay", name),
+            .Unknown(member) => fail aws.internal.unknown_event("EvSay", member.name),
         }
     }
 }
@@ -300,21 +300,21 @@ test "nothing is sent after the end of the events, and a call answers once" {
 }
 
 test "a call that goes both ways needs a transport that takes a body piece by piece" {
-    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), Call.Live(Config { region_name: "eu-west-1" }) } {
+    provide { std.sys.Random.Fixed, Taped([reply(200, "{}")]), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1" }) } {
         let begun = try talk(AUTH_SIGV4)
         match begun {
             .Ok(call) => {
                 call.close()
                 assert false
             },
-            .Err(e) => assert e.code == "NoUploads",
+            .Err(e) => assert e.code == "NoEventStreams" && e.code == aws.error.NO_EVENT_STREAMS,
         }
     }
 }
 
 test "a fake answers a call that goes both ways with events of its own" {
     provide { Call.Offline } {
-        let call: Duplex<EvSay, EvRestStarted, EvFeed> = Duplex.of_events(EvRestStarted { session: .Some("fake") }, [EvFeed.Tick(EvTick { n: .Some(1) }), EvFeed.Done(EvDone {})])
+        let call: Duplex<EvSay, EvRestStarted, EvFeed> = Duplex.from_events(EvRestStarted { session: .Some("fake") }, [EvFeed.Tick(EvTick { n: .Some(1) }), EvFeed.Done(EvDone {})])
         defer call.close()
         call.send(tick(1))?
         call.send(tick(2))?

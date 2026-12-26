@@ -249,7 +249,7 @@ test "a derived rpcv2Cbor client answers with events" {
 
 test "a fake of a client answers with a body of its own" {
     provide { Call.Offline } {
-        let answer = Streamed.of(EvFetched { session: .Some("fake") }, Body.of_bytes(std.bytes.of_str("bytes")))
+        let answer = Streamed.new(EvFetched { session: .Some("fake") }, Body.from_bytes(std.bytes.of_str("bytes")))
         defer answer.close()
         assert answer.output.session == .Some("fake")
         assert ev_pieces<EvFetched>(mut answer)? == "bytes"

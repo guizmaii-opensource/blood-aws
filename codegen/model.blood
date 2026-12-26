@@ -2,9 +2,10 @@
 /// values. `load_model` is the only place that looks at JSON.
 namespace aws.codegen
 
-/// Why a model cannot be generated; `main` prints the message and exits non-zero.
-pub struct Error {
-    pub message: str
+/// Why a model cannot be generated; `main` prints the message and exits non-zero. Private:
+/// `run` and `main` are the generator's whole public surface.
+priv struct Error {
+    message: str
 }
 
 priv fn refuse(message: str) -> Error {

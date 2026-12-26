@@ -8,7 +8,7 @@
 /// REST derivers do the same for a member marked `@aws.Http(float: true)`.
 namespace aws
 
-/// A float, or an optional, a list or a map of them, as it travels in JSON.
+/// Support. A float, or an optional, a list or a map of them, as it travels in JSON.
 pub trait JsonFloat {
     /// `x` as JSON text.
     fn to_float_json(x: Self) -> str

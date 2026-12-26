@@ -85,14 +85,14 @@ pub enum AttributeValue {
     NULL(bool),
     /// An attribute of type Boolean.
     BOOL(bool),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for AttributeValue {
-    fn default() -> AttributeValue { .Unknown("") }
+    fn default() -> AttributeValue { .Unknown(aws.UnknownMember {}) }
 }
 
 impl std.Json for AttributeValue {
@@ -108,7 +108,7 @@ impl std.Json for AttributeValue {
             .L(v) => aws.internal.json_one<Vec<AttributeValue>>(mut out, mut at, "L", v),
             .NULL(v) => aws.internal.json_one<bool>(mut out, mut at, "NULL", v),
             .BOOL(v) => aws.internal.json_one<bool>(mut out, mut at, "BOOL", v),
-            .Unknown(name) => aws.internal.json_unknown(mut out, mut at, "AttributeValue", name),
+            .Unknown(member) => aws.internal.json_unknown(mut out, mut at, "AttributeValue", member.name),
         }
     }
 
@@ -117,7 +117,7 @@ impl std.Json for AttributeValue {
     }
 
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> AttributeValue fails { std.json.Bad } {
-        let out: AttributeValue = .Unknown("")
+        let out: AttributeValue = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
         loop {
@@ -135,7 +135,7 @@ impl std.Json for AttributeValue {
                 "BOOL" => out = .BOOL(aws.internal.json_value<bool>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown("") { out = .Unknown(key) }
+                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
                 },
             }
         }

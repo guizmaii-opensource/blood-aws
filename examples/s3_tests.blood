@@ -40,18 +40,18 @@ priv layer Late(failing: u64): aws.Call, Sends {
 }
 
 test "an error S3 sends after answering 200 is sent again by a retry layer" {
-    provide { std.sys.Clock.Test, Late(2), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed, Late(2), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
         let copied = aws.s3.S3.copy_object(aws.s3.CopyObjectRequest { bucket: "example-bucket", key: "copy.bin", copy_source: "example-bucket/big.bin" })?
-        assert (copied.copy_object_result ?? aws.s3.CopyObjectResult {}).e_tag == .Some("\"copied\"")
+        assert (copied.copy_object_result ?? aws.s3.CopyObjectResult {}).etag == .Some("\"copied\"")
         assert Sends.count() == 3
     }
-    provide { std.sys.Clock.Test, std.sys.Random.Fixed, Late(1), aws.Call.Retry.Standard(aws.RetryStrategy {}), aws.s3.S3.Live } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed, Late(1), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
         let done = aws.s3.S3.complete_multipart_upload(aws.s3.CompleteMultipartUploadRequest { bucket: "example-bucket", key: "big.bin", upload_id: "u-1" })?
-        assert done.e_tag == .Some("\"whole\"")
+        assert done.etag == .Some("\"whole\"")
         assert Sends.count() == 2
     }
     // Used up, the tries end in the error S3 sent. Without the layer the call is sent once.
-    provide { std.sys.Clock.Test, Late(9), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
+    provide { std.sys.Clock.Test, std.sys.Random.Fixed, Late(9), aws.Call.Retry(aws.RetryPolicy {}), aws.s3.S3.Live } {
         let copied = try aws.s3.S3.copy_object(aws.s3.CopyObjectRequest { bucket: "example-bucket", key: "copy.bin", copy_source: "example-bucket/big.bin" })
         assert copied is .Err(e) && e.is("InternalError") && e.status == 200 && e.retryable
         assert Sends.count() == 3

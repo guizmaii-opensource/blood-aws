@@ -71,7 +71,7 @@ pub struct ComputeObjectChecksumAlgorithm {
 }
 
 pub const ComputeObjectChecksumAlgorithm.CRC32: ComputeObjectChecksumAlgorithm = ComputeObjectChecksumAlgorithm { value: "CRC32" }
-pub const ComputeObjectChecksumAlgorithm.CRC32_C: ComputeObjectChecksumAlgorithm = ComputeObjectChecksumAlgorithm { value: "CRC32C" }
+pub const ComputeObjectChecksumAlgorithm.CRC32C: ComputeObjectChecksumAlgorithm = ComputeObjectChecksumAlgorithm { value: "CRC32C" }
 pub const ComputeObjectChecksumAlgorithm.CRC64_NVME: ComputeObjectChecksumAlgorithm = ComputeObjectChecksumAlgorithm { value: "CRC64NVME" }
 pub const ComputeObjectChecksumAlgorithm.MD5: ComputeObjectChecksumAlgorithm = ComputeObjectChecksumAlgorithm { value: "MD5" }
 pub const ComputeObjectChecksumAlgorithm.SHA1: ComputeObjectChecksumAlgorithm = ComputeObjectChecksumAlgorithm { value: "SHA1" }
@@ -577,7 +577,7 @@ pub struct S3ChecksumAlgorithm {
 }
 
 pub const S3ChecksumAlgorithm.CRC32: S3ChecksumAlgorithm = S3ChecksumAlgorithm { value: "CRC32" }
-pub const S3ChecksumAlgorithm.CRC32_C: S3ChecksumAlgorithm = S3ChecksumAlgorithm { value: "CRC32C" }
+pub const S3ChecksumAlgorithm.CRC32C: S3ChecksumAlgorithm = S3ChecksumAlgorithm { value: "CRC32C" }
 pub const S3ChecksumAlgorithm.SHA1: S3ChecksumAlgorithm = S3ChecksumAlgorithm { value: "SHA1" }
 pub const S3ChecksumAlgorithm.SHA256: S3ChecksumAlgorithm = S3ChecksumAlgorithm { value: "SHA256" }
 pub const S3ChecksumAlgorithm.CRC64_NVME: S3ChecksumAlgorithm = S3ChecksumAlgorithm { value: "CRC64NVME" }

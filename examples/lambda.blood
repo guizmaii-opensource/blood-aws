@@ -95,7 +95,7 @@ priv fn run() needs { aws.lambda.Lambda, aws.Call, examples.Tries, std.sys.Clock
     // `Marker` in the query string, `NextMarker` in the answer.
     let listed = false
     let count: u64 = 0
-    let pages = aws.Pages.of(aws.lambda.ListFunctionsRequest { max_items: .Some(1) })
+    let pages = aws.Pages.new(aws.lambda.ListFunctionsRequest { max_items: .Some(1) })
     while aws.lambda.pages.list_functions(mut pages)? is .Some(page) {
         count += 1
         for function in page.functions ?? [] {

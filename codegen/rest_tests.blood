@@ -487,7 +487,7 @@ test "a header whose string is a document of its own is marked to travel in base
     assert render_field(asked, the_struct(p, "ThingRef")) == "    @aws.Http(header: \"x-range\", base64: true)\n    @std.Json(rename: \"Range\", default: true)\n    pub range: str\n"
     let answered = the_field(p, "PutThingResult", "ETag")
     assert answered.base64
-    assert render_field(answered, the_struct(p, "PutThingResult")) == "    @aws.Http(header: \"x-etag\", base64: true)\n    pub e_tag: Option<str> = .None\n"
+    assert render_field(answered, the_struct(p, "PutThingResult")) == "    @aws.Http(header: \"x-etag\", base64: true)\n    pub etag: Option<str> = .None\n"
 
     // Only in a header: the same string is a payload as it is, and plain text in a body.
     let plain = rest_plan()
@@ -516,7 +516,7 @@ pub shareable service ShelfStore {
     ///
     /// Errors: `Gone`, `NoSuchThing`.
     @aws.op(name: "GetThingData", method: "GET", uri: "/shelves/{Shelf}/things/{Name+}/data")
-    fn get_thing_data(input: ThingRef) -> ThingData fails { aws.Error }
+    fn get_thing_data(input: ThingRef) -> ThingData fails { aws.Error } { fail aws.internal.not_provided("aws.shelfstore.ShelfStore.get_thing_data") }
 
     /// `get_thing_data` with its answer as it arrives, an `aws.Streamed`: the payload is read piece
     /// by piece and is not kept in memory, and `data` is empty in the output. The answer has to be
@@ -524,34 +524,34 @@ pub shareable service ShelfStore {
     ///
     /// Errors: `Gone`, `NoSuchThing`.
     @aws.op(name: "GetThingData", method: "GET", uri: "/shelves/{Shelf}/things/{Name+}/data")
-    fn get_thing_data_stream(input: ThingRef) -> aws.Streamed<ThingData> fails { aws.Error }
+    fn get_thing_data_stream(input: ThingRef) -> aws.Streamed<ThingData> fails { aws.Error } { fail aws.internal.not_provided("aws.shelfstore.ShelfStore.get_thing_data_stream") }
 
     /// Errors: `NoSuchThing`.
     @aws.op(name: "ListThings", method: "GET", uri: "/{Shelf}?list-type=2")
-    fn list_things(input: ShelfRef) fails { aws.Error }
+    fn list_things(input: ShelfRef) fails { aws.Error } { fail aws.internal.not_provided("aws.shelfstore.ShelfStore.list_things") }
 
     /// The answer is a stream of events, an `aws.Events`: `next` hands them over one at a time, as
     /// the service sends them, and the answer has to be closed.
     ///
     /// Errors: `Gone`, `Lost`, `NoSuchThing`.
     @aws.op(name: "Listen", method: "POST", uri: "/{Shelf}/events")
-    fn listen(input: ShelfRef) -> aws.Events<ListenResult, Events> fails { aws.Error }
+    fn listen(input: ShelfRef) -> aws.Events<ListenResult, Events> fails { aws.Error } { fail aws.internal.not_provided("aws.shelfstore.ShelfStore.listen") }
 
     /// Errors: `NoSuchThing`.
     @aws.op(name: "PutConfig", method: "PUT", uri: "/config", checksum: true)
-    fn put_config(input: ConfigRequest) fails { aws.Error }
+    fn put_config(input: ConfigRequest) fails { aws.Error } { fail aws.internal.not_provided("aws.shelfstore.ShelfStore.put_config") }
 
     /// Errors: `NoSuchThing`.
     @aws.op(name: "PutNote", method: "PUT", uri: "/notes/{Id}", host_prefix: "{Id}.notes.")
-    fn put_note(input: Note) -> Note fails { aws.Error }
+    fn put_note(input: Note) -> Note fails { aws.Error } { fail aws.internal.not_provided("aws.shelfstore.ShelfStore.put_note") }
 
     /// Errors: `NoSuchThing`.
     @aws.op(name: "PutThing", method: "PUT", uri: "/shelves/{Shelf}/things/{Name+}?kind=thing", checksum: true)
-    fn put_thing(input: PutThingRequest) -> PutThingResult fails { aws.Error }
+    fn put_thing(input: PutThingRequest) -> PutThingResult fails { aws.Error } { fail aws.internal.not_provided("aws.shelfstore.ShelfStore.put_thing") }
 
     /// Errors: `NoSuchThing`.
     @aws.op(name: "Reset", method: "POST", uri: "/reset", host_prefix: "control-")
-    fn reset() fails { aws.Error }
+    fn reset() fails { aws.Error } { fail aws.internal.not_provided("aws.shelfstore.ShelfStore.reset") }
 
     // skipped: Untracked: it has no `smithy.api#http` trait: no method and no path
 }
@@ -591,18 +591,18 @@ pub enum Events {
     Line(Line),
     Detail(Detail),
     Idle(Unit),
-    /// A member this client does not know, by its name: the service has it and the model
-    /// this was generated from does not. Empty for a value of which no member is set,
+    /// A member this client does not know: the service has it and the model this was
+    /// generated from does not. Its `name` is empty for a value of which no member is set,
     /// which is the default. It cannot be sent: a call whose input holds one fails.
-    Unknown(str),
+    Unknown(aws.UnknownMember),
 }
 
 impl std.Default for Events {
-    fn default() -> Events { .Unknown("") }
+    fn default() -> Events { .Unknown(aws.UnknownMember {}) }
 }
 
 impl aws.EventUnion for Events {
-    fn of_event(name: str, payload: [u8]) -> Option<Events> fails { aws.Error } {
+    fn from_event(name: str, payload: [u8]) -> Option<Events> fails { aws.Error } {
         match name {
             "Tick" => .Some(.Tick(aws.internal.event_json<Tick>(payload)?)),
             "chunk" => .Some(.Chunk(Chunk { bytes: .Some(aws.Blob.from_bytes(payload)) })),
@@ -700,7 +700,7 @@ pub struct PutThingResult {
     @aws.Http(status: true)
     pub status: Option<i32> = .None
     @aws.Http(header: "ETag")
-    pub e_tag: Option<str> = .None
+    pub etag: Option<str> = .None
     @aws.Http(body: "Thing")
     pub thing: Option<Thing> = .None
     @aws.Http(body: "Previous")
