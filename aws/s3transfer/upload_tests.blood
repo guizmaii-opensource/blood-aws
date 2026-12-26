@@ -143,9 +143,11 @@ test "a part that fails among others stops the upload after the parts under way"
         assert seen.events[seen.events.len() - 1] == "abort"
         assert seen.aborts.len() == 1 && seen.completes.is_empty()
         assert seen.under_way == 0
-        // Far from all hundred parts were sent: three at a time, and none after the failure
-        // was known. How many exactly depends on which answer came first.
-        assert seen.parts.len() < 100
+        // How many parts were sent is not asserted: the fake answers at once, so the two
+        // senders beside the failing one can send every other part before the task that
+        // holds the failure runs again. That no part is sent once the failure is known is
+        // what the test above shows, one part at a time.
+        assert seen.parts.len() <= 100
     }
 }
 
