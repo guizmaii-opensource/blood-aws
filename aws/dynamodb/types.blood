@@ -33,12 +33,14 @@ impl std.Json for ArchivalSummary {
         let out: ArchivalSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ArchivalDateTime" => out.archival_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ArchivalReason" => out.archival_reason = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ArchivalBackupArn" => out.archival_backup_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "ArchivalDateTime" => out.archival_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 0)?),
+                "ArchivalReason" => out.archival_reason = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "ArchivalBackupArn" => out.archival_backup_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -274,13 +276,15 @@ impl std.Json for AutoScalingTargetTrackingScalingPolicyConfigurationDescription
         let out: AutoScalingTargetTrackingScalingPolicyConfigurationDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "DisableScaleIn" => out.disable_scale_in = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
-                "ScaleInCooldown" => out.scale_in_cooldown = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "ScaleOutCooldown" => out.scale_out_cooldown = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "TargetValue" => out.target_value = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
+                "DisableScaleIn" => out.disable_scale_in = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ScaleInCooldown" => out.scale_in_cooldown = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "ScaleOutCooldown" => out.scale_out_cooldown = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "TargetValue" => out.target_value = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 3)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -338,13 +342,15 @@ impl std.Json for AutoScalingTargetTrackingScalingPolicyConfigurationUpdate {
         let out: AutoScalingTargetTrackingScalingPolicyConfigurationUpdate = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "DisableScaleIn" => out.disable_scale_in = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
-                "ScaleInCooldown" => out.scale_in_cooldown = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "ScaleOutCooldown" => out.scale_out_cooldown = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "TargetValue" => out.target_value = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
+                "DisableScaleIn" => out.disable_scale_in = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ScaleInCooldown" => out.scale_in_cooldown = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "ScaleOutCooldown" => out.scale_out_cooldown = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "TargetValue" => out.target_value = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 3)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -426,16 +432,18 @@ impl std.Json for BackupDetails {
         let out: BackupDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "BackupArn" => out.backup_arn = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "BackupName" => out.backup_name = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "BackupSizeBytes" => out.backup_size_bytes = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "BackupStatus" => out.backup_status = aws.internal.json_value<BackupStatus>(bytes, mut at, depth, key)?,
-                "BackupType" => out.backup_type = aws.internal.json_value<BackupType>(bytes, mut at, depth, key)?,
-                "BackupCreationDateTime" => out.backup_creation_date_time = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "BackupExpiryDateTime" => out.backup_expiry_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "BackupArn" => out.backup_arn = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "BackupName" => out.backup_name = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "BackupSizeBytes" => out.backup_size_bytes = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "BackupStatus" => out.backup_status = aws.internal.json_field<BackupStatus>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "BackupType" => out.backup_type = aws.internal.json_field<BackupType>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "BackupCreationDateTime" => out.backup_creation_date_time = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 5)?),
+                "BackupExpiryDateTime" => out.backup_expiry_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 6)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -514,19 +522,21 @@ impl std.Json for BackupSummary {
         let out: BackupSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "TableName" => out.table_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "TableId" => out.table_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "TableArn" => out.table_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "BackupArn" => out.backup_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "BackupName" => out.backup_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "BackupCreationDateTime" => out.backup_creation_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "BackupExpiryDateTime" => out.backup_expiry_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "BackupStatus" => out.backup_status = aws.internal.json_value<Option<BackupStatus>>(bytes, mut at, depth, key)?,
-                "BackupType" => out.backup_type = aws.internal.json_value<Option<BackupType>>(bytes, mut at, depth, key)?,
-                "BackupSizeBytes" => out.backup_size_bytes = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
+                "TableName" => out.table_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "TableId" => out.table_id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "TableArn" => out.table_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "BackupArn" => out.backup_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "BackupName" => out.backup_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "BackupCreationDateTime" => out.backup_creation_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 5)?),
+                "BackupExpiryDateTime" => out.backup_expiry_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 6)?),
+                "BackupStatus" => out.backup_status = aws.internal.json_field<Option<BackupStatus>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "BackupType" => out.backup_type = aws.internal.json_field<Option<BackupType>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "BackupSizeBytes" => out.backup_size_bytes = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -702,11 +712,13 @@ impl std.Json for BillingModeSummary {
         let out: BillingModeSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "BillingMode" => out.billing_mode = aws.internal.json_value<Option<BillingMode>>(bytes, mut at, depth, key)?,
-                "LastUpdateToPayPerRequestDateTime" => out.last_update_to_pay_per_request_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "BillingMode" => out.billing_mode = aws.internal.json_field<Option<BillingMode>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "LastUpdateToPayPerRequestDateTime" => out.last_update_to_pay_per_request_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 1)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -806,26 +818,28 @@ impl std.Json for BulkOperationDescription {
         let out: BulkOperationDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "BulkOperationArn" => out.bulk_operation_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "BulkOperationStatus" => out.bulk_operation_status = aws.internal.json_value<Option<BulkOperationStatus>>(bytes, mut at, depth, key)?,
-                "TableDetails" => out.table_details = aws.internal.json_value<Option<Vec<BulkOperationTableDetail>>>(bytes, mut at, depth, key)?,
-                "ClientToken" => out.client_token = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "InputS3Configuration" => out.input_s3_configuration = aws.internal.json_value<Option<InputS3Configuration>>(bytes, mut at, depth, key)?,
-                "OutputS3Configuration" => out.output_s3_configuration = aws.internal.json_value<Option<OutputS3Configuration>>(bytes, mut at, depth, key)?,
-                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ProcessedItemCount" => out.processed_item_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "ProcessedInputBytes" => out.processed_input_bytes = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "TotalInputBytes" => out.total_input_bytes = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "BulkOperationUsage" => out.bulk_operation_usage = aws.internal.json_value<Option<Vec<BulkOperationUsage>>>(bytes, mut at, depth, key)?,
-                "FailedItemCount" => out.failed_item_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "FailureCode" => out.failure_code = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "FailureMessage" => out.failure_message = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "MaxWriteRequestUnits" => out.max_write_request_units = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "PerformanceTier" => out.performance_tier = aws.internal.json_value<Option<BulkOperationPerformanceTier>>(bytes, mut at, depth, key)?,
+                "BulkOperationArn" => out.bulk_operation_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "BulkOperationStatus" => out.bulk_operation_status = aws.internal.json_field<Option<BulkOperationStatus>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "TableDetails" => out.table_details = aws.internal.json_field<Option<Vec<BulkOperationTableDetail>>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "ClientToken" => out.client_token = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "InputS3Configuration" => out.input_s3_configuration = aws.internal.json_field<Option<InputS3Configuration>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "OutputS3Configuration" => out.output_s3_configuration = aws.internal.json_field<Option<OutputS3Configuration>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 6)?),
+                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 7)?),
+                "ProcessedItemCount" => out.processed_item_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "ProcessedInputBytes" => out.processed_input_bytes = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "TotalInputBytes" => out.total_input_bytes = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "BulkOperationUsage" => out.bulk_operation_usage = aws.internal.json_field<Option<Vec<BulkOperationUsage>>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
+                "FailedItemCount" => out.failed_item_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 12)?,
+                "FailureCode" => out.failure_code = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 13)?,
+                "FailureMessage" => out.failure_message = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 14)?,
+                "MaxWriteRequestUnits" => out.max_write_request_units = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 15)?,
+                "PerformanceTier" => out.performance_tier = aws.internal.json_field<Option<BulkOperationPerformanceTier>>(bytes, mut at, depth, key, found, mut seen0, 16)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -880,13 +894,15 @@ impl std.Json for BulkOperationSummary {
         let out: BulkOperationSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "BulkOperationArn" => out.bulk_operation_arn = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "BulkOperationStatus" => out.bulk_operation_status = aws.internal.json_value<BulkOperationStatus>(bytes, mut at, depth, key)?,
-                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "BulkOperationArn" => out.bulk_operation_arn = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "BulkOperationStatus" => out.bulk_operation_status = aws.internal.json_field<BulkOperationStatus>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 2)?),
+                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 3)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -1011,12 +1027,14 @@ impl std.Json for Capacity {
         let out: Capacity = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ReadCapacityUnits" => out.read_capacity_units = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
-                "WriteCapacityUnits" => out.write_capacity_units = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
-                "CapacityUnits" => out.capacity_units = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "ReadCapacityUnits" => out.read_capacity_units = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "WriteCapacityUnits" => out.write_capacity_units = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "CapacityUnits" => out.capacity_units = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -1133,17 +1151,19 @@ impl std.Json for ConsumedCapacity {
         let out: ConsumedCapacity = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "TableName" => out.table_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "CapacityUnits" => out.capacity_units = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
-                "ReadCapacityUnits" => out.read_capacity_units = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
-                "WriteCapacityUnits" => out.write_capacity_units = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
-                "Table" => out.table = aws.internal.json_value<Option<Capacity>>(bytes, mut at, depth, key)?,
-                "LocalSecondaryIndexes" => out.local_secondary_indexes = aws.internal.json_value<Option<Map<str, Capacity>>>(bytes, mut at, depth, key)?,
-                "GlobalSecondaryIndexes" => out.global_secondary_indexes = aws.internal.json_value<Option<Map<str, Capacity>>>(bytes, mut at, depth, key)?,
-                "VectorIndexes" => out.vector_indexes = aws.internal.json_value<Option<Map<str, VectorCapacity>>>(bytes, mut at, depth, key)?,
+                "TableName" => out.table_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "CapacityUnits" => out.capacity_units = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "ReadCapacityUnits" => out.read_capacity_units = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "WriteCapacityUnits" => out.write_capacity_units = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "Table" => out.table = aws.internal.json_field<Option<Capacity>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "LocalSecondaryIndexes" => out.local_secondary_indexes = aws.internal.json_field<Option<Map<str, Capacity>>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "GlobalSecondaryIndexes" => out.global_secondary_indexes = aws.internal.json_field<Option<Map<str, Capacity>>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "VectorIndexes" => out.vector_indexes = aws.internal.json_field<Option<Map<str, VectorCapacity>>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -1725,16 +1745,18 @@ impl std.Json for DescribeContributorInsightsOutput {
         let out: DescribeContributorInsightsOutput = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "TableName" => out.table_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "IndexName" => out.index_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ContributorInsightsRuleList" => out.contributor_insights_rule_list = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
-                "ContributorInsightsStatus" => out.contributor_insights_status = aws.internal.json_value<Option<ContributorInsightsStatus>>(bytes, mut at, depth, key)?,
-                "LastUpdateDateTime" => out.last_update_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "FailureException" => out.failure_exception = aws.internal.json_value<Option<FailureException>>(bytes, mut at, depth, key)?,
-                "ContributorInsightsMode" => out.contributor_insights_mode = aws.internal.json_value<Option<ContributorInsightsMode>>(bytes, mut at, depth, key)?,
+                "TableName" => out.table_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "IndexName" => out.index_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "ContributorInsightsRuleList" => out.contributor_insights_rule_list = aws.internal.json_field<Option<Vec<str>>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "ContributorInsightsStatus" => out.contributor_insights_status = aws.internal.json_field<Option<ContributorInsightsStatus>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "LastUpdateDateTime" => out.last_update_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 4)?),
+                "FailureException" => out.failure_exception = aws.internal.json_field<Option<FailureException>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "ContributorInsightsMode" => out.contributor_insights_mode = aws.internal.json_field<Option<ContributorInsightsMode>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2153,31 +2175,33 @@ impl std.Json for ExportDescription {
         let out: ExportDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ExportArn" => out.export_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ExportStatus" => out.export_status = aws.internal.json_value<Option<ExportStatus>>(bytes, mut at, depth, key)?,
-                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ExportManifest" => out.export_manifest = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "TableArn" => out.table_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "TableId" => out.table_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ExportTime" => out.export_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ClientToken" => out.client_token = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "S3Bucket" => out.s3_bucket = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "S3BucketOwner" => out.s3_bucket_owner = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "S3Prefix" => out.s3_prefix = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "S3SseAlgorithm" => out.s3_sse_algorithm = aws.internal.json_value<Option<S3SseAlgorithm>>(bytes, mut at, depth, key)?,
-                "S3SseKmsKeyId" => out.s3_sse_kms_key_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "FailureCode" => out.failure_code = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "FailureMessage" => out.failure_message = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ExportFormat" => out.export_format = aws.internal.json_value<Option<ExportFormat>>(bytes, mut at, depth, key)?,
-                "BilledSizeBytes" => out.billed_size_bytes = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "ItemCount" => out.item_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "ExportType" => out.export_type = aws.internal.json_value<Option<ExportType>>(bytes, mut at, depth, key)?,
-                "IncrementalExportSpecification" => out.incremental_export_specification = aws.internal.json_value<Option<IncrementalExportSpecification>>(bytes, mut at, depth, key)?,
-                "FilterSpecification" => out.filter_specification = aws.internal.json_value<Option<FilterSpecification>>(bytes, mut at, depth, key)?,
+                "ExportArn" => out.export_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ExportStatus" => out.export_status = aws.internal.json_field<Option<ExportStatus>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 2)?),
+                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 3)?),
+                "ExportManifest" => out.export_manifest = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "TableArn" => out.table_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "TableId" => out.table_id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "ExportTime" => out.export_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 7)?),
+                "ClientToken" => out.client_token = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "S3Bucket" => out.s3_bucket = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "S3BucketOwner" => out.s3_bucket_owner = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "S3Prefix" => out.s3_prefix = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
+                "S3SseAlgorithm" => out.s3_sse_algorithm = aws.internal.json_field<Option<S3SseAlgorithm>>(bytes, mut at, depth, key, found, mut seen0, 12)?,
+                "S3SseKmsKeyId" => out.s3_sse_kms_key_id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 13)?,
+                "FailureCode" => out.failure_code = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 14)?,
+                "FailureMessage" => out.failure_message = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 15)?,
+                "ExportFormat" => out.export_format = aws.internal.json_field<Option<ExportFormat>>(bytes, mut at, depth, key, found, mut seen0, 16)?,
+                "BilledSizeBytes" => out.billed_size_bytes = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 17)?,
+                "ItemCount" => out.item_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 18)?,
+                "ExportType" => out.export_type = aws.internal.json_field<Option<ExportType>>(bytes, mut at, depth, key, found, mut seen0, 19)?,
+                "IncrementalExportSpecification" => out.incremental_export_specification = aws.internal.json_field<Option<IncrementalExportSpecification>>(bytes, mut at, depth, key, found, mut seen0, 20)?,
+                "FilterSpecification" => out.filter_specification = aws.internal.json_field<Option<FilterSpecification>>(bytes, mut at, depth, key, found, mut seen0, 21)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2273,21 +2297,23 @@ impl std.Json for ExportTableToPointInTimeInput {
         let out: ExportTableToPointInTimeInput = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "TableArn" => out.table_arn = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "ExportTime" => out.export_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ClientToken" => out.client_token = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "S3Bucket" => out.s3_bucket = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "S3BucketOwner" => out.s3_bucket_owner = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "S3Prefix" => out.s3_prefix = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "S3SseAlgorithm" => out.s3_sse_algorithm = aws.internal.json_value<Option<S3SseAlgorithm>>(bytes, mut at, depth, key)?,
-                "S3SseKmsKeyId" => out.s3_sse_kms_key_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ExportFormat" => out.export_format = aws.internal.json_value<Option<ExportFormat>>(bytes, mut at, depth, key)?,
-                "ExportType" => out.export_type = aws.internal.json_value<Option<ExportType>>(bytes, mut at, depth, key)?,
-                "IncrementalExportSpecification" => out.incremental_export_specification = aws.internal.json_value<Option<IncrementalExportSpecification>>(bytes, mut at, depth, key)?,
-                "FilterSpecification" => out.filter_specification = aws.internal.json_value<Option<FilterSpecification>>(bytes, mut at, depth, key)?,
+                "TableArn" => out.table_arn = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ExportTime" => out.export_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 1)?),
+                "ClientToken" => out.client_token = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "S3Bucket" => out.s3_bucket = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "S3BucketOwner" => out.s3_bucket_owner = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "S3Prefix" => out.s3_prefix = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "S3SseAlgorithm" => out.s3_sse_algorithm = aws.internal.json_field<Option<S3SseAlgorithm>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "S3SseKmsKeyId" => out.s3_sse_kms_key_id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "ExportFormat" => out.export_format = aws.internal.json_field<Option<ExportFormat>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "ExportType" => out.export_type = aws.internal.json_field<Option<ExportType>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "IncrementalExportSpecification" => out.incremental_export_specification = aws.internal.json_field<Option<IncrementalExportSpecification>>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "FilterSpecification" => out.filter_specification = aws.internal.json_field<Option<FilterSpecification>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2637,14 +2663,16 @@ impl std.Json for GlobalTableDescription {
         let out: GlobalTableDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ReplicationGroup" => out.replication_group = aws.internal.json_value<Option<Vec<ReplicaDescription>>>(bytes, mut at, depth, key)?,
-                "GlobalTableArn" => out.global_table_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "CreationDateTime" => out.creation_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "GlobalTableStatus" => out.global_table_status = aws.internal.json_value<Option<GlobalTableStatus>>(bytes, mut at, depth, key)?,
-                "GlobalTableName" => out.global_table_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "ReplicationGroup" => out.replication_group = aws.internal.json_field<Option<Vec<ReplicaDescription>>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "GlobalTableArn" => out.global_table_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "CreationDateTime" => out.creation_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 2)?),
+                "GlobalTableStatus" => out.global_table_status = aws.internal.json_field<Option<GlobalTableStatus>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "GlobalTableName" => out.global_table_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2776,17 +2804,19 @@ impl std.Json for ImportSummary {
         let out: ImportSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ImportArn" => out.import_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ImportStatus" => out.import_status = aws.internal.json_value<Option<ImportStatus>>(bytes, mut at, depth, key)?,
-                "TableArn" => out.table_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "S3BucketSource" => out.s3_bucket_source = aws.internal.json_value<Option<S3BucketSource>>(bytes, mut at, depth, key)?,
-                "CloudWatchLogGroupArn" => out.cloud_watch_log_group_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "InputFormat" => out.input_format = aws.internal.json_value<Option<InputFormat>>(bytes, mut at, depth, key)?,
-                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "ImportArn" => out.import_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ImportStatus" => out.import_status = aws.internal.json_field<Option<ImportStatus>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "TableArn" => out.table_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "S3BucketSource" => out.s3_bucket_source = aws.internal.json_field<Option<S3BucketSource>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "CloudWatchLogGroupArn" => out.cloud_watch_log_group_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "InputFormat" => out.input_format = aws.internal.json_field<Option<InputFormat>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 6)?),
+                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 7)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2882,28 +2912,30 @@ impl std.Json for ImportTableDescription {
         let out: ImportTableDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ImportArn" => out.import_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ImportStatus" => out.import_status = aws.internal.json_value<Option<ImportStatus>>(bytes, mut at, depth, key)?,
-                "TableArn" => out.table_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "TableId" => out.table_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ClientToken" => out.client_token = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "S3BucketSource" => out.s3_bucket_source = aws.internal.json_value<Option<S3BucketSource>>(bytes, mut at, depth, key)?,
-                "ErrorCount" => out.error_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "CloudWatchLogGroupArn" => out.cloud_watch_log_group_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "InputFormat" => out.input_format = aws.internal.json_value<Option<InputFormat>>(bytes, mut at, depth, key)?,
-                "InputFormatOptions" => out.input_format_options = aws.internal.json_value<Option<InputFormatOptions>>(bytes, mut at, depth, key)?,
-                "InputCompressionType" => out.input_compression_type = aws.internal.json_value<Option<InputCompressionType>>(bytes, mut at, depth, key)?,
-                "TableCreationParameters" => out.table_creation_parameters = aws.internal.json_value<Option<TableCreationParameters>>(bytes, mut at, depth, key)?,
-                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ProcessedSizeBytes" => out.processed_size_bytes = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "ProcessedItemCount" => out.processed_item_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "ImportedItemCount" => out.imported_item_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "FailureCode" => out.failure_code = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "FailureMessage" => out.failure_message = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "ImportArn" => out.import_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ImportStatus" => out.import_status = aws.internal.json_field<Option<ImportStatus>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "TableArn" => out.table_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "TableId" => out.table_id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "ClientToken" => out.client_token = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "S3BucketSource" => out.s3_bucket_source = aws.internal.json_field<Option<S3BucketSource>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "ErrorCount" => out.error_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "CloudWatchLogGroupArn" => out.cloud_watch_log_group_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "InputFormat" => out.input_format = aws.internal.json_field<Option<InputFormat>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "InputFormatOptions" => out.input_format_options = aws.internal.json_field<Option<InputFormatOptions>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "InputCompressionType" => out.input_compression_type = aws.internal.json_field<Option<InputCompressionType>>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "TableCreationParameters" => out.table_creation_parameters = aws.internal.json_field<Option<TableCreationParameters>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
+                "StartTime" => out.start_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 12)?),
+                "EndTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 13)?),
+                "ProcessedSizeBytes" => out.processed_size_bytes = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 14)?,
+                "ProcessedItemCount" => out.processed_item_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 15)?,
+                "ImportedItemCount" => out.imported_item_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 16)?,
+                "FailureCode" => out.failure_code = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 17)?,
+                "FailureMessage" => out.failure_message = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 18)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2983,12 +3015,14 @@ impl std.Json for IncrementalExportSpecification {
         let out: IncrementalExportSpecification = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ExportFromTime" => out.export_from_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ExportToTime" => out.export_to_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ExportViewType" => out.export_view_type = aws.internal.json_value<Option<ExportViewType>>(bytes, mut at, depth, key)?,
+                "ExportFromTime" => out.export_from_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 0)?),
+                "ExportToTime" => out.export_to_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 1)?),
+                "ExportViewType" => out.export_view_type = aws.internal.json_field<Option<ExportViewType>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -3104,11 +3138,13 @@ impl std.Json for ItemCollectionMetrics {
         let out: ItemCollectionMetrics = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ItemCollectionKey" => out.item_collection_key = aws.internal.json_value<Option<Map<str, AttributeValue>>>(bytes, mut at, depth, key)?,
-                "SizeEstimateRangeGB" => out.size_estimate_range_gb = aws.internal.json_float_value<Option<Vec<f64>>>(bytes, mut at, depth, key)?,
+                "ItemCollectionKey" => out.item_collection_key = aws.internal.json_field<Option<Map<str, AttributeValue>>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "SizeEstimateRangeGB" => out.size_estimate_range_gb = aws.internal.json_float_field<Option<Vec<f64>>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -3272,15 +3308,17 @@ impl std.Json for ListBackupsInput {
         let out: ListBackupsInput = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "TableName" => out.table_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Limit" => out.limit = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "TimeRangeLowerBound" => out.time_range_lower_bound = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "TimeRangeUpperBound" => out.time_range_upper_bound = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ExclusiveStartBackupArn" => out.exclusive_start_backup_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "BackupType" => out.backup_type = aws.internal.json_value<Option<BackupTypeFilter>>(bytes, mut at, depth, key)?,
+                "TableName" => out.table_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "Limit" => out.limit = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "TimeRangeLowerBound" => out.time_range_lower_bound = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 2)?),
+                "TimeRangeUpperBound" => out.time_range_upper_bound = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 3)?),
+                "ExclusiveStartBackupArn" => out.exclusive_start_backup_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "BackupType" => out.backup_type = aws.internal.json_field<Option<BackupTypeFilter>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -3642,13 +3680,15 @@ impl std.Json for PointInTimeRecoveryDescription {
         let out: PointInTimeRecoveryDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "PointInTimeRecoveryStatus" => out.point_in_time_recovery_status = aws.internal.json_value<Option<PointInTimeRecoveryStatus>>(bytes, mut at, depth, key)?,
-                "RecoveryPeriodInDays" => out.recovery_period_in_days = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "EarliestRestorableDateTime" => out.earliest_restorable_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "LatestRestorableDateTime" => out.latest_restorable_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "PointInTimeRecoveryStatus" => out.point_in_time_recovery_status = aws.internal.json_field<Option<PointInTimeRecoveryStatus>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "RecoveryPeriodInDays" => out.recovery_period_in_days = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "EarliestRestorableDateTime" => out.earliest_restorable_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 2)?),
+                "LatestRestorableDateTime" => out.latest_restorable_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 3)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -3759,14 +3799,16 @@ impl std.Json for ProvisionedThroughputDescription {
         let out: ProvisionedThroughputDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "LastIncreaseDateTime" => out.last_increase_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "LastDecreaseDateTime" => out.last_decrease_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "NumberOfDecreasesToday" => out.number_of_decreases_today = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "ReadCapacityUnits" => out.read_capacity_units = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "WriteCapacityUnits" => out.write_capacity_units = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
+                "LastIncreaseDateTime" => out.last_increase_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 0)?),
+                "LastDecreaseDateTime" => out.last_decrease_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 1)?),
+                "NumberOfDecreasesToday" => out.number_of_decreases_today = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "ReadCapacityUnits" => out.read_capacity_units = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "WriteCapacityUnits" => out.write_capacity_units = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -4154,22 +4196,24 @@ impl std.Json for ReplicaDescription {
         let out: ReplicaDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "RegionName" => out.region_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ReplicaStatus" => out.replica_status = aws.internal.json_value<Option<ReplicaStatus>>(bytes, mut at, depth, key)?,
-                "ReplicaArn" => out.replica_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ReplicaStatusDescription" => out.replica_status_description = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ReplicaStatusPercentProgress" => out.replica_status_percent_progress = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "KMSMasterKeyId" => out.kms_master_key_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ProvisionedThroughputOverride" => out.provisioned_throughput_override = aws.internal.json_value<Option<ProvisionedThroughputOverride>>(bytes, mut at, depth, key)?,
-                "OnDemandThroughputOverride" => out.on_demand_throughput_override = aws.internal.json_value<Option<OnDemandThroughputOverride>>(bytes, mut at, depth, key)?,
-                "WarmThroughput" => out.warm_throughput = aws.internal.json_value<Option<TableWarmThroughputDescription>>(bytes, mut at, depth, key)?,
-                "GlobalSecondaryIndexes" => out.global_secondary_indexes = aws.internal.json_value<Option<Vec<ReplicaGlobalSecondaryIndexDescription>>>(bytes, mut at, depth, key)?,
-                "ReplicaInaccessibleDateTime" => out.replica_inaccessible_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ReplicaTableClassSummary" => out.replica_table_class_summary = aws.internal.json_value<Option<TableClassSummary>>(bytes, mut at, depth, key)?,
-                "GlobalTableSettingsReplicationMode" => out.global_table_settings_replication_mode = aws.internal.json_value<Option<GlobalTableSettingsReplicationMode>>(bytes, mut at, depth, key)?,
+                "RegionName" => out.region_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ReplicaStatus" => out.replica_status = aws.internal.json_field<Option<ReplicaStatus>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "ReplicaArn" => out.replica_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "ReplicaStatusDescription" => out.replica_status_description = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "ReplicaStatusPercentProgress" => out.replica_status_percent_progress = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "KMSMasterKeyId" => out.kms_master_key_id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "ProvisionedThroughputOverride" => out.provisioned_throughput_override = aws.internal.json_field<Option<ProvisionedThroughputOverride>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "OnDemandThroughputOverride" => out.on_demand_throughput_override = aws.internal.json_field<Option<OnDemandThroughputOverride>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "WarmThroughput" => out.warm_throughput = aws.internal.json_field<Option<TableWarmThroughputDescription>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "GlobalSecondaryIndexes" => out.global_secondary_indexes = aws.internal.json_field<Option<Vec<ReplicaGlobalSecondaryIndexDescription>>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "ReplicaInaccessibleDateTime" => out.replica_inaccessible_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 10)?),
+                "ReplicaTableClassSummary" => out.replica_table_class_summary = aws.internal.json_field<Option<TableClassSummary>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
+                "GlobalTableSettingsReplicationMode" => out.global_table_settings_replication_mode = aws.internal.json_field<Option<GlobalTableSettingsReplicationMode>>(bytes, mut at, depth, key, found, mut seen0, 12)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -4457,13 +4501,15 @@ impl std.Json for RestoreSummary {
         let out: RestoreSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "SourceBackupArn" => out.source_backup_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "SourceTableArn" => out.source_table_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "RestoreDateTime" => out.restore_date_time = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "RestoreInProgress" => out.restore_in_progress = aws.internal.json_value<bool>(bytes, mut at, depth, key)?,
+                "SourceBackupArn" => out.source_backup_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "SourceTableArn" => out.source_table_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "RestoreDateTime" => out.restore_date_time = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 2)?),
+                "RestoreInProgress" => out.restore_in_progress = aws.internal.json_field<bool>(bytes, mut at, depth, key, found, mut seen0, 3)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -4581,21 +4627,23 @@ impl std.Json for RestoreTableToPointInTimeInput {
         let out: RestoreTableToPointInTimeInput = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "SourceTableArn" => out.source_table_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "SourceTableName" => out.source_table_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "TargetTableName" => out.target_table_name = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "UseLatestRestorableTime" => out.use_latest_restorable_time = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
-                "RestoreDateTime" => out.restore_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "BillingModeOverride" => out.billing_mode_override = aws.internal.json_value<Option<BillingMode>>(bytes, mut at, depth, key)?,
-                "GlobalSecondaryIndexOverride" => out.global_secondary_index_override = aws.internal.json_value<Option<Vec<GlobalSecondaryIndex>>>(bytes, mut at, depth, key)?,
-                "LocalSecondaryIndexOverride" => out.local_secondary_index_override = aws.internal.json_value<Option<Vec<LocalSecondaryIndex>>>(bytes, mut at, depth, key)?,
-                "ProvisionedThroughputOverride" => out.provisioned_throughput_override = aws.internal.json_value<Option<ProvisionedThroughput>>(bytes, mut at, depth, key)?,
-                "OnDemandThroughputOverride" => out.on_demand_throughput_override = aws.internal.json_value<Option<OnDemandThroughput>>(bytes, mut at, depth, key)?,
-                "SSESpecificationOverride" => out.sse_specification_override = aws.internal.json_value<Option<SSESpecification>>(bytes, mut at, depth, key)?,
-                "VectorIndexOverride" => out.vector_index_override = aws.internal.json_value<Option<Vec<VectorIndex>>>(bytes, mut at, depth, key)?,
+                "SourceTableArn" => out.source_table_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "SourceTableName" => out.source_table_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "TargetTableName" => out.target_table_name = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "UseLatestRestorableTime" => out.use_latest_restorable_time = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "RestoreDateTime" => out.restore_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 4)?),
+                "BillingModeOverride" => out.billing_mode_override = aws.internal.json_field<Option<BillingMode>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "GlobalSecondaryIndexOverride" => out.global_secondary_index_override = aws.internal.json_field<Option<Vec<GlobalSecondaryIndex>>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "LocalSecondaryIndexOverride" => out.local_secondary_index_override = aws.internal.json_field<Option<Vec<LocalSecondaryIndex>>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "ProvisionedThroughputOverride" => out.provisioned_throughput_override = aws.internal.json_field<Option<ProvisionedThroughput>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "OnDemandThroughputOverride" => out.on_demand_throughput_override = aws.internal.json_field<Option<OnDemandThroughput>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "SSESpecificationOverride" => out.sse_specification_override = aws.internal.json_field<Option<SSESpecification>>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "VectorIndexOverride" => out.vector_index_override = aws.internal.json_field<Option<Vec<VectorIndex>>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -4665,13 +4713,15 @@ impl std.Json for SSEDescription {
         let out: SSEDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Status" => out.status = aws.internal.json_value<Option<SSEStatus>>(bytes, mut at, depth, key)?,
-                "SSEType" => out.sse_type = aws.internal.json_value<Option<SSEType>>(bytes, mut at, depth, key)?,
-                "KMSMasterKeyArn" => out.kms_master_key_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "InaccessibleEncryptionDateTime" => out.inaccessible_encryption_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "Status" => out.status = aws.internal.json_field<Option<SSEStatus>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "SSEType" => out.sse_type = aws.internal.json_field<Option<SSEType>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "KMSMasterKeyArn" => out.kms_master_key_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "InaccessibleEncryptionDateTime" => out.inaccessible_encryption_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 3)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -4836,11 +4886,13 @@ impl std.Json for SearchResultItem {
         let out: SearchResultItem = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Item" => out.item = aws.internal.json_value<Option<Map<str, AttributeValue>>>(bytes, mut at, depth, key)?,
-                "Score" => out.score = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Item" => out.item = aws.internal.json_field<Option<Map<str, AttributeValue>>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "Score" => out.score = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -4974,19 +5026,21 @@ impl std.Json for SourceTableDetails {
         let out: SourceTableDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "TableName" => out.table_name = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "TableId" => out.table_id = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "TableArn" => out.table_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "TableSizeBytes" => out.table_size_bytes = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "KeySchema" => out.key_schema = aws.internal.json_value<Vec<KeySchemaElement>>(bytes, mut at, depth, key)?,
-                "TableCreationDateTime" => out.table_creation_date_time = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "ProvisionedThroughput" => out.provisioned_throughput = aws.internal.json_value<ProvisionedThroughput>(bytes, mut at, depth, key)?,
-                "OnDemandThroughput" => out.on_demand_throughput = aws.internal.json_value<Option<OnDemandThroughput>>(bytes, mut at, depth, key)?,
-                "ItemCount" => out.item_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "BillingMode" => out.billing_mode = aws.internal.json_value<Option<BillingMode>>(bytes, mut at, depth, key)?,
+                "TableName" => out.table_name = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "TableId" => out.table_id = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "TableArn" => out.table_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "TableSizeBytes" => out.table_size_bytes = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "KeySchema" => out.key_schema = aws.internal.json_field<Vec<KeySchemaElement>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "TableCreationDateTime" => out.table_creation_date_time = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 5)?),
+                "ProvisionedThroughput" => out.provisioned_throughput = aws.internal.json_field<ProvisionedThroughput>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "OnDemandThroughput" => out.on_demand_throughput = aws.internal.json_field<Option<OnDemandThroughput>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "ItemCount" => out.item_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "BillingMode" => out.billing_mode = aws.internal.json_field<Option<BillingMode>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -5125,11 +5179,13 @@ impl std.Json for TableClassSummary {
         let out: TableClassSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "TableClass" => out.table_class = aws.internal.json_value<Option<TableClass>>(bytes, mut at, depth, key)?,
-                "LastUpdateDateTime" => out.last_update_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "TableClass" => out.table_class = aws.internal.json_field<Option<TableClass>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "LastUpdateDateTime" => out.last_update_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 1)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -5295,39 +5351,41 @@ impl std.Json for TableDescription {
         let out: TableDescription = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "AttributeDefinitions" => out.attribute_definitions = aws.internal.json_value<Option<Vec<AttributeDefinition>>>(bytes, mut at, depth, key)?,
-                "TableName" => out.table_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "KeySchema" => out.key_schema = aws.internal.json_value<Option<Vec<KeySchemaElement>>>(bytes, mut at, depth, key)?,
-                "TableStatus" => out.table_status = aws.internal.json_value<Option<TableStatus>>(bytes, mut at, depth, key)?,
-                "CreationDateTime" => out.creation_date_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ProvisionedThroughput" => out.provisioned_throughput = aws.internal.json_value<Option<ProvisionedThroughputDescription>>(bytes, mut at, depth, key)?,
-                "TableSizeBytes" => out.table_size_bytes = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "ItemCount" => out.item_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "TableArn" => out.table_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "TableId" => out.table_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "BillingModeSummary" => out.billing_mode_summary = aws.internal.json_value<Option<BillingModeSummary>>(bytes, mut at, depth, key)?,
-                "LocalSecondaryIndexes" => out.local_secondary_indexes = aws.internal.json_value<Option<Vec<LocalSecondaryIndexDescription>>>(bytes, mut at, depth, key)?,
-                "GlobalSecondaryIndexes" => out.global_secondary_indexes = aws.internal.json_value<Option<Vec<GlobalSecondaryIndexDescription>>>(bytes, mut at, depth, key)?,
-                "StreamSpecification" => out.stream_specification = aws.internal.json_value<Option<StreamSpecification>>(bytes, mut at, depth, key)?,
-                "LatestStreamLabel" => out.latest_stream_label = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "LatestStreamArn" => out.latest_stream_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "GlobalTableVersion" => out.global_table_version = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Replicas" => out.replicas = aws.internal.json_value<Option<Vec<ReplicaDescription>>>(bytes, mut at, depth, key)?,
-                "GlobalTableWitnesses" => out.global_table_witnesses = aws.internal.json_value<Option<Vec<GlobalTableWitnessDescription>>>(bytes, mut at, depth, key)?,
-                "GlobalTableSettingsReplicationMode" => out.global_table_settings_replication_mode = aws.internal.json_value<Option<GlobalTableSettingsReplicationMode>>(bytes, mut at, depth, key)?,
-                "RestoreSummary" => out.restore_summary = aws.internal.json_value<Option<RestoreSummary>>(bytes, mut at, depth, key)?,
-                "SSEDescription" => out.sse_description = aws.internal.json_value<Option<SSEDescription>>(bytes, mut at, depth, key)?,
-                "ArchivalSummary" => out.archival_summary = aws.internal.json_value<Option<ArchivalSummary>>(bytes, mut at, depth, key)?,
-                "TableClassSummary" => out.table_class_summary = aws.internal.json_value<Option<TableClassSummary>>(bytes, mut at, depth, key)?,
-                "DeletionProtectionEnabled" => out.deletion_protection_enabled = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
-                "DisassociationProtectionEnabled" => out.disassociation_protection_enabled = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
-                "OnDemandThroughput" => out.on_demand_throughput = aws.internal.json_value<Option<OnDemandThroughput>>(bytes, mut at, depth, key)?,
-                "WarmThroughput" => out.warm_throughput = aws.internal.json_value<Option<TableWarmThroughputDescription>>(bytes, mut at, depth, key)?,
-                "MultiRegionConsistency" => out.multi_region_consistency = aws.internal.json_value<Option<MultiRegionConsistency>>(bytes, mut at, depth, key)?,
-                "VectorIndexes" => out.vector_indexes = aws.internal.json_value<Option<Vec<VectorIndexDescription>>>(bytes, mut at, depth, key)?,
+                "AttributeDefinitions" => out.attribute_definitions = aws.internal.json_field<Option<Vec<AttributeDefinition>>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "TableName" => out.table_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "KeySchema" => out.key_schema = aws.internal.json_field<Option<Vec<KeySchemaElement>>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "TableStatus" => out.table_status = aws.internal.json_field<Option<TableStatus>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "CreationDateTime" => out.creation_date_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 4)?),
+                "ProvisionedThroughput" => out.provisioned_throughput = aws.internal.json_field<Option<ProvisionedThroughputDescription>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "TableSizeBytes" => out.table_size_bytes = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "ItemCount" => out.item_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "TableArn" => out.table_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "TableId" => out.table_id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "BillingModeSummary" => out.billing_mode_summary = aws.internal.json_field<Option<BillingModeSummary>>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "LocalSecondaryIndexes" => out.local_secondary_indexes = aws.internal.json_field<Option<Vec<LocalSecondaryIndexDescription>>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
+                "GlobalSecondaryIndexes" => out.global_secondary_indexes = aws.internal.json_field<Option<Vec<GlobalSecondaryIndexDescription>>>(bytes, mut at, depth, key, found, mut seen0, 12)?,
+                "StreamSpecification" => out.stream_specification = aws.internal.json_field<Option<StreamSpecification>>(bytes, mut at, depth, key, found, mut seen0, 13)?,
+                "LatestStreamLabel" => out.latest_stream_label = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 14)?,
+                "LatestStreamArn" => out.latest_stream_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 15)?,
+                "GlobalTableVersion" => out.global_table_version = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 16)?,
+                "Replicas" => out.replicas = aws.internal.json_field<Option<Vec<ReplicaDescription>>>(bytes, mut at, depth, key, found, mut seen0, 17)?,
+                "GlobalTableWitnesses" => out.global_table_witnesses = aws.internal.json_field<Option<Vec<GlobalTableWitnessDescription>>>(bytes, mut at, depth, key, found, mut seen0, 18)?,
+                "GlobalTableSettingsReplicationMode" => out.global_table_settings_replication_mode = aws.internal.json_field<Option<GlobalTableSettingsReplicationMode>>(bytes, mut at, depth, key, found, mut seen0, 19)?,
+                "RestoreSummary" => out.restore_summary = aws.internal.json_field<Option<RestoreSummary>>(bytes, mut at, depth, key, found, mut seen0, 20)?,
+                "SSEDescription" => out.sse_description = aws.internal.json_field<Option<SSEDescription>>(bytes, mut at, depth, key, found, mut seen0, 21)?,
+                "ArchivalSummary" => out.archival_summary = aws.internal.json_field<Option<ArchivalSummary>>(bytes, mut at, depth, key, found, mut seen0, 22)?,
+                "TableClassSummary" => out.table_class_summary = aws.internal.json_field<Option<TableClassSummary>>(bytes, mut at, depth, key, found, mut seen0, 23)?,
+                "DeletionProtectionEnabled" => out.deletion_protection_enabled = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 24)?,
+                "DisassociationProtectionEnabled" => out.disassociation_protection_enabled = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 25)?,
+                "OnDemandThroughput" => out.on_demand_throughput = aws.internal.json_field<Option<OnDemandThroughput>>(bytes, mut at, depth, key, found, mut seen0, 26)?,
+                "WarmThroughput" => out.warm_throughput = aws.internal.json_field<Option<TableWarmThroughputDescription>>(bytes, mut at, depth, key, found, mut seen0, 27)?,
+                "MultiRegionConsistency" => out.multi_region_consistency = aws.internal.json_field<Option<MultiRegionConsistency>>(bytes, mut at, depth, key, found, mut seen0, 28)?,
+                "VectorIndexes" => out.vector_indexes = aws.internal.json_field<Option<Vec<VectorIndexDescription>>>(bytes, mut at, depth, key, found, mut seen0, 29)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -6027,11 +6085,13 @@ impl std.Json for VectorCapacity {
         let out: VectorCapacity = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "VectorSearchRequestBytes" => out.vector_search_request_bytes = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
-                "VectorWriteRequestBytes" => out.vector_write_request_bytes = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "VectorSearchRequestBytes" => out.vector_search_request_bytes = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "VectorWriteRequestBytes" => out.vector_write_request_bytes = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

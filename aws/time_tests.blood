@@ -381,17 +381,19 @@ impl std.Json for TtJson {
         let out: TtJson = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Epoch" => out.epoch = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "Opt" => out.opt = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "Date" => out.date = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key)?),
-                "Http" => out.http = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireHttpDate>>(bytes, mut at, depth, key)?),
-                "List" => out.list = aws.internal.Wire.plain(aws.internal.json_value<Option<Vec<aws.internal.WireDateTime>>>(bytes, mut at, depth, key)?),
-                "Sparse" => out.sparse = aws.internal.Wire.plain(aws.internal.json_value<Vec<Option<aws.internal.WireTime>>>(bytes, mut at, depth, key)?),
-                "Map" => out.map = aws.internal.Wire.plain(aws.internal.json_value<Option<Map<str, aws.internal.WireHttpDate>>>(bytes, mut at, depth, key)?),
-                "Note" => out.note = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Epoch" => out.epoch = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 0)?),
+                "Opt" => out.opt = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 1)?),
+                "Date" => out.date = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key, found, mut seen0, 2)?),
+                "Http" => out.http = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireHttpDate>>(bytes, mut at, depth, key, found, mut seen0, 3)?),
+                "List" => out.list = aws.internal.Wire.plain(aws.internal.json_field<Option<Vec<aws.internal.WireDateTime>>>(bytes, mut at, depth, key, found, mut seen0, 4)?),
+                "Sparse" => out.sparse = aws.internal.Wire.plain(aws.internal.json_field<Vec<Option<aws.internal.WireTime>>>(bytes, mut at, depth, key, found, mut seen0, 5)?),
+                "Map" => out.map = aws.internal.Wire.plain(aws.internal.json_field<Option<Map<str, aws.internal.WireHttpDate>>>(bytes, mut at, depth, key, found, mut seen0, 6)?),
+                "Note" => out.note = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

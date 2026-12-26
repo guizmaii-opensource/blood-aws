@@ -316,7 +316,7 @@ priv struct FuzzXmlEntry {
 }
 
 priv fn fuzz_malformed_answer(e: aws.Error, status: u16) -> bool {
-    e.kind == .Serialization && e.code == "MalformedResponse" && !e.message.is_empty() && e.status == status
+    e.kind == .Serialization && e.code == aws.error.MALFORMED_RESPONSE && !e.message.is_empty() && e.status == status
 }
 
 test "fuzz xml.answer: an answer and an error of the XML protocols are read, or fail as MalformedResponse or as the error the document is" {
@@ -340,7 +340,7 @@ test "fuzz xml.answer: an answer and an error of the XML protocols are read, or 
             let payload = try get_payload_xml<FuzzXmlAnswer>(resp)
             match payload {
                 .Ok(_) => {},
-                .Err(e) => run.check((e.kind == .Serialization && e.code == "MalformedResponse") || (e.kind == .Service && !e.code.is_empty()), "restXml: an answer failed as ${e.code}"),
+                .Err(e) => run.check((e.kind == .Serialization && e.code == aws.error.MALFORMED_RESPONSE) || (e.kind == .Service && !e.code.is_empty()), "restXml: an answer failed as ${e.code}"),
             }
             let late = late_error(resp)
             if late is .Some(e) {

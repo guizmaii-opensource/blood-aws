@@ -143,18 +143,12 @@ test "fuzz time.forms: a structure with timestamps reads a document as its twin 
                 let input = run.bytes(json, tokens)
                 let plain = try std.json.decode_bytes<TtJson>(input)
                 let wire = try std.json.decode_bytes<TtJsonWire>(input)
-                // A member given twice is what a reader written out and a derived one part
-                // on: see `fuzz_json_tests.blood`.
-                let twice = match (try std.json.decode_bytes<std.json.Value>(input)) {
-                    .Ok(value) => json_twice(value),
-                    .Err(_) => false,
-                }
                 match plain {
                     .Ok(read) => match wire {
                         .Ok(was) => run.check(std.json.encode(read) == std.json.encode(was), "JSON: the two read a document as different instants: `${std.json.encode(read)}` and `${std.json.encode(was)}`"),
-                        .Err(_) => run.check(twice, "JSON: a document is read with timestamps and refused with their forms"),
+                        .Err(_) => run.check(false, "JSON: a document is read with timestamps and refused with their forms"),
                     },
-                    .Err(_) => run.check(wire is .Err(_) || twice, "JSON: a document is refused with timestamps and read with their forms"),
+                    .Err(_) => run.check(wire is .Err(_), "JSON: a document is refused with timestamps and read with their forms"),
                 }
             } else {
                 let input = run.bytes(cbor, cbor_tokens)
@@ -202,7 +196,7 @@ priv fn ft_reads<T: aws.EventHeader>(m: aws.eventstream.Message, name: str) -> u
     match read {
         .Ok(.Some(_)) => 0,
         .Ok(.None) => 1,
-        .Err(e) => if e.kind == .Serialization && e.code == "MalformedEvent" && std.text.contains(e.message, aws.EventHeader.header_type<T>()) { 2 } else { 3 },
+        .Err(e) => if e.kind == .Serialization && e.code == aws.error.MALFORMED_EVENT && std.text.contains(e.message, aws.EventHeader.header_type<T>()) { 2 } else { 3 },
     }
 }
 
@@ -325,7 +319,7 @@ test "fuzz events.headers: a header is read as the member of its own type and as
             let names: Vec<str> = ["part", "meta", "mark", "note", "newer"]
             if m.text(":event-type") is .Some(own) { names.push(own) }
             for name in names {
-                let read = try HxParts.of_message(name, m)
+                let read = try HxParts.from_message(name, m)
                 match read {
                     .Ok(.Some(event)) => {
                         let written = try hx_bytes(event)
@@ -342,7 +336,7 @@ test "fuzz events.headers: a header is read as the member of its own type and as
                         }
                     },
                     .Ok(.None) => run.check(name != "part" && name != "meta" && name != "mark" && name != "note", "`${name}`: an event the union has is passed over"),
-                    .Err(e) => run.check(e.kind == .Serialization && (e.code == "MalformedEvent" || e.code == "MalformedResponse"), "`${name}`: a message failed as ${e.code}"),
+                    .Err(e) => run.check(e.kind == .Serialization && (e.code == aws.error.MALFORMED_EVENT || e.code == aws.error.MALFORMED_RESPONSE), "`${name}`: a message failed as ${e.code}"),
                 }
             }
             run.done()

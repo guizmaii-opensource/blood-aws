@@ -300,7 +300,7 @@ test "the types file writes the default as the initializer of the field" {
     assert !std.text.contains(timed, "            port: ") && !std.text.contains(timed, "            asked: ") && !std.text.contains(timed, "            extra: ")
     assert std.text.contains(timed, "\n// Written out, not derived: `std.Json` has no form for a `std.time.Timestamp`.\nimpl std.Json for Endpoint {\n")
     assert std.text.contains(timed, "        aws.internal.json_member<aws.internal.WireTime>(mut out, mut at, mut more, \"Since\", aws.internal.Wire.of(x.since))\n")
-    assert std.text.contains(timed, "                \"Since\" => out.since = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),\n")
+    assert std.text.contains(timed, "                \"Since\" => out.since = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 14)?),\n")
 
     // The other formats have nothing to say about it.
     let xml = render_struct(the_struct(defaults_plan("restXml"), "Endpoint"))
@@ -364,16 +364,18 @@ impl std.Json for Proxy {
         let out: Proxy = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Endpoint" => out.endpoint = aws.internal.json_value<Option<Endpoint>>(bytes, mut at, depth, key)?,
-                "Level" => out.level = aws.internal.json_float_value<f32>(bytes, mut at, depth, key)?,
-                "Scale" => out.scale = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
-                "Ratio" => out.ratio = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
-                "Samples" => out.samples = aws.internal.json_float_value<Option<Vec<Option<f64>>>>(bytes, mut at, depth, key)?,
-                "Weights" => out.weights = aws.internal.json_float_value<Option<Map<str, Vec<f32>>>>(bytes, mut at, depth, key)?,
-                "Count" => out.count = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "Endpoint" => out.endpoint = aws.internal.json_field<Option<Endpoint>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "Level" => out.level = aws.internal.json_float_field<f32>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "Scale" => out.scale = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "Ratio" => out.ratio = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "Samples" => out.samples = aws.internal.json_float_field<Option<Vec<Option<f64>>>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "Weights" => out.weights = aws.internal.json_float_field<Option<Map<str, Vec<f32>>>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "Count" => out.count = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

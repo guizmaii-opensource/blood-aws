@@ -558,11 +558,13 @@ impl std.Json for Carrier {
         let out: Carrier = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Data" => out.data = aws.internal.json_value<Option<Blob>>(bytes, mut at, depth, key)?,
-                "At" => out.at = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "Data" => out.data = aws.internal.json_field<Option<Blob>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "At" => out.at = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 1)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -607,10 +609,12 @@ impl std.Json for Dated {
         let out: Dated = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "At" => out.at = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key)?),
+                "At" => out.at = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key, found, mut seen0, 0)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

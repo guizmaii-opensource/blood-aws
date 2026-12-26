@@ -74,28 +74,6 @@ priv fn json_size(v: std.json.Value) -> u64 {
     }
 }
 
-/// Whether an object of `v`, at any depth, has a key twice.
-priv fn json_twice(v: std.json.Value) -> bool {
-    match v {
-        .List { items } => {
-            for i in 0..items.len() {
-                if json_twice(items[i]) { return true }
-            }
-            false
-        },
-        .Object { keys, values } => {
-            for i in 0..keys.len() {
-                for j in 0..i {
-                    if keys[i] == keys[j] { return true }
-                }
-                if json_twice(values[i]) { return true }
-            }
-            false
-        },
-        _ => false,
-    }
-}
-
 /// Whether `bytes` are read as a `T`, and when they are not, whether they are refused inside
 /// the bytes: 0 for read, 1 for refused, 2 for refused past the end.
 priv fn json_reads<T: std.Json>(bytes: [u8]) -> u64 {
@@ -134,10 +112,8 @@ test "fuzz json.decode: a document is read the same by every reader, reads the s
         while run.next() {
             let input = run.text(JSON_SEEDS.to_vec(), JSON_TOKENS.to_vec())
             let read = try std.json.decode_bytes<std.json.Value>(input)
-            let twice = false
             match read {
                 .Ok(v) => {
-                    twice = json_twice(v)
                     let shown = ""
                     json_canon(v, mut shown)
                     run.dumped(shown)
@@ -153,7 +129,7 @@ test "fuzz json.decode: a document is read the same by every reader, reads the s
                         .Err(_) => run.check(false, "what was read, written again, is refused"),
                     }
                     // What a waiter does with an answer.
-                    let doc = aws.jmespath.Value.of_json(v)
+                    let doc = aws.jmespath.Value.from_json(v)
                     for path in paths {
                         let found = aws.jmespath.search(path, doc)
                         let _ = found.truthy()
@@ -166,11 +142,10 @@ test "fuzz json.decode: a document is read the same by every reader, reads the s
                 },
             }
             // The two readers of a structure, derived and written out, read the same and
-            // refuse the same. A member given twice is the one thing they part on: see the test
-            // below.
+            // refuse the same, a member given twice included.
             let derived = json_text_of<Derived>(input)
             let written = json_text_of<Written>(input)
-            run.check(derived == written || twice, "a derived structure reads `${derived}` and the one written out `${written}`")
+            run.check(derived == written, "a derived structure reads `${derived}` and the one written out `${written}`")
             run.check(json_reads<Around>(input) < 2, "Around: refused past the end")
             run.check(json_reads<FloatScalars>(input) < 2, "FloatScalars: refused past the end")
             run.check(json_reads<UnAsk>(input) < 2, "UnAsk: refused past the end")
@@ -266,16 +241,41 @@ test "fuzz json.roundtrip: a structure that is written is read back as it was, b
     }
 }
 
-test "fuzz json: a member given twice is refused by a derived reader and read as the last by one written out" {
-    // Found by `json.decode` (seed 3, case 38425). The two readers are meant to read the same
-    // JSON, and for this they do not: `@derive(std.Json)` refuses a member it knows that is
-    // given twice ("a unique field"), and the reader the generator writes out for a structure
-    // too wide to derive takes the last one, as both do for a key of a map and for a member
-    // they do not know. No service is known to send a member twice. This test holds what is,
-    // so that a change to either reader shows here.
+/// "read", or where and why `text` is refused as a `T`.
+priv fn json_refusal<T: std.Json>(text: str) -> str {
+    let read = try std.json.decode<T>(text)
+    match read {
+        .Ok(_) => "read",
+        .Err(bad) => "${bad.at} ${bad.field ?? "-"} ${bad.expected}",
+    }
+}
+
+test "fuzz json: a member given twice is refused by a derived reader and by one written out" {
+    // Found by `json.decode` (seed 3, case 38425): the reader the generator writes out for a
+    // structure it cannot derive took the last of a member given twice, where
+    // `@derive(std.Json)` refuses it ("a unique field"). Both refuse it now, at the same byte
+    // and in the same words. A key given twice in a map is the last one given and a member
+    // the structure does not have is skipped, in both.
     let twice = "{\"Count\":1,\"Count\":2}"
     assert as_derived(twice) == "refused: Count"
-    assert as_written(twice) == "{\"Name\":\"\",\"Count\":2,\"Settings\":null}"
+    assert as_written(twice) == "refused: Count"
+    assert json_refusal<Derived>(twice) == "11 Count a unique field"
+    assert json_refusal<Written>(twice) == json_refusal<Derived>(twice)
+    // Whatever the values are and wherever the two stand. Where a value is one its member
+    // does not take, both refuse the member too, the derived reader for being there twice and
+    // the one written out for the value, which it reads before it meets the second.
+    for text in ["{\"Count\":null,\"Count\":2}", "{\"Name\":\"a\",\"Tags\":[],\"New\":1 , \"Name\" : \"a\"}", "{\"Leaf\":null,\"Leaf\":null}", "{\"Settings\":1,\"Settings\":1}"] {
+        assert as_derived(text).starts_with("refused: ")
+        assert as_written(text) == as_derived(text)
+    }
+    // In a structure inside the structure too.
+    let inner = "{\"Leaves\":[{\"Id\":\"a\"},{\"Id\":\"a\",\"Id\":\"b\"}]}"
+    assert json_refusal<Derived>(inner) != "read"
+    assert json_refusal<Written>(inner) == json_refusal<Derived>(inner)
+    // The same member once in each of two objects is no member given twice.
+    let apart = "{\"Leaves\":[{\"Id\":\"a\"},{\"Id\":\"b\"}],\"Leaf\":{\"Id\":\"c\"}}"
+    assert json_refusal<Written>(apart) == "read"
+    assert as_derived(apart) == as_written(apart)
     let unknown = "{\"Count\":1,\"New\":1,\"New\":2}"
     assert as_derived(unknown) == as_written(unknown)
     let in_map = "{\"Labels\":{\"a\":\"1\",\"a\":\"2\"}}"
@@ -357,22 +357,22 @@ test "fuzz json.answer: an answer and an error of the JSON protocols are read, o
             let answer = try decode_body<FuzzJsonAnswer>(resp)
             match answer {
                 .Ok(_) => {},
-                .Err(e) => run.check(e.kind == .Serialization && e.code == "MalformedResponse" && e.status == status, "awsJson: an answer failed as ${e.code}"),
+                .Err(e) => run.check(e.kind == .Serialization && e.code == aws.error.MALFORMED_RESPONSE && e.status == status, "awsJson: an answer failed as ${e.code}"),
             }
             let rest = try rest_output<aws.ThingOutput>(resp)
             match rest {
                 .Ok(_) => {},
-                .Err(e) => run.check(e.kind == .Serialization && e.code == "MalformedResponse" && e.status == status, "restJson: an answer failed as ${e.code}: ${e.message}"),
+                .Err(e) => run.check(e.kind == .Serialization && e.code == aws.error.MALFORMED_RESPONSE && e.status == status, "restJson: an answer failed as ${e.code}: ${e.message}"),
             }
             let payload = try get_payload_json<FuzzJsonAnswer>(resp)
             match payload {
                 .Ok(_) => {},
-                .Err(e) => run.check(e.kind == .Serialization && e.code == "MalformedResponse", "restJson: a payload failed as ${e.code}"),
+                .Err(e) => run.check(e.kind == .Serialization && e.code == aws.error.MALFORMED_RESPONSE, "restJson: a payload failed as ${e.code}"),
             }
             let floats = try get_json_float<Vec<f64>>(resp, "samples")
             match floats {
                 .Ok(_) => {},
-                .Err(e) => run.check(e.kind == .Serialization && e.code == "MalformedResponse", "restJson: a float failed as ${e.code}"),
+                .Err(e) => run.check(e.kind == .Serialization && e.code == aws.error.MALFORMED_RESPONSE, "restJson: a float failed as ${e.code}"),
             }
             for protocol in ["awsJson1_0", "awsJson1_1", "restJson1"] {
                 let e = error_of(protocol, aws.HttpResponse { status, headers: headers.clone(), body: input.clone() })

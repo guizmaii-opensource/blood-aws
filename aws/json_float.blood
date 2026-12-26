@@ -199,3 +199,9 @@ pub fn json_float_value<T: aws.JsonFloat>(bytes: [u8], mut at: u64, depth: u64, 
         },
     }
 }
+
+/// `json_field` for such a member.
+pub fn json_float_field<T: aws.JsonFloat>(bytes: [u8], mut at: u64, depth: u64, key: str, found: u64, mut seen: u64, member: u64) -> T fails { std.json.Bad } {
+    json_once(mut seen, member, found, key)?
+    json_float_value<T>(bytes, mut at, depth, key)?
+}

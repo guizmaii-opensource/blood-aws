@@ -47,6 +47,13 @@ pub fn json_open(bytes: [u8], mut at: u64, depth: u64) fails { std.json.Bad } {
 /// member's value; nothing where the object ends, with `at` moved past it. `first` is
 /// whether no member was read yet.
 pub fn json_key(bytes: [u8], mut at: u64, mut first: bool) -> Option<str> fails { std.json.Bad } {
+    let found: u64 = 0
+    json_key_at(bytes, mut at, mut first, mut found)?
+}
+
+/// `json_key` that also says where the key it gives starts, in `found`: what the reader of a
+/// structure passes to `json_once`.
+pub fn json_key_at(bytes: [u8], mut at: u64, mut first: bool, mut found: u64) -> Option<str> fails { std.json.Bad } {
     let p = std.json.skip_ws(bytes, at)
     if p < bytes.len() && bytes[p] == '}' {
         at = p + 1
@@ -63,6 +70,7 @@ pub fn json_key(bytes: [u8], mut at: u64, mut first: bool) -> Option<str> fails 
         fail std.json.Bad { at: p, field: .None, expected: "a key", found: json_found(bytes, p) }
     }
     at = p
+    found = p
     let key = std.json.get_str(bytes, mut at)?
     let colon = std.json.skip_ws(bytes, at)
     if colon >= bytes.len() || bytes[colon] != ':' {
@@ -70,6 +78,29 @@ pub fn json_key(bytes: [u8], mut at: u64, mut first: bool) -> Option<str> fails 
     }
     at = colon + 1
     .Some(key)
+}
+
+/// Notes that the object gave the member numbered `member` of a structure, whose key `key`
+/// starts at `found`; refused when the object gave that member before, the way
+/// `@derive(std.Json)` refuses it. `seen` is the word of 64 members that holds `member`, a bit for each one given so far: the
+/// generator numbers the members of a structure and keeps a word for every 64 of them, so a
+/// structure of hundreds of members is read without looking a key up among those before it.
+///
+/// Only the members of a structure are counted. A key given twice in a map is the last one
+/// given, and a member the structure does not have is skipped however often it is given: both
+/// are what the deriver's code does.
+pub fn json_once(mut seen: u64, member: u64, found: u64, key: str) fails { std.json.Bad } {
+    let bit: u64 = 1 << (member % 64)
+    if seen & bit != 0 {
+        fail std.json.Bad { at: found, field: .Some(key.clone()), expected: "a unique field", found: .Str }
+    }
+    seen = seen | bit
+}
+
+/// `json_value` for the member numbered `member` of a structure, after `json_once`.
+pub fn json_field<T: std.Json>(bytes: [u8], mut at: u64, depth: u64, key: str, found: u64, mut seen: u64, member: u64) -> T fails { std.json.Bad } {
+    json_once(mut seen, member, found, key)?
+    json_value<T>(bytes, mut at, depth, key)?
 }
 
 /// The value of the member `key`, read from `at` inside an object that `depth` containers

@@ -22,7 +22,7 @@ priv const VALUE_TOKENS: [str; 40] = [
 
 /// Whether `e` is the one failure a value that cannot be read may end in.
 priv fn fuzz_unreadable(e: aws.Error) -> bool {
-    e.kind == .Serialization && e.code == "MalformedResponse" && !e.message.is_empty()
+    e.kind == .Serialization && e.code == aws.error.MALFORMED_RESPONSE && !e.message.is_empty()
 }
 
 /// Reads `text` as a `T` in a header: 0 when it is read, 1 when it is refused as it should
@@ -178,7 +178,7 @@ test "fuzz http.head: the head of an answer is read into an output, or the answe
             }
             // What the answer says of a retry and of its checksum.
             let pause = asked_ms(resp.headers)
-            let strategy = aws.RetryStrategy {}
+            let strategy = aws.RetryPolicy {}
             run.check(strategy.pause_ms(aws.fuzz.below(mut run.rng, 40).to_u32(), run.rng.next(), pause) <= strategy.max_delay_ms, "a pause longer than the longest there may be")
             let _ = aws.checksum.to_check("CRC64NVME CRC32C CRC32 SHA1 SHA256", "/k?partNumber=1", status, resp.headers)
             let _ = request_id(resp)
@@ -204,7 +204,7 @@ test "fuzz http: an HTTP date in a zone that is not GMT is refused, and is not r
 }
 
 test "fuzz http: the pause a service asks for is bounded, whatever number it names" {
-    let strategy = aws.RetryStrategy {}
+    let strategy = aws.RetryPolicy {}
     for said in ["0", "1", "86400", "86401", "18446744073709551615", "18446744073709551616", "99999999999999999999999999", "-1", "1.5", " 7 ", "Fri, 31 Dec 1999 23:59:59 GMT", ""] {
         for name in ["retry-after", "x-amz-retry-after"] {
             let asked = asked_ms([aws.Header { name: name.clone(), value: said.clone() }])
@@ -366,7 +366,7 @@ test "fuzz rules.resolve: rules that are given any text for a region, a bucket a
                         run.check(host.ends_with(".amazonaws.com") || host.ends_with(".amazonaws.com.cn") || host.ends_with(".c2s.ic.gov") || host.ends_with(".sc2s.sgov.gov") || host.ends_with(".cloud.adc-e.uk") || host.ends_with(".csp.hci.ic.gov") || host.ends_with(".amazonaws.eu"), "an endpoint outside the partitions: `${endpoint.url}`")
                     }
                 },
-                .Err(e) => run.check(e.kind == .Config && (e.code == NO_ENDPOINT || e.code == INVALID_RULES), "rules failed as ${e.code}: ${e.message}"),
+                .Err(e) => run.check(e.kind == .Config && (e.code == aws.error.NO_ENDPOINT || e.code == aws.error.INVALID_ENDPOINT_RULES), "rules failed as ${e.code}: ${e.message}"),
             }
             run.done()
         }
@@ -386,7 +386,7 @@ test "fuzz rules.parse: a rule set that is damaged is refused as InvalidEndpoint
             let resolved = try resolve(text, "GetObject", params, [])
             match resolved {
                 .Ok(_) => {},
-                .Err(e) => run.check(e.kind == .Config && (e.code == NO_ENDPOINT || e.code == INVALID_RULES), "rules failed as ${e.code}: ${e.message}"),
+                .Err(e) => run.check(e.kind == .Config && (e.code == aws.error.NO_ENDPOINT || e.code == aws.error.INVALID_ENDPOINT_RULES), "rules failed as ${e.code}: ${e.message}"),
             }
             run.done()
         }

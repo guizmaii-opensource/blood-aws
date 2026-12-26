@@ -65,7 +65,7 @@ test "fuzz answers.session: the session a directory bucket answers with holds no
                         session_kept(mut state, req.bucket, "who", c, asked, session.lifetime_ns)
                         run.check(state.held.len() <= 1, "a session was kept twice")
                     },
-                    .Err(e) => run.check(e.kind == .Serialization && e.code == S3EXPRESS_SESSION_FAILED, "a session failed as ${e.code}"),
+                    .Err(e) => run.check(e.kind == .Serialization && e.code == aws.error.S3_EXPRESS_SESSION_FAILED, "a session failed as ${e.code}"),
                 }
                 ()
             }
@@ -106,7 +106,7 @@ test "fuzz answers.discovery: the address endpoint discovery is answered with is
                         }
                         run.check(minutes >= KEPT_AT_LEAST_MIN, "an address is kept for ${minutes} minutes")
                     },
-                    .Err(e) => run.check(e.kind == .Serialization && e.code == DISCOVERY_FAILED, "discovery failed as ${e.code}"),
+                    .Err(e) => run.check(e.kind == .Serialization && e.code == aws.error.ENDPOINT_DISCOVERY_FAILED, "discovery failed as ${e.code}"),
                 }
                 ()
             }
@@ -144,7 +144,7 @@ test "fuzz answers.checksum: an answer passes for whole only when the checksum i
                 // body, letter for letter.
                 .Ok(_) => run.check(held is .None || said == right, "the body with the ${algorithm} checksum ${right} passed for one with `${said}`"),
                 .Err(e) => {
-                    run.check(e.kind == .Transport && e.code == "ChecksumMismatch" && e.retryable, "a checksum failed as ${e.code}")
+                    run.check(e.kind == .Transport && e.code == aws.error.CHECKSUM_MISMATCH && e.retryable, "a checksum failed as ${e.code}")
                     run.check(said != right, "the body with the ${algorithm} checksum ${right} was refused for stating it")
                 },
             }
@@ -162,7 +162,7 @@ test "fuzz jmespath.parse: a path is read and searched for, or refused inside it
     provide { std.sys.Env.Snapshot } {
         let run = aws.fuzz.Run.open("jmespath.parse", 3000)
         let seeds = JMES_PATHS.to_vec()
-        let doc = aws.jmespath.Value.of_json(std.json.decode<std.json.Value>(JSON_SEEDS[0])?)
+        let doc = aws.jmespath.Value.from_json(std.json.decode<std.json.Value>(JSON_SEEDS[0])?)
         while run.next() {
             let input = run.text(seeds, PATH_TOKENS.to_vec())
             let text = std.text.from_utf8_lossy(input)

@@ -585,14 +585,16 @@ impl std.Json for ScheduleGroupSummary {
         let out: ScheduleGroupSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Arn" => out.arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Name" => out.name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "State" => out.state = aws.internal.json_value<Option<ScheduleGroupState>>(bytes, mut at, depth, key)?,
-                "CreationDate" => out.creation_date = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "LastModificationDate" => out.last_modification_date = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "Arn" => out.arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "Name" => out.name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "State" => out.state = aws.internal.json_field<Option<ScheduleGroupState>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "CreationDate" => out.creation_date = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 3)?),
+                "LastModificationDate" => out.last_modification_date = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 4)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -646,16 +648,18 @@ impl std.Json for ScheduleSummary {
         let out: ScheduleSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Arn" => out.arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Name" => out.name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "GroupName" => out.group_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "State" => out.state = aws.internal.json_value<Option<ScheduleState>>(bytes, mut at, depth, key)?,
-                "CreationDate" => out.creation_date = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "LastModificationDate" => out.last_modification_date = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "Target" => out.target = aws.internal.json_value<Option<TargetSummary>>(bytes, mut at, depth, key)?,
+                "Arn" => out.arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "Name" => out.name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "GroupName" => out.group_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "State" => out.state = aws.internal.json_field<Option<ScheduleState>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "CreationDate" => out.creation_date = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 4)?),
+                "LastModificationDate" => out.last_modification_date = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 5)?),
+                "Target" => out.target = aws.internal.json_field<Option<TargetSummary>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

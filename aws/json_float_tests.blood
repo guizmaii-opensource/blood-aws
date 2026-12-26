@@ -111,14 +111,16 @@ impl std.Json for FloatScalars {
         let out: FloatScalars = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "stringValue" => out.string_value = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "floatValue" => out.float_value = aws.internal.json_float_value<Option<f32>>(bytes, mut at, depth, key)?,
-                "doubleValue" => out.double_value = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
-                "ratio" => out.ratio = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
-                "samples" => out.samples = aws.internal.json_float_value<Vec<f64>>(bytes, mut at, depth, key)?,
+                "stringValue" => out.string_value = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "floatValue" => out.float_value = aws.internal.json_float_field<Option<f32>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "doubleValue" => out.double_value = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "ratio" => out.ratio = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "samples" => out.samples = aws.internal.json_float_field<Vec<f64>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

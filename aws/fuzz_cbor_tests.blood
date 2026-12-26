@@ -128,7 +128,7 @@ priv fn cbor_written(v: aws.cbor.Value, mut out: Vec<u8>) {
 
 /// Whether `e` is the one failure a body that cannot be read may end in.
 priv fn fuzz_malformed(e: Error) -> bool {
-    e.kind == .Serialization && e.code == "MalformedResponse" && !e.message.is_empty()
+    e.kind == .Serialization && e.code == aws.error.MALFORMED_RESPONSE && !e.message.is_empty()
 }
 
 /// Whether reading `v` as a `T` ends well or in that one failure.
@@ -366,7 +366,7 @@ test "fuzz cbor.answer: an answer and an error of rpcv2Cbor are read, or fail as
             let answer = try cbor_output<FuzzCborAnswer>(aws.HttpResponse { status, headers: headers.clone(), body: input.clone() })
             match answer {
                 .Ok(_) => run.check(said, "an answer that does not say it is rpcv2Cbor was read"),
-                .Err(e) => run.check((e.kind == .Serialization && e.code == "MalformedResponse" && !e.message.is_empty()) && e.status == status, "an answer failed as ${e.code}, not as MalformedResponse"),
+                .Err(e) => run.check((e.kind == .Serialization && e.code == aws.error.MALFORMED_RESPONSE && !e.message.is_empty()) && e.status == status, "an answer failed as ${e.code}, not as MalformedResponse"),
             }
             let e = error_of("rpcv2Cbor", aws.HttpResponse { status, headers, body: input.clone() })
             run.check(e.kind == .Service && !e.code.is_empty() && e.status == status, "an error without a code, or not of the service")

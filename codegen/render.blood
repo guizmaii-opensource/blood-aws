@@ -978,7 +978,7 @@ priv fn render_default(d: StructDef) -> str {
 /// its members, written out: a line for each member each way. It reads and writes the JSON
 /// the deriver's code would, but for a float that is no number: an optional member that is
 /// unset is left out, a required one that is missing is what a new structure has, a member
-/// the structure does not have is skipped.
+/// the structure does not have is skipped, and a member given twice is refused.
 priv fn render_json(d: StructDef) -> str {
     let out = if d.wide {
         "\n// ${d.fields.len()} members are more than `@derive(std.Json)` expands.\n"
@@ -1005,14 +1005,23 @@ priv fn render_json(d: StructDef) -> str {
     out.push("        let out: ${d.name} = std.Default.default()\n")
     out.push("        aws.internal.json_open(bytes, mut at, depth)?\n")
     out.push("        let first = true\n")
+    out.push("        let found: u64 = 0\n")
+    // A bit for each member given so far, 64 to a word: a member given twice is refused.
+    let words: u64 = 0
+    while words * 64 < d.fields.len() {
+        out.push("        let seen${words}: u64 = 0\n")
+        words += 1
+    }
     out.push("        loop {\n")
-    out.push("            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }\n")
+    out.push("            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }\n")
     out.push("            match key {\n")
+    let member: u64 = 0
     for f in d.fields {
         let ty = if f.required { sent_type(f) } else { "Option<${sent_type(f)}>" }
-        let read = if f.float { "json_float_value" } else { "json_value" }
-        let value = from_wire(f.wire_ty, "aws.internal.${read}<${ty}>(bytes, mut at, depth, key)?")
+        let read = if f.float { "json_float_field" } else { "json_field" }
+        let value = from_wire(f.wire_ty, "aws.internal.${read}<${ty}>(bytes, mut at, depth, key, found, mut seen${member / 64}, ${member})?")
         out.push("                ${string_literal(f.wire)} => out.${f.name} = ${value},\n")
+        member += 1
     }
     out.push("                _ => aws.internal.json_skip(bytes, mut at, depth)?,\n")
     out.push("            }\n")

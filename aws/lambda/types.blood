@@ -212,10 +212,12 @@ impl std.Json for AliasRoutingConfiguration {
         let out: AliasRoutingConfiguration = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "AdditionalVersionWeights" => out.additional_version_weights = aws.internal.json_float_value<Option<Map<str, f64>>>(bytes, mut at, depth, key)?,
+                "AdditionalVersionWeights" => out.additional_version_weights = aws.internal.json_float_field<Option<Map<str, f64>>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -1525,16 +1527,18 @@ impl std.Json for DurableExecutionJob {
         let out: DurableExecutionJob = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "JobId" => out.job_id = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "JobStatus" => out.job_status = aws.internal.json_value<DurableExecutionJobStatus>(bytes, mut at, depth, key)?,
-                "JobType" => out.job_type = aws.internal.json_value<DurableExecutionJobType>(bytes, mut at, depth, key)?,
-                "StartTimestamp" => out.start_timestamp = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "EndTimestamp" => out.end_timestamp = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "Qualifier" => out.qualifier = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "DryRun" => out.dry_run = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
+                "JobId" => out.job_id = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "JobStatus" => out.job_status = aws.internal.json_field<DurableExecutionJobStatus>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "JobType" => out.job_type = aws.internal.json_field<DurableExecutionJobType>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "StartTimestamp" => out.start_timestamp = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 3)?),
+                "EndTimestamp" => out.end_timestamp = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 4)?),
+                "Qualifier" => out.qualifier = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "DryRun" => out.dry_run = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -1817,42 +1821,44 @@ impl std.Json for Event {
         let out: Event = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "EventType" => out.event_type = aws.internal.json_value<Option<EventType>>(bytes, mut at, depth, key)?,
-                "SubType" => out.sub_type = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "EventId" => out.event_id = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "Id" => out.id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Name" => out.name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "EventTimestamp" => out.event_timestamp = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "ParentId" => out.parent_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ExecutionStartedDetails" => out.execution_started_details = aws.internal.json_value<Option<ExecutionStartedDetails>>(bytes, mut at, depth, key)?,
-                "ExecutionSucceededDetails" => out.execution_succeeded_details = aws.internal.json_value<Option<ExecutionSucceededDetails>>(bytes, mut at, depth, key)?,
-                "ExecutionFailedDetails" => out.execution_failed_details = aws.internal.json_value<Option<ExecutionFailedDetails>>(bytes, mut at, depth, key)?,
-                "ExecutionTimedOutDetails" => out.execution_timed_out_details = aws.internal.json_value<Option<ExecutionTimedOutDetails>>(bytes, mut at, depth, key)?,
-                "ExecutionStoppedDetails" => out.execution_stopped_details = aws.internal.json_value<Option<ExecutionStoppedDetails>>(bytes, mut at, depth, key)?,
-                "ContextStartedDetails" => out.context_started_details = aws.internal.json_value<Option<ContextStartedDetails>>(bytes, mut at, depth, key)?,
-                "ContextSucceededDetails" => out.context_succeeded_details = aws.internal.json_value<Option<ContextSucceededDetails>>(bytes, mut at, depth, key)?,
-                "ContextFailedDetails" => out.context_failed_details = aws.internal.json_value<Option<ContextFailedDetails>>(bytes, mut at, depth, key)?,
-                "WaitStartedDetails" => out.wait_started_details = aws.internal.json_value<Option<WaitStartedDetails>>(bytes, mut at, depth, key)?,
-                "WaitSucceededDetails" => out.wait_succeeded_details = aws.internal.json_value<Option<WaitSucceededDetails>>(bytes, mut at, depth, key)?,
-                "WaitCancelledDetails" => out.wait_cancelled_details = aws.internal.json_value<Option<WaitCancelledDetails>>(bytes, mut at, depth, key)?,
-                "StepStartedDetails" => out.step_started_details = aws.internal.json_value<Option<StepStartedDetails>>(bytes, mut at, depth, key)?,
-                "StepSucceededDetails" => out.step_succeeded_details = aws.internal.json_value<Option<StepSucceededDetails>>(bytes, mut at, depth, key)?,
-                "StepFailedDetails" => out.step_failed_details = aws.internal.json_value<Option<StepFailedDetails>>(bytes, mut at, depth, key)?,
-                "ChainedInvokeStartedDetails" => out.chained_invoke_started_details = aws.internal.json_value<Option<ChainedInvokeStartedDetails>>(bytes, mut at, depth, key)?,
-                "ChainedInvokeSucceededDetails" => out.chained_invoke_succeeded_details = aws.internal.json_value<Option<ChainedInvokeSucceededDetails>>(bytes, mut at, depth, key)?,
-                "ChainedInvokeFailedDetails" => out.chained_invoke_failed_details = aws.internal.json_value<Option<ChainedInvokeFailedDetails>>(bytes, mut at, depth, key)?,
-                "ChainedInvokeTimedOutDetails" => out.chained_invoke_timed_out_details = aws.internal.json_value<Option<ChainedInvokeTimedOutDetails>>(bytes, mut at, depth, key)?,
-                "ChainedInvokeStoppedDetails" => out.chained_invoke_stopped_details = aws.internal.json_value<Option<ChainedInvokeStoppedDetails>>(bytes, mut at, depth, key)?,
-                "CallbackStartedDetails" => out.callback_started_details = aws.internal.json_value<Option<CallbackStartedDetails>>(bytes, mut at, depth, key)?,
-                "CallbackSucceededDetails" => out.callback_succeeded_details = aws.internal.json_value<Option<CallbackSucceededDetails>>(bytes, mut at, depth, key)?,
-                "CallbackFailedDetails" => out.callback_failed_details = aws.internal.json_value<Option<CallbackFailedDetails>>(bytes, mut at, depth, key)?,
-                "CallbackTimedOutDetails" => out.callback_timed_out_details = aws.internal.json_value<Option<CallbackTimedOutDetails>>(bytes, mut at, depth, key)?,
-                "InvocationCompletedDetails" => out.invocation_completed_details = aws.internal.json_value<Option<InvocationCompletedDetails>>(bytes, mut at, depth, key)?,
-                "ExecutionPausedDetails" => out.execution_paused_details = aws.internal.json_value<Option<ExecutionPausedDetails>>(bytes, mut at, depth, key)?,
-                "ExecutionResumedDetails" => out.execution_resumed_details = aws.internal.json_value<Option<ExecutionResumedDetails>>(bytes, mut at, depth, key)?,
+                "EventType" => out.event_type = aws.internal.json_field<Option<EventType>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "SubType" => out.sub_type = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "EventId" => out.event_id = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "Id" => out.id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "Name" => out.name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "EventTimestamp" => out.event_timestamp = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 5)?),
+                "ParentId" => out.parent_id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "ExecutionStartedDetails" => out.execution_started_details = aws.internal.json_field<Option<ExecutionStartedDetails>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "ExecutionSucceededDetails" => out.execution_succeeded_details = aws.internal.json_field<Option<ExecutionSucceededDetails>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "ExecutionFailedDetails" => out.execution_failed_details = aws.internal.json_field<Option<ExecutionFailedDetails>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "ExecutionTimedOutDetails" => out.execution_timed_out_details = aws.internal.json_field<Option<ExecutionTimedOutDetails>>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "ExecutionStoppedDetails" => out.execution_stopped_details = aws.internal.json_field<Option<ExecutionStoppedDetails>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
+                "ContextStartedDetails" => out.context_started_details = aws.internal.json_field<Option<ContextStartedDetails>>(bytes, mut at, depth, key, found, mut seen0, 12)?,
+                "ContextSucceededDetails" => out.context_succeeded_details = aws.internal.json_field<Option<ContextSucceededDetails>>(bytes, mut at, depth, key, found, mut seen0, 13)?,
+                "ContextFailedDetails" => out.context_failed_details = aws.internal.json_field<Option<ContextFailedDetails>>(bytes, mut at, depth, key, found, mut seen0, 14)?,
+                "WaitStartedDetails" => out.wait_started_details = aws.internal.json_field<Option<WaitStartedDetails>>(bytes, mut at, depth, key, found, mut seen0, 15)?,
+                "WaitSucceededDetails" => out.wait_succeeded_details = aws.internal.json_field<Option<WaitSucceededDetails>>(bytes, mut at, depth, key, found, mut seen0, 16)?,
+                "WaitCancelledDetails" => out.wait_cancelled_details = aws.internal.json_field<Option<WaitCancelledDetails>>(bytes, mut at, depth, key, found, mut seen0, 17)?,
+                "StepStartedDetails" => out.step_started_details = aws.internal.json_field<Option<StepStartedDetails>>(bytes, mut at, depth, key, found, mut seen0, 18)?,
+                "StepSucceededDetails" => out.step_succeeded_details = aws.internal.json_field<Option<StepSucceededDetails>>(bytes, mut at, depth, key, found, mut seen0, 19)?,
+                "StepFailedDetails" => out.step_failed_details = aws.internal.json_field<Option<StepFailedDetails>>(bytes, mut at, depth, key, found, mut seen0, 20)?,
+                "ChainedInvokeStartedDetails" => out.chained_invoke_started_details = aws.internal.json_field<Option<ChainedInvokeStartedDetails>>(bytes, mut at, depth, key, found, mut seen0, 21)?,
+                "ChainedInvokeSucceededDetails" => out.chained_invoke_succeeded_details = aws.internal.json_field<Option<ChainedInvokeSucceededDetails>>(bytes, mut at, depth, key, found, mut seen0, 22)?,
+                "ChainedInvokeFailedDetails" => out.chained_invoke_failed_details = aws.internal.json_field<Option<ChainedInvokeFailedDetails>>(bytes, mut at, depth, key, found, mut seen0, 23)?,
+                "ChainedInvokeTimedOutDetails" => out.chained_invoke_timed_out_details = aws.internal.json_field<Option<ChainedInvokeTimedOutDetails>>(bytes, mut at, depth, key, found, mut seen0, 24)?,
+                "ChainedInvokeStoppedDetails" => out.chained_invoke_stopped_details = aws.internal.json_field<Option<ChainedInvokeStoppedDetails>>(bytes, mut at, depth, key, found, mut seen0, 25)?,
+                "CallbackStartedDetails" => out.callback_started_details = aws.internal.json_field<Option<CallbackStartedDetails>>(bytes, mut at, depth, key, found, mut seen0, 26)?,
+                "CallbackSucceededDetails" => out.callback_succeeded_details = aws.internal.json_field<Option<CallbackSucceededDetails>>(bytes, mut at, depth, key, found, mut seen0, 27)?,
+                "CallbackFailedDetails" => out.callback_failed_details = aws.internal.json_field<Option<CallbackFailedDetails>>(bytes, mut at, depth, key, found, mut seen0, 28)?,
+                "CallbackTimedOutDetails" => out.callback_timed_out_details = aws.internal.json_field<Option<CallbackTimedOutDetails>>(bytes, mut at, depth, key, found, mut seen0, 29)?,
+                "InvocationCompletedDetails" => out.invocation_completed_details = aws.internal.json_field<Option<InvocationCompletedDetails>>(bytes, mut at, depth, key, found, mut seen0, 30)?,
+                "ExecutionPausedDetails" => out.execution_paused_details = aws.internal.json_field<Option<ExecutionPausedDetails>>(bytes, mut at, depth, key, found, mut seen0, 31)?,
+                "ExecutionResumedDetails" => out.execution_resumed_details = aws.internal.json_field<Option<ExecutionResumedDetails>>(bytes, mut at, depth, key, found, mut seen0, 32)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2104,42 +2110,44 @@ impl std.Json for EventSourceMappingConfiguration {
         let out: EventSourceMappingConfiguration = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "UUID" => out.uuid = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "StartingPosition" => out.starting_position = aws.internal.json_value<Option<EventSourcePosition>>(bytes, mut at, depth, key)?,
-                "StartingPositionTimestamp" => out.starting_position_timestamp = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "BatchSize" => out.batch_size = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "MaximumBatchingWindowInSeconds" => out.maximum_batching_window_in_seconds = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "ParallelizationFactor" => out.parallelization_factor = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "EventSourceArn" => out.event_source_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "FilterCriteria" => out.filter_criteria = aws.internal.json_value<Option<FilterCriteria>>(bytes, mut at, depth, key)?,
-                "FilterCriteriaError" => out.filter_criteria_error = aws.internal.json_value<Option<FilterCriteriaError>>(bytes, mut at, depth, key)?,
-                "KMSKeyArn" => out.kms_key_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "MetricsConfig" => out.metrics_config = aws.internal.json_value<Option<EventSourceMappingMetricsConfig>>(bytes, mut at, depth, key)?,
-                "LoggingConfig" => out.logging_config = aws.internal.json_value<Option<EventSourceMappingLoggingConfig>>(bytes, mut at, depth, key)?,
-                "ScalingConfig" => out.scaling_config = aws.internal.json_value<Option<ScalingConfig>>(bytes, mut at, depth, key)?,
-                "FunctionArn" => out.function_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "LastModified" => out.last_modified = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "LastProcessingResult" => out.last_processing_result = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "State" => out.state = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "StateTransitionReason" => out.state_transition_reason = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "DestinationConfig" => out.destination_config = aws.internal.json_value<Option<DestinationConfig>>(bytes, mut at, depth, key)?,
-                "Topics" => out.topics = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
-                "Queues" => out.queues = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
-                "SourceAccessConfigurations" => out.source_access_configurations = aws.internal.json_value<Option<Vec<SourceAccessConfiguration>>>(bytes, mut at, depth, key)?,
-                "SelfManagedEventSource" => out.self_managed_event_source = aws.internal.json_value<Option<SelfManagedEventSource>>(bytes, mut at, depth, key)?,
-                "MaximumRecordAgeInSeconds" => out.maximum_record_age_in_seconds = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "BisectBatchOnFunctionError" => out.bisect_batch_on_function_error = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
-                "MaximumRetryAttempts" => out.maximum_retry_attempts = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "TumblingWindowInSeconds" => out.tumbling_window_in_seconds = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "FunctionResponseTypes" => out.function_response_types = aws.internal.json_value<Option<Vec<FunctionResponseType>>>(bytes, mut at, depth, key)?,
-                "AmazonManagedKafkaEventSourceConfig" => out.amazon_managed_kafka_event_source_config = aws.internal.json_value<Option<AmazonManagedKafkaEventSourceConfig>>(bytes, mut at, depth, key)?,
-                "SelfManagedKafkaEventSourceConfig" => out.self_managed_kafka_event_source_config = aws.internal.json_value<Option<SelfManagedKafkaEventSourceConfig>>(bytes, mut at, depth, key)?,
-                "DocumentDBEventSourceConfig" => out.document_db_event_source_config = aws.internal.json_value<Option<DocumentDBEventSourceConfig>>(bytes, mut at, depth, key)?,
-                "EventSourceMappingArn" => out.event_source_mapping_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ProvisionedPollerConfig" => out.provisioned_poller_config = aws.internal.json_value<Option<ProvisionedPollerConfig>>(bytes, mut at, depth, key)?,
+                "UUID" => out.uuid = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "StartingPosition" => out.starting_position = aws.internal.json_field<Option<EventSourcePosition>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "StartingPositionTimestamp" => out.starting_position_timestamp = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 2)?),
+                "BatchSize" => out.batch_size = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "MaximumBatchingWindowInSeconds" => out.maximum_batching_window_in_seconds = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "ParallelizationFactor" => out.parallelization_factor = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "EventSourceArn" => out.event_source_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "FilterCriteria" => out.filter_criteria = aws.internal.json_field<Option<FilterCriteria>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "FilterCriteriaError" => out.filter_criteria_error = aws.internal.json_field<Option<FilterCriteriaError>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "KMSKeyArn" => out.kms_key_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "MetricsConfig" => out.metrics_config = aws.internal.json_field<Option<EventSourceMappingMetricsConfig>>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "LoggingConfig" => out.logging_config = aws.internal.json_field<Option<EventSourceMappingLoggingConfig>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
+                "ScalingConfig" => out.scaling_config = aws.internal.json_field<Option<ScalingConfig>>(bytes, mut at, depth, key, found, mut seen0, 12)?,
+                "FunctionArn" => out.function_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 13)?,
+                "LastModified" => out.last_modified = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 14)?),
+                "LastProcessingResult" => out.last_processing_result = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 15)?,
+                "State" => out.state = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 16)?,
+                "StateTransitionReason" => out.state_transition_reason = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 17)?,
+                "DestinationConfig" => out.destination_config = aws.internal.json_field<Option<DestinationConfig>>(bytes, mut at, depth, key, found, mut seen0, 18)?,
+                "Topics" => out.topics = aws.internal.json_field<Option<Vec<str>>>(bytes, mut at, depth, key, found, mut seen0, 19)?,
+                "Queues" => out.queues = aws.internal.json_field<Option<Vec<str>>>(bytes, mut at, depth, key, found, mut seen0, 20)?,
+                "SourceAccessConfigurations" => out.source_access_configurations = aws.internal.json_field<Option<Vec<SourceAccessConfiguration>>>(bytes, mut at, depth, key, found, mut seen0, 21)?,
+                "SelfManagedEventSource" => out.self_managed_event_source = aws.internal.json_field<Option<SelfManagedEventSource>>(bytes, mut at, depth, key, found, mut seen0, 22)?,
+                "MaximumRecordAgeInSeconds" => out.maximum_record_age_in_seconds = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 23)?,
+                "BisectBatchOnFunctionError" => out.bisect_batch_on_function_error = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 24)?,
+                "MaximumRetryAttempts" => out.maximum_retry_attempts = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 25)?,
+                "TumblingWindowInSeconds" => out.tumbling_window_in_seconds = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 26)?,
+                "FunctionResponseTypes" => out.function_response_types = aws.internal.json_field<Option<Vec<FunctionResponseType>>>(bytes, mut at, depth, key, found, mut seen0, 27)?,
+                "AmazonManagedKafkaEventSourceConfig" => out.amazon_managed_kafka_event_source_config = aws.internal.json_field<Option<AmazonManagedKafkaEventSourceConfig>>(bytes, mut at, depth, key, found, mut seen0, 28)?,
+                "SelfManagedKafkaEventSourceConfig" => out.self_managed_kafka_event_source_config = aws.internal.json_field<Option<SelfManagedKafkaEventSourceConfig>>(bytes, mut at, depth, key, found, mut seen0, 29)?,
+                "DocumentDBEventSourceConfig" => out.document_db_event_source_config = aws.internal.json_field<Option<DocumentDBEventSourceConfig>>(bytes, mut at, depth, key, found, mut seen0, 30)?,
+                "EventSourceMappingArn" => out.event_source_mapping_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 31)?,
+                "ProvisionedPollerConfig" => out.provisioned_poller_config = aws.internal.json_field<Option<ProvisionedPollerConfig>>(bytes, mut at, depth, key, found, mut seen0, 32)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2231,16 +2239,18 @@ impl std.Json for Execution {
         let out: Execution = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "DurableExecutionArn" => out.durable_execution_arn = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "DurableExecutionName" => out.durable_execution_name = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "FunctionArn" => out.function_arn = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "Status" => out.status = aws.internal.json_value<ExecutionStatus>(bytes, mut at, depth, key)?,
-                "StartTimestamp" => out.start_timestamp = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "EndTimestamp" => out.end_timestamp = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "KMSKeyArn" => out.kms_key_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "DurableExecutionArn" => out.durable_execution_arn = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "DurableExecutionName" => out.durable_execution_name = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "FunctionArn" => out.function_arn = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "Status" => out.status = aws.internal.json_field<ExecutionStatus>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "StartTimestamp" => out.start_timestamp = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 4)?),
+                "EndTimestamp" => out.end_timestamp = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 5)?),
+                "KMSKeyArn" => out.kms_key_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2307,12 +2317,14 @@ impl std.Json for ExecutionPausedDetails {
         let out: ExecutionPausedDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "PauseRequestTimestamp" => out.pause_request_timestamp = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "Reason" => out.reason = aws.internal.json_value<Option<EventPauseReason>>(bytes, mut at, depth, key)?,
-                "ExecutionTimeoutPaused" => out.execution_timeout_paused = aws.internal.json_value<bool>(bytes, mut at, depth, key)?,
+                "PauseRequestTimestamp" => out.pause_request_timestamp = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 0)?),
+                "Reason" => out.reason = aws.internal.json_field<Option<EventPauseReason>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "ExecutionTimeoutPaused" => out.execution_timeout_paused = aws.internal.json_field<bool>(bytes, mut at, depth, key, found, mut seen0, 2)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2360,11 +2372,13 @@ impl std.Json for ExecutionResumedDetails {
         let out: ExecutionResumedDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ResumeRequestTimestamp" => out.resume_request_timestamp = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "Reason" => out.reason = aws.internal.json_value<Option<EventResumeReason>>(bytes, mut at, depth, key)?,
+                "ResumeRequestTimestamp" => out.resume_request_timestamp = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 0)?),
+                "Reason" => out.reason = aws.internal.json_field<Option<EventResumeReason>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2762,14 +2776,16 @@ impl std.Json for FunctionEventInvokeConfig {
         let out: FunctionEventInvokeConfig = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "LastModified" => out.last_modified = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "FunctionArn" => out.function_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "MaximumRetryAttempts" => out.maximum_retry_attempts = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "MaximumEventAgeInSeconds" => out.maximum_event_age_in_seconds = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "DestinationConfig" => out.destination_config = aws.internal.json_value<Option<DestinationConfig>>(bytes, mut at, depth, key)?,
+                "LastModified" => out.last_modified = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 0)?),
+                "FunctionArn" => out.function_arn = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "MaximumRetryAttempts" => out.maximum_retry_attempts = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "MaximumEventAgeInSeconds" => out.maximum_event_age_in_seconds = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "DestinationConfig" => out.destination_config = aws.internal.json_field<Option<DestinationConfig>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -3678,13 +3694,15 @@ impl std.Json for InvocationCompletedDetails {
         let out: InvocationCompletedDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "StartTimestamp" => out.start_timestamp = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "EndTimestamp" => out.end_timestamp = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "RequestId" => out.request_id = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "Error" => out.error = aws.internal.json_value<Option<EventError>>(bytes, mut at, depth, key)?,
+                "StartTimestamp" => out.start_timestamp = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 0)?),
+                "EndTimestamp" => out.end_timestamp = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 1)?),
+                "RequestId" => out.request_id = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "Error" => out.error = aws.internal.json_field<Option<EventError>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -3991,12 +4009,14 @@ impl std.Json for LambdaManagedInstancesCapacityProviderConfig {
         let out: LambdaManagedInstancesCapacityProviderConfig = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "CapacityProviderArn" => out.capacity_provider_arn = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "PerExecutionEnvironmentMaxConcurrency" => out.per_execution_environment_max_concurrency = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "ExecutionEnvironmentMemoryGiBPerVCpu" => out.execution_environment_memory_gib_per_vcpu = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "CapacityProviderArn" => out.capacity_provider_arn = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "PerExecutionEnvironmentMaxConcurrency" => out.per_execution_environment_max_concurrency = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "ExecutionEnvironmentMemoryGiBPerVCpu" => out.execution_environment_memory_gib_per_vcpu = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -4699,23 +4719,25 @@ impl std.Json for Operation {
         let out: Operation = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Id" => out.id = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "ParentId" => out.parent_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Name" => out.name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Type" => out.r#type = aws.internal.json_value<OperationType>(bytes, mut at, depth, key)?,
-                "SubType" => out.sub_type = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "StartTimestamp" => out.start_timestamp = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "EndTimestamp" => out.end_timestamp = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "Status" => out.status = aws.internal.json_value<OperationStatus>(bytes, mut at, depth, key)?,
-                "ExecutionDetails" => out.execution_details = aws.internal.json_value<Option<ExecutionDetails>>(bytes, mut at, depth, key)?,
-                "ContextDetails" => out.context_details = aws.internal.json_value<Option<ContextDetails>>(bytes, mut at, depth, key)?,
-                "StepDetails" => out.step_details = aws.internal.json_value<Option<StepDetails>>(bytes, mut at, depth, key)?,
-                "WaitDetails" => out.wait_details = aws.internal.json_value<Option<WaitDetails>>(bytes, mut at, depth, key)?,
-                "CallbackDetails" => out.callback_details = aws.internal.json_value<Option<CallbackDetails>>(bytes, mut at, depth, key)?,
-                "ChainedInvokeDetails" => out.chained_invoke_details = aws.internal.json_value<Option<ChainedInvokeDetails>>(bytes, mut at, depth, key)?,
+                "Id" => out.id = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ParentId" => out.parent_id = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "Name" => out.name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "Type" => out.r#type = aws.internal.json_field<OperationType>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "SubType" => out.sub_type = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "StartTimestamp" => out.start_timestamp = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 5)?),
+                "EndTimestamp" => out.end_timestamp = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 6)?),
+                "Status" => out.status = aws.internal.json_field<OperationStatus>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "ExecutionDetails" => out.execution_details = aws.internal.json_field<Option<ExecutionDetails>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "ContextDetails" => out.context_details = aws.internal.json_field<Option<ContextDetails>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "StepDetails" => out.step_details = aws.internal.json_field<Option<StepDetails>>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "WaitDetails" => out.wait_details = aws.internal.json_field<Option<WaitDetails>>(bytes, mut at, depth, key, found, mut seen0, 11)?,
+                "CallbackDetails" => out.callback_details = aws.internal.json_field<Option<CallbackDetails>>(bytes, mut at, depth, key, found, mut seen0, 12)?,
+                "ChainedInvokeDetails" => out.chained_invoke_details = aws.internal.json_field<Option<ChainedInvokeDetails>>(bytes, mut at, depth, key, found, mut seen0, 13)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -4813,12 +4835,14 @@ impl std.Json for PauseDetails {
         let out: PauseDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "PauseRequestTimestamp" => out.pause_request_timestamp = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
-                "Reason" => out.reason = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ExecutionTimeoutPaused" => out.execution_timeout_paused = aws.internal.json_value<bool>(bytes, mut at, depth, key)?,
+                "PauseRequestTimestamp" => out.pause_request_timestamp = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 0)?),
+                "Reason" => out.reason = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "ExecutionTimeoutPaused" => out.execution_timeout_paused = aws.internal.json_field<bool>(bytes, mut at, depth, key, found, mut seen0, 2)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -5678,13 +5702,15 @@ impl std.Json for StepDetails {
         let out: StepDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Attempt" => out.attempt = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "NextAttemptTimestamp" => out.next_attempt_timestamp = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "Result" => out.result = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Error" => out.error = aws.internal.json_value<Option<ErrorObject>>(bytes, mut at, depth, key)?,
+                "Attempt" => out.attempt = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "NextAttemptTimestamp" => out.next_attempt_timestamp = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 1)?),
+                "Result" => out.result = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "Error" => out.error = aws.internal.json_field<Option<ErrorObject>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -5807,16 +5833,18 @@ impl std.Json for StopDurableExecutionsByFunctionDetails {
         let out: StopDurableExecutionsByFunctionDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Qualifier" => out.qualifier = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "ExecutionStatuses" => out.execution_statuses = aws.internal.json_value<Option<Vec<StopDurableExecutionsByFunctionStatusFilter>>>(bytes, mut at, depth, key)?,
-                "StartedBefore" => out.started_before = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "DryRun" => out.dry_run = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
-                "ApproximateExecutionsToStopCount" => out.approximate_executions_to_stop_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "StoppedExecutionCount" => out.stopped_execution_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "StopReason" => out.stop_reason = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Qualifier" => out.qualifier = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ExecutionStatuses" => out.execution_statuses = aws.internal.json_field<Option<Vec<StopDurableExecutionsByFunctionStatusFilter>>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "StartedBefore" => out.started_before = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 2)?),
+                "DryRun" => out.dry_run = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "ApproximateExecutionsToStopCount" => out.approximate_executions_to_stop_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "StoppedExecutionCount" => out.stopped_execution_count = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "StopReason" => out.stop_reason = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -5952,11 +5980,13 @@ impl std.Json for TargetTrackingScalingPolicy {
         let out: TargetTrackingScalingPolicy = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "PredefinedMetricType" => out.predefined_metric_type = aws.internal.json_value<CapacityProviderPredefinedMetricType>(bytes, mut at, depth, key)?,
-                "TargetValue" => out.target_value = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
+                "PredefinedMetricType" => out.predefined_metric_type = aws.internal.json_field<CapacityProviderPredefinedMetricType>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "TargetValue" => out.target_value = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 1)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -6531,10 +6561,12 @@ impl std.Json for WaitDetails {
         let out: WaitDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "ScheduledEndTimestamp" => out.scheduled_end_timestamp = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "ScheduledEndTimestamp" => out.scheduled_end_timestamp = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 0)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -6590,11 +6622,13 @@ impl std.Json for WaitStartedDetails {
         let out: WaitStartedDetails = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Duration" => out.duration = aws.internal.json_value<i32>(bytes, mut at, depth, key)?,
-                "ScheduledEndTimestamp" => out.scheduled_end_timestamp = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireTime>(bytes, mut at, depth, key)?),
+                "Duration" => out.duration = aws.internal.json_field<i32>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "ScheduledEndTimestamp" => out.scheduled_end_timestamp = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireTime>(bytes, mut at, depth, key, found, mut seen0, 1)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

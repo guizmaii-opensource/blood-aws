@@ -40,11 +40,13 @@ impl std.Json for HxMark {
         let out: HxMark = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Id" => out.id = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "When" => out.when = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key)?),
+                "Id" => out.id = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "When" => out.when = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key, found, mut seen0, 1)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -118,21 +120,23 @@ impl std.Json for HxPart {
         let out: HxPart = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Bytes" => out.bytes = aws.internal.json_value<Option<aws.Blob>>(bytes, mut at, depth, key)?,
-                "DataType" => out.data_type = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Final" => out.final = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
-                "Tiny" => out.tiny = aws.internal.json_value<Option<i8>>(bytes, mut at, depth, key)?,
-                "Small" => out.small = aws.internal.json_value<Option<i16>>(bytes, mut at, depth, key)?,
-                "Count" => out.count = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "Offset" => out.offset = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
-                "Digest" => out.digest = aws.internal.json_value<Option<aws.Blob>>(bytes, mut at, depth, key)?,
-                "At" => out.at = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
-                "Mode" => out.mode = aws.internal.json_value<Option<HxMode>>(bytes, mut at, depth, key)?,
-                "Seq" => out.seq = aws.internal.json_value<i64>(bytes, mut at, depth, key)?,
-                "Kind" => out.kind = aws.internal.json_value<HxMode>(bytes, mut at, depth, key)?,
+                "Bytes" => out.bytes = aws.internal.json_field<Option<aws.Blob>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "DataType" => out.data_type = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "Final" => out.final = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "Tiny" => out.tiny = aws.internal.json_field<Option<i8>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "Small" => out.small = aws.internal.json_field<Option<i16>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "Count" => out.count = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "Offset" => out.offset = aws.internal.json_field<Option<i64>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "Digest" => out.digest = aws.internal.json_field<Option<aws.Blob>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "At" => out.at = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 8)?),
+                "Mode" => out.mode = aws.internal.json_field<Option<HxMode>>(bytes, mut at, depth, key, found, mut seen0, 9)?,
+                "Seq" => out.seq = aws.internal.json_field<i64>(bytes, mut at, depth, key, found, mut seen0, 10)?,
+                "Kind" => out.kind = aws.internal.json_field<HxMode>(bytes, mut at, depth, key, found, mut seen0, 11)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

@@ -34,12 +34,14 @@ impl std.Json for EchoOutput {
         let out: EchoOutput = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Message" => out.message = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "Payload" => out.payload = aws.internal.json_value<Option<Blob>>(bytes, mut at, depth, key)?,
-                "At" => out.at = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireTime>>(bytes, mut at, depth, key)?),
+                "Message" => out.message = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "Payload" => out.payload = aws.internal.json_field<Option<Blob>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "At" => out.at = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireTime>>(bytes, mut at, depth, key, found, mut seen0, 2)?),
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }

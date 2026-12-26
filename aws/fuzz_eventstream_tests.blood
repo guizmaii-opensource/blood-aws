@@ -346,7 +346,7 @@ test "fuzz events.stream: a response of events hands over the same events howeve
                     match told {
                         .Ok(text) => outcomes.push(text),
                         .Err(e) => {
-                            run.check(e.kind == .Service || (e.kind == .Serialization && (e.code == "MalformedEvent" || e.code == "MalformedResponse")), "a stream could not be begun, and failed as ${e.code}")
+                            run.check(e.kind == .Service || (e.kind == .Serialization && (e.code == aws.error.MALFORMED_EVENT || e.code == aws.error.MALFORMED_RESPONSE)), "a stream could not be begun, and failed as ${e.code}")
                             outcomes.push("!!${e.code}: ${e.message}")
                         },
                     }

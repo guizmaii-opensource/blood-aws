@@ -74,19 +74,21 @@ impl std.Json for Written {
         let out: Written = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "Name" => out.name = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "Count" => out.count = aws.internal.json_value<i32>(bytes, mut at, depth, key)?,
-                "nickName" => out.nick_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "Enabled" => out.enabled = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
-                "Tags" => out.tags = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
-                "Labels" => out.labels = aws.internal.json_value<Option<Map<str, str>>>(bytes, mut at, depth, key)?,
-                "Leaf" => out.leaf = aws.internal.json_value<Option<Leaf>>(bytes, mut at, depth, key)?,
-                "Leaves" => out.leaves = aws.internal.json_value<Option<Vec<Leaf>>>(bytes, mut at, depth, key)?,
-                "Data" => out.data = aws.internal.json_value<Option<Blob>>(bytes, mut at, depth, key)?,
-                "Settings" => out.settings = aws.internal.json_value<std.json.Value>(bytes, mut at, depth, key)?,
+                "Name" => out.name = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "Count" => out.count = aws.internal.json_field<i32>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "nickName" => out.nick_name = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "Enabled" => out.enabled = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "Tags" => out.tags = aws.internal.json_field<Option<Vec<str>>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "Labels" => out.labels = aws.internal.json_field<Option<Map<str, str>>>(bytes, mut at, depth, key, found, mut seen0, 5)?,
+                "Leaf" => out.leaf = aws.internal.json_field<Option<Leaf>>(bytes, mut at, depth, key, found, mut seen0, 6)?,
+                "Leaves" => out.leaves = aws.internal.json_field<Option<Vec<Leaf>>>(bytes, mut at, depth, key, found, mut seen0, 7)?,
+                "Data" => out.data = aws.internal.json_field<Option<Blob>>(bytes, mut at, depth, key, found, mut seen0, 8)?,
+                "Settings" => out.settings = aws.internal.json_field<std.json.Value>(bytes, mut at, depth, key, found, mut seen0, 9)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -232,4 +234,39 @@ test "a written-out structure is a member like any other" {
     let empty = std.json.decode<Around>("{}")?
     assert empty.one.name == ""
     assert empty.maybe is .None
+}
+
+priv fn once(mut seen: u64, member: u64) -> bool {
+    (try aws.internal.json_once(mut seen, member, 7, "Key")) is .Ok(_)
+}
+
+test "a member is noted once, whatever its number is" {
+    // The words of a structure of 128 members.
+    let seen0: u64 = 0
+    let seen1: u64 = 0
+    for member in [0u64, 1, 62, 63] {
+        assert once(mut seen0, member)
+    }
+    for member in [64u64, 65, 127] {
+        assert once(mut seen1, member)
+    }
+    assert seen0 == 0xc000_0000_0000_0003 && seen1 == 0x8000_0000_0000_0003
+    // Given again, each is refused, and the words stay as they were.
+    for member in [0u64, 1, 62, 63] {
+        assert !once(mut seen0, member)
+    }
+    for member in [64u64, 65, 127] {
+        assert !once(mut seen1, member)
+    }
+    assert seen0 == 0xc000_0000_0000_0003 && seen1 == 0x8000_0000_0000_0003
+    // A member not given yet is still taken.
+    assert once(mut seen0, 5) && once(mut seen1, 69)
+
+    let other: u64 = 1
+    let refused = try aws.internal.json_once(mut other, 0, 7, "Key")
+    let .Err(bad) = refused else {
+        assert false
+        return
+    }
+    assert bad.at == 7 && bad.field == .Some("Key") && bad.expected == "a unique field" && bad.found == .Str
 }

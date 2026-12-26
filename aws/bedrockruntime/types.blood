@@ -203,18 +203,20 @@ impl std.Json for AsyncInvokeSummary {
         let out: AsyncInvokeSummary = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "invocationArn" => out.invocation_arn = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "modelArn" => out.model_arn = aws.internal.json_value<str>(bytes, mut at, depth, key)?,
-                "clientRequestToken" => out.client_request_token = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "status" => out.status = aws.internal.json_value<Option<AsyncInvokeStatus>>(bytes, mut at, depth, key)?,
-                "failureMessage" => out.failure_message = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
-                "submitTime" => out.submit_time = aws.internal.Wire.plain(aws.internal.json_value<aws.internal.WireDateTime>(bytes, mut at, depth, key)?),
-                "lastModifiedTime" => out.last_modified_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key)?),
-                "endTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_value<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key)?),
-                "outputDataConfig" => out.output_data_config = aws.internal.json_value<AsyncInvokeOutputDataConfig>(bytes, mut at, depth, key)?,
+                "invocationArn" => out.invocation_arn = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "modelArn" => out.model_arn = aws.internal.json_field<str>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "clientRequestToken" => out.client_request_token = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "status" => out.status = aws.internal.json_field<Option<AsyncInvokeStatus>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "failureMessage" => out.failure_message = aws.internal.json_field<Option<str>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "submitTime" => out.submit_time = aws.internal.Wire.plain(aws.internal.json_field<aws.internal.WireDateTime>(bytes, mut at, depth, key, found, mut seen0, 5)?),
+                "lastModifiedTime" => out.last_modified_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key, found, mut seen0, 6)?),
+                "endTime" => out.end_time = aws.internal.Wire.plain(aws.internal.json_field<Option<aws.internal.WireDateTime>>(bytes, mut at, depth, key, found, mut seen0, 7)?),
+                "outputDataConfig" => out.output_data_config = aws.internal.json_field<AsyncInvokeOutputDataConfig>(bytes, mut at, depth, key, found, mut seen0, 8)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -1816,14 +1818,16 @@ impl std.Json for GuardrailAutomatedReasoningTranslation {
         let out: GuardrailAutomatedReasoningTranslation = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "premises" => out.premises = aws.internal.json_value<Option<Vec<GuardrailAutomatedReasoningStatement>>>(bytes, mut at, depth, key)?,
-                "claims" => out.claims = aws.internal.json_value<Option<Vec<GuardrailAutomatedReasoningStatement>>>(bytes, mut at, depth, key)?,
-                "untranslatedPremises" => out.untranslated_premises = aws.internal.json_value<Option<Vec<GuardrailAutomatedReasoningInputTextReference>>>(bytes, mut at, depth, key)?,
-                "untranslatedClaims" => out.untranslated_claims = aws.internal.json_value<Option<Vec<GuardrailAutomatedReasoningInputTextReference>>>(bytes, mut at, depth, key)?,
-                "confidence" => out.confidence = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "premises" => out.premises = aws.internal.json_field<Option<Vec<GuardrailAutomatedReasoningStatement>>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "claims" => out.claims = aws.internal.json_field<Option<Vec<GuardrailAutomatedReasoningStatement>>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "untranslatedPremises" => out.untranslated_premises = aws.internal.json_field<Option<Vec<GuardrailAutomatedReasoningInputTextReference>>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "untranslatedClaims" => out.untranslated_claims = aws.internal.json_field<Option<Vec<GuardrailAutomatedReasoningInputTextReference>>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "confidence" => out.confidence = aws.internal.json_float_field<Option<f64>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -1991,11 +1995,13 @@ impl std.Json for GuardrailChecksContentFilterResultEntry {
         let out: GuardrailChecksContentFilterResultEntry = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "category" => out.category = aws.internal.json_value<GuardrailChecksContentFilterCategory>(bytes, mut at, depth, key)?,
-                "severityScore" => out.severity_score = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
+                "category" => out.category = aws.internal.json_field<GuardrailChecksContentFilterCategory>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "severityScore" => out.severity_score = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 1)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2078,11 +2084,13 @@ impl std.Json for GuardrailChecksPromptAttackResultEntry {
         let out: GuardrailChecksPromptAttackResultEntry = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "category" => out.category = aws.internal.json_value<GuardrailChecksPromptAttackCategory>(bytes, mut at, depth, key)?,
-                "severityScore" => out.severity_score = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
+                "category" => out.category = aws.internal.json_field<GuardrailChecksPromptAttackCategory>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "severityScore" => out.severity_score = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 1)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2185,15 +2193,17 @@ impl std.Json for GuardrailChecksSensitiveInformationResultEntry {
         let out: GuardrailChecksSensitiveInformationResultEntry = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "type" => out.r#type = aws.internal.json_value<GuardrailChecksSensitiveInformationEntityType>(bytes, mut at, depth, key)?,
-                "confidenceScore" => out.confidence_score = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
-                "beginOffset" => out.begin_offset = aws.internal.json_value<i32>(bytes, mut at, depth, key)?,
-                "endOffset" => out.end_offset = aws.internal.json_value<i32>(bytes, mut at, depth, key)?,
-                "messageIndex" => out.message_index = aws.internal.json_value<i32>(bytes, mut at, depth, key)?,
-                "contentIndex" => out.content_index = aws.internal.json_value<i32>(bytes, mut at, depth, key)?,
+                "type" => out.r#type = aws.internal.json_field<GuardrailChecksSensitiveInformationEntityType>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "confidenceScore" => out.confidence_score = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "beginOffset" => out.begin_offset = aws.internal.json_field<i32>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "endOffset" => out.end_offset = aws.internal.json_field<i32>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "messageIndex" => out.message_index = aws.internal.json_field<i32>(bytes, mut at, depth, key, found, mut seen0, 4)?,
+                "contentIndex" => out.content_index = aws.internal.json_field<i32>(bytes, mut at, depth, key, found, mut seen0, 5)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2361,14 +2371,16 @@ impl std.Json for GuardrailContextualGroundingFilter {
         let out: GuardrailContextualGroundingFilter = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "type" => out.r#type = aws.internal.json_value<GuardrailContextualGroundingFilterType>(bytes, mut at, depth, key)?,
-                "threshold" => out.threshold = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
-                "score" => out.score = aws.internal.json_float_value<f64>(bytes, mut at, depth, key)?,
-                "action" => out.action = aws.internal.json_value<GuardrailContextualGroundingPolicyAction>(bytes, mut at, depth, key)?,
-                "detected" => out.detected = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
+                "type" => out.r#type = aws.internal.json_field<GuardrailContextualGroundingFilterType>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "threshold" => out.threshold = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "score" => out.score = aws.internal.json_float_field<f64>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "action" => out.action = aws.internal.json_field<GuardrailContextualGroundingPolicyAction>(bytes, mut at, depth, key, found, mut seen0, 3)?,
+                "detected" => out.detected = aws.internal.json_field<Option<bool>>(bytes, mut at, depth, key, found, mut seen0, 4)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
@@ -2959,13 +2971,15 @@ impl std.Json for InferenceConfiguration {
         let out: InferenceConfiguration = std.Default.default()
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let found: u64 = 0
+        let seen0: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
             match key {
-                "maxTokens" => out.max_tokens = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
-                "temperature" => out.temperature = aws.internal.json_float_value<Option<f32>>(bytes, mut at, depth, key)?,
-                "topP" => out.top_p = aws.internal.json_float_value<Option<f32>>(bytes, mut at, depth, key)?,
-                "stopSequences" => out.stop_sequences = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "maxTokens" => out.max_tokens = aws.internal.json_field<Option<i32>>(bytes, mut at, depth, key, found, mut seen0, 0)?,
+                "temperature" => out.temperature = aws.internal.json_float_field<Option<f32>>(bytes, mut at, depth, key, found, mut seen0, 1)?,
+                "topP" => out.top_p = aws.internal.json_float_field<Option<f32>>(bytes, mut at, depth, key, found, mut seen0, 2)?,
+                "stopSequences" => out.stop_sequences = aws.internal.json_field<Option<Vec<str>>>(bytes, mut at, depth, key, found, mut seen0, 3)?,
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }
         }
