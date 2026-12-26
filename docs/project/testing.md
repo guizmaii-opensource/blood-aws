@@ -97,12 +97,60 @@ And by kind of call:
 | Errors read by their codes | every example | Among them 409 `ResourceAlreadyExistsException` over rpcv2Cbor, `BadDigest` over restXml, and Kinesis's over awsJson1.1 |
 | Temporary credentials | `session` | The key, secret and token of STS `AssumeRole` sign a call, which STS answers as the session of the role. The same without the token is refused |
 | Container credentials | the step after `session` | CI serves session credentials on a local port, and an example whose only credentials are that address (`AWS_CONTAINER_CREDENTIALS_FULL_URI`) is answered |
+| Many calls at once, for minutes | `load` | New in 1.0.0. 64 tasks through one runtime for two minutes, every answer held against what was sent, then refusals and cut-off calls among them: [Under load](#load) |
 | A client that is not checked in | `kinesis` | The generator's `add` writes the Kinesis client in the run, and a program calls it |
 
 One line of this proves less than it seems. A request with no signature at all is refused by the
 emulator with 404 `UnknownService`: it finds the service of a request in the credential scope of
 the signature, and such a request has none. That is a refusal, and not one by the check of a
 signature.
+
+### Under load {#load}
+
+*New in 1.0.0.* Every other program makes its calls one after the other, or a few at once, and is
+over in seconds. [`examples.load.main`](/guide/examples#load) is the one run that is neither: CI
+runs it against the emulator on every push, with `scripts/integration.sh load`.
+
+One `aws.crt.Live` and one `aws.Call.Retry` serve 64 tasks, over pools of 16 connections, so
+most calls wait for a connection before they are sent. For two minutes each task sends, receives
+and deletes messages of SQS, puts, reads and deletes items of DynamoDB, puts and reads objects of
+S3 of 0 bytes, 1 KiB and 1 MiB with a checksum, writes one of 2 MiB as it comes and reads it as it
+arrives, and lists its objects in pages. For twenty seconds more it makes calls that have to be
+refused between those. Then, six times, half the tasks are cut off in the middle of a call while the
+other half go on, and all of them make a call at once afterwards.
+
+A run passes when all of this holds, and its log has the numbers: the calls of each operation
+with their latencies, the calls a second, the requests the retry layer sent again, the memory and
+the descriptors every ten seconds.
+
+| What a passing run shows | How |
+|---|---|
+| No call failed that was not meant to | Every call of every task is counted with how it ended, and the count is held against the calls the client stack saw |
+| No answer went to the wrong task, and none was changed | A body follows from the task and the round that sent it, and each answer is compared with it: the text of a message, each attribute of an item, the SHA-256 and the checksum S3 states of an object, the keys and sizes of a listing |
+| A refusal leaves its connection fit for the next call | Six kinds of calls that have to be refused, one with no body and one on the pool of the answers read as they arrive, each refused with the code that was meant, between round trips that go on succeeding |
+| A call that is cut off costs the pool nothing | The calls cut off end as `Cancelled`, the others beside them succeed, 64 at once succeed afterwards, and the process then holds no more descriptors than a pool at rest |
+| Memory does not grow with the calls | The resident memory at rest after the steady part and at the end is within 32 MiB of what it was at rest twenty seconds in. The log says how small a leak that would have caught: with some 100,000 calls in between, a few hundred bytes a call |
+| Descriptors do not grow with the calls | The process stays under four descriptors a task, the sockets of two pools and 64, read from inside every ten seconds and by the script from outside |
+
+The checks were tried before they were trusted. Against a scripted peer, a body changed on the way
+in each of the three services, a kilobyte kept with every call, a descriptor left open every
+twentieth round and an operation left uncounted each failed the run, and the run without them
+passed.
+
+What it does not show:
+
+- **Not AWS.** The emulator is on the same machine: no network that loses a packet, no load
+  balancer that closes a connection, no throttling, no DNS that changes. The retry layer is in the
+  stack and has little to do there.
+- **Not for long.** Two and a half minutes of calls. Credentials that expire, a connection the
+  service closes after an hour and a leak too slow for that time are not met. Nobody is known to
+  have run a program on this library for days.
+- **One shape.** 64 tasks, three services, HTTP/1.1, one Linux x86-64 runner. The calls that send or
+  read a stream of events, HTTP/2, the transfer manager, and the waiters are not in it. macOS and
+  Windows do not run it, and the readings of memory and descriptors are Linux's.
+- **No figure to quote.** The calls a second of the log are those of one CI runner against an
+  emulator beside it. They say that the run made enough calls for its checks to mean something,
+  and nothing about what the library does against AWS.
 
 ### What the emulator found {#found}
 

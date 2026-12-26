@@ -247,6 +247,16 @@ jobs:
       - name: A client generated in the checkout, against the emulator
         if: success() || failure()
         run: scripts/integration.sh kinesis
+      # Two minutes of calls from 64 tasks at once through one client stack, each answer held
+      # against what was sent; then calls that have to be refused between them, and calls that
+      # are cut off. The example reads its own memory and descriptors and the script reads
+      # them from outside: the step fails on a call that failed, an answer that is wrong,
+      # memory that grows or descriptors that are lost. Its log has the numbers. It runs some
+      # three minutes; the limit is for a run that hangs.
+      - name: A long run under load
+        if: success() || failure()
+        timeout-minutes: 15
+        run: scripts/integration.sh load
 
   generator-compat:
     # `scripts/add-client.sh` writes generated code into a user's project, where it stays as

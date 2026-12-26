@@ -181,7 +181,9 @@ Each outcome is a `Result`, because the function given to `for_n_bounded` cannot
 its own: `try` turns the call's failure into a value, and the caller decides what one failure among
 many means.
 
-<SourceLink path="examples/sqs.blood" /> sends three messages this way.
+<SourceLink path="examples/sqs.blood" /> sends three messages this way, and
+<SourceLink path="examples/load.blood" /> runs 64 tasks this way for minutes: see
+[Under load](/project/testing#load).
 
 `std.tasks.par_map` is made for work that keeps a processor busy, not for calls: it cuts a list into
 as many runs as the pool is wide, one for each processor unless `BLOOD_THREADS` says otherwise, and

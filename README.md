@@ -219,7 +219,8 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
   [Upgrading from 0.7 to 1.0][site-upgrading] lists them.
 - **Tested.** 1,220 tests, AWS's SigV4 test vectors, Smithy's protocol tests, the 14,917 endpoint
   tests of AWS's models, 28 fuzz targets for everything that reads what a service sends, the C
-  code under sanitizers, and sixteen example programs against AWS Emulator on every push.
+  code under sanitizers, and seventeen example programs against AWS Emulator on every push, one of
+  them a run under load.
 
 ## Quick start
 
@@ -242,7 +243,8 @@ scripts/build-crt.sh
 # The tests of every package
 blood test
 
-# The sixteen examples against AWS Emulator, AWS's own local emulator.
+# Sixteen of the examples against AWS Emulator, AWS's own local emulator; the seventeenth,
+# a run under load of some minutes, is `scripts/integration.sh load`.
 # The installer is for Debian and Ubuntu, and checks the package's signature.
 scripts/install-aws-emulator.sh
 scripts/integration.sh
@@ -272,7 +274,7 @@ eval "$(aws configure export-credentials --profile my-profile --format env)"
 ```
 
 <details>
-<summary><b>The sixteen examples, and what each one writes to an account</b></summary>
+<summary><b>The seventeen examples, and what each one writes to an account</b></summary>
 
 <br>
 
@@ -294,6 +296,7 @@ eval "$(aws configure export-credentials --profile my-profile --format env)"
 | `examples.s3checks.main` | Puts and gets with each checksum of S3, has a wrong one refused and catches a body that changed on the way for each of the five algorithms, uploads a body of unknown length, and uses presigned URLs alone | Creates and deletes the bucket `blood-aws-example-s3checks`, or the one `BLOOD_AWS_EXAMPLE_BUCKET` names |
 | `examples.lambda.main` | Makes two Lambda functions, invokes one, reads its answer as a stream of events, lists both over two pages, and sees a throttled call retried three times | Creates and deletes a role and two functions, `blood-aws-example-lambda` and `blood-aws-example-lambda-2` |
 | `examples.session.main` | Assumes a role with STS and signs with the temporary credentials; the same without the session token has to be refused | Creates and deletes the role `blood-aws-example-session` |
+| `examples.load.main` | Runs 64 tasks at once for minutes through one client stack: messages, items and objects of up to 2 MiB there and back, each answer held against what was sent; then calls that have to be refused, and calls that are cut off. Fails on a failed call, a wrong answer, memory that grows or descriptors that are lost | Creates and deletes 65 queues, a table and a bucket named after `blood-aws-example-load` |
 
 `scripts/integration.sh` runs one more program, which is not in the package because its client
 is not checked in: it generates the client of Amazon Kinesis and calls it.
@@ -510,7 +513,7 @@ of an access point or a bucket on an outpost to `s3-outposts.{region}.amazonaws.
 | Every client | `scripts/generate.sh --all`, `scripts/check-clients.sh` | All 459 generated services type-check together with the runtime |
 | Endpoints | `blood run aws.conformance.main` | The 14,917 endpoint tests AWS's models carry pass on the models, and again on the rule sets the generated packages carry |
 | Fuzzing | `blood test aws`, `scripts/fuzz.sh` | 28 targets give the readers of CBOR, JSON, XML, event streams, headers, dates and endpoint rules inputs made by mutation, from a fixed seed in `blood test` and for as long as asked with the script. Three readers are held against decoders written apart from the library |
-| End to end | `scripts/integration.sh` | The sixteen examples, and a client generated on the spot, against [AWS Emulator](https://github.com/aws/aws-emulator), over TLS. Each protocol is spoken there, and generated pages and waiters are called in each. The emulator verifies every signature itself: of eighteen requests signed by hand it has to refuse the thirteen that are signed wrongly, changed or past their time, and answer the five left intact |
+| End to end | `scripts/integration.sh` | The seventeen examples, and a client generated on the spot, against [AWS Emulator](https://github.com/aws/aws-emulator), over TLS. One of them is a run under load, `scripts/integration.sh load`: two minutes of verified calls from 64 tasks at once, then refusals and cancellations. Each protocol is spoken there, and generated pages and waiters are called in each. The emulator verifies every signature itself: of eighteen requests signed by hand it has to refuse the thirteen that are signed wrongly, changed or past their time, and answer the five left intact |
 | The public surface | `scripts/check-surface.sh`, `scripts/check-generator-compat.sh` | New in 1.0.0. The declarations the compatibility promise covers are those written down in `api/surface.txt`, and none of them names a type that is not covered. Clients written by the generator of the commit under test, and by those of the releases listed in `api/generator-compat.txt`, type-check against the runtime: the list is empty until the tag of 1.0.0 is added to it |
 | AWS itself, without an account | `scripts/check-real-aws.sh` | One request to the real Amazon SQS, signed with credentials AWS does not know. AWS answers over TLS, verified against the system's trust store, and refuses them |
 | From another project | `scripts/check-consumer.sh` | A program outside the workspace fetches the packages with `blood pkg add`, is refused until it grants their capabilities, then builds and sends a signed request |

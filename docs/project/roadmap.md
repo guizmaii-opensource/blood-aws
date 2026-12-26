@@ -71,8 +71,10 @@ Three things the plan for 1.0.0 named are not in it. Each is said plainly on
 - **A signed request accepted by AWS itself.** It has never happened: the project has no
   credentials. The decision for 1.0.0 is that the emulator stands in. An emulator is not AWS:
   see [below](#real-aws).
-- **A program that has run on it for a while.** None is known to. Nothing in this repository runs
-  the library under load or for long.
+- **A program that has run on it for a while.** None is known to. What the repository has is
+  [a run under load](/project/testing#load), in CI: 64 tasks at once for some minutes against the
+  emulator, every answer checked, with memory and descriptors watched. That is minutes on one
+  machine beside an emulator, not weeks against AWS.
 - **A call that goes both ways, answered by a service.** The emulator has no HTTP/2: see
   [the other half of streaming](#streaming).
 

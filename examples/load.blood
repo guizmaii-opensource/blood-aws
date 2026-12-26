@@ -1,0 +1,1494 @@
+/// A long run under load: many tasks at once, for minutes, through one client stack, with
+/// every answer held against what was sent.
+///
+///     AWS_REGION=us-east-1 blood run examples.load.main
+///
+/// It makes queues, a table and a bucket named `blood-aws-example-load...`, so point it at an
+/// emulator (`scripts/integration.sh load`) or at an account where that is fine, and where
+/// some hundred megabytes of objects for a few minutes are fine too. Bucket names are shared by
+/// all of AWS: against the real service name one that no bucket has,
+/// `BLOOD_AWS_EXAMPLE_BUCKET=some-name-nobody-has`. It deletes all of it at the end, whatever
+/// the run came to.
+///
+/// One `aws.crt.Live` and one `aws.Call.Retry` serve every task. The run has three parts:
+///
+/// 1. **Steady.** For `BLOOD_AWS_LOAD_SECONDS` (120), `BLOOD_AWS_LOAD_TASKS` (64) tasks each
+///    make one round trip after the other: a message sent to the task's own queue, received
+///    and deleted; an item put, read back and deleted; an object of 0 bytes, of 1 KiB and of
+///    1 MiB put with a checksum and read back; an object of 2 MiB written as it comes and read
+///    as it arrives; a listing of the task's objects, in pages. Every answer is compared with
+///    what was sent, and a task only ever asks for what is its own, so an answer that went to
+///    the wrong task is a mismatch.
+/// 2. **Refusals.** For `BLOOD_AWS_LOAD_REFUSAL_SECONDS` (20), the same tasks make a call that
+///    has to be refused (a queue, a key or a table that is not there) between every two round
+///    trips. Each refusal has to be the one that was meant, and the round trips go on
+///    succeeding: an error leaves its connection fit for the next call.
+/// 3. **Cancellation.** `BLOOD_AWS_LOAD_CANCEL_ROUNDS` (6) times, half the tasks make calls
+///    that are cut off after `CUT_MS`, by the timeout of their scope or by `Task.cancel`,
+///    while the other half make round trips that have to succeed. A call that was cut off
+///    has to end as `Cancelled`. Then all the tasks make a round trip at once, which has to
+///    succeed, and the process has to hold no more descriptors than a pool at rest does.
+///
+/// It prints, for each part, the calls by operation with the median, the 99th percentile and
+/// the longest of their latencies, the calls a second, the tries the retry layer added, and
+/// every failure by its code; and every ten seconds the resident memory of the process and
+/// its open descriptors, which Linux says in `/proc/self`. Elsewhere those two are not read,
+/// which is said, and nothing is concluded from them.
+///
+/// The run fails, with the exit status 1, when
+///
+/// - a call fails that was not meant to, whatever the retry layer made of it;
+/// - an answer is not what was sent, or a refusal is not the one that was meant;
+/// - the calls the client stack saw are not the calls the tasks accounted for;
+/// - the memory at rest after the steady part, or at the end, is more than
+///   `BLOOD_AWS_LOAD_MEMORY_MARGIN_MIB` (32) above the memory at rest
+///   `BLOOD_AWS_LOAD_SETTLE_SECONDS` (20) into the steady part: see `MEMORY_MARGIN_MIB`;
+/// - the process holds more descriptors than its tasks and its pools account for;
+/// - no call was cut off in the third part, so that it showed nothing.
+namespace examples.load
+
+priv const NAME: str = "blood-aws-example-load"
+priv const KIB: u64 = 1024
+priv const MIB: u64 = 1024 * 1024
+/// The object that is written as it comes and read as it arrives: eight times what the
+/// transport keeps of a body on its way (`aws.TRANSPORT_WINDOW`, 256 KiB), and not a whole
+/// number of pieces.
+priv const STREAMED_SIZE: u64 = 2 * MIB + 17
+priv const PIECE: u64 = 64 * KIB
+/// How many keys a page of the listing has at most: a task has four objects, so two pages.
+priv const PAGE_KEYS: i32 = 3
+/// How long the calls of the third part run before they are cut off.
+priv const CUT_MS: i64 = 300
+/// How much the resident memory may grow between the reading at rest `settle_seconds` into the
+/// steady part and the readings at rest after it and at the end of the run, in MiB, unless
+/// `BLOOD_AWS_LOAD_MEMORY_MARGIN_MIB` says otherwise.
+///
+/// It has to be above what a run that leaks nothing shows, and far below what a leak adds.
+/// The readings are taken while no call is under way and after the allocator was asked to
+/// hand back what is free, so they do not carry what the busiest moment left behind: with 64
+/// tasks the process holds some 300 MiB at work and some 100 MiB at rest. What is left wanders,
+/// because what the allocator can hand back depends on where the last blocks in use lie: in
+/// local runs of one to five minutes against a scripted peer, the later readings were between
+/// 11 MiB below the first and 11 MiB above it. The margin is three times that.
+/// A leak of 2 KiB a call is past it after 16,000 calls, and a local run of two minutes made
+/// 100,000 after its first twenty seconds. The report says how small a leak the run would have
+/// seen: the margin divided by the calls made between the two readings.
+priv const MEMORY_MARGIN_MIB: u64 = 32
+/// How many failures and mismatches are written out in full; the rest are counted.
+priv const SHOWN: u64 = 20
+
+// ---- The operations, as the report names them -------------------------------------------------
+
+priv const SQS_CREATE: u64 = 0
+priv const SQS_SEND: u64 = 1
+priv const SQS_RECEIVE: u64 = 2
+priv const SQS_DELETE: u64 = 3
+priv const SQS_DELETE_QUEUE: u64 = 4
+priv const DDB_CREATE: u64 = 5
+priv const DDB_DESCRIBE: u64 = 6
+priv const DDB_PUT: u64 = 7
+priv const DDB_GET: u64 = 8
+priv const DDB_DELETE: u64 = 9
+priv const DDB_DELETE_TABLE: u64 = 10
+priv const S3_CREATE: u64 = 11
+priv const S3_PUT_EMPTY: u64 = 12
+priv const S3_GET_EMPTY: u64 = 13
+priv const S3_PUT_SMALL: u64 = 14
+priv const S3_GET_SMALL: u64 = 15
+priv const S3_PUT_LARGE: u64 = 16
+priv const S3_GET_LARGE: u64 = 17
+priv const S3_PUT_STREAMED: u64 = 18
+priv const S3_GET_STREAMED: u64 = 19
+priv const S3_LIST: u64 = 20
+priv const S3_DELETE: u64 = 21
+priv const S3_DELETE_BUCKET: u64 = 22
+priv const NO_QUEUE_URL: u64 = 23
+priv const NO_QUEUE_SEND: u64 = 24
+priv const NO_KEY_GET: u64 = 25
+priv const NO_KEY_HEAD: u64 = 26
+priv const NO_KEY_STREAM: u64 = 27
+priv const NO_TABLE_GET: u64 = 28
+priv const CUT_RECEIVE: u64 = 29
+priv const CUT_PUT: u64 = 30
+priv const CUT_GET: u64 = 31
+priv const CUT_STREAM: u64 = 32
+priv const OPS: u64 = 33
+
+priv fn op_name(op: u64) -> str {
+    match op {
+        0 => "SQS CreateQueue",
+        1 => "SQS SendMessage",
+        2 => "SQS ReceiveMessage",
+        3 => "SQS DeleteMessage",
+        4 => "SQS DeleteQueue",
+        5 => "DynamoDB CreateTable",
+        6 => "DynamoDB DescribeTable",
+        7 => "DynamoDB PutItem",
+        8 => "DynamoDB GetItem",
+        9 => "DynamoDB DeleteItem",
+        10 => "DynamoDB DeleteTable",
+        11 => "S3 CreateBucket",
+        12 => "S3 PutObject, 0 bytes",
+        13 => "S3 GetObject, 0 bytes",
+        14 => "S3 PutObject, 1 KiB",
+        15 => "S3 GetObject, 1 KiB",
+        16 => "S3 PutObject, 1 MiB",
+        17 => "S3 GetObject, 1 MiB",
+        18 => "S3 PutObject, 2 MiB written as it comes",
+        19 => "S3 GetObject, 2 MiB read as it arrives",
+        20 => "S3 ListObjectsV2, one page",
+        21 => "S3 DeleteObject",
+        22 => "S3 DeleteBucket",
+        23 => "SQS GetQueueUrl, no such queue",
+        24 => "SQS SendMessage, no such queue",
+        25 => "S3 GetObject, no such key",
+        26 => "S3 HeadObject, no such key",
+        27 => "S3 GetObject as it arrives, no such key",
+        28 => "DynamoDB GetItem, no such table",
+        29 => "SQS ReceiveMessage, cut off",
+        30 => "S3 PutObject, 1 MiB, cut off",
+        31 => "S3 GetObject, 1 MiB, cut off",
+        32 => "S3 GetObject as it arrives, cut off",
+        _ => "?",
+    }
+}
+
+// ---- The round trips, as the report names them ------------------------------------------------
+
+priv const TRIP_SQS: u64 = 0
+priv const TRIP_DDB: u64 = 1
+priv const TRIP_EMPTY: u64 = 2
+priv const TRIP_SMALL: u64 = 3
+priv const TRIP_LARGE: u64 = 4
+priv const TRIP_STREAMED: u64 = 5
+priv const TRIP_LIST: u64 = 6
+priv const TRIPS: u64 = 7
+
+priv fn trip_name(trip: u64) -> str {
+    match trip {
+        0 => "a message sent, received and deleted",
+        1 => "an item put, read and deleted",
+        2 => "an object of 0 bytes put and read",
+        3 => "an object of 1 KiB put and read",
+        4 => "an object of 1 MiB put and read",
+        5 => "an object of 2 MiB written as it comes and read as it arrives",
+        6 => "a listing in pages",
+        _ => "?",
+    }
+}
+
+// ---- What is counted --------------------------------------------------------------------------
+
+/// The latencies of one operation fall into buckets a sixteenth of an octave wide, so a
+/// percentile is right to within 4.5 percent, and what a run keeps does not grow with its
+/// calls: a list of every latency would be memory the run itself gathers, in a program that
+/// looks for memory nothing gives back.
+priv const SUB: u64 = 16
+/// Microseconds up to 2^36, some nineteen hours.
+priv const BUCKETS: u64 = 37 * SUB
+
+priv fn bucket_of(us: u64) -> u64 {
+    if us < SUB { return us }
+    let octave: u64 = 0
+    let top = us
+    while top >= 2 * SUB {
+        top = top / 2
+        octave += 1
+    }
+    let at = (octave + 1) * SUB + (top - SUB)
+    if at >= BUCKETS { BUCKETS - 1 } else { at }
+}
+
+/// The upper edge of bucket `at`, in microseconds.
+priv fn edge_of(at: u64) -> u64 {
+    if at < SUB { return at }
+    let octave = at / SUB - 1
+    let top = SUB + at % SUB + 1
+    let edge = top
+    for _ in 0..octave {
+        edge = edge * 2
+    }
+    edge
+}
+
+priv struct OpStats {
+    ok: u64 = 0
+    refused: u64 = 0
+    cancelled: u64 = 0
+    failed: u64 = 0
+    max_us: u64 = 0
+    buckets: Vec<u64> = []
+}
+
+/// What one part of the run counted.
+priv struct Stats {
+    ops: Vec<OpStats> = []
+    trips: Vec<u64> = []
+    /// Calls as the tasks made them: what entered the retry layer.
+    calls: u64 = 0
+    /// Requests as they went out beneath the retry layer: every try of every call.
+    tries: u64 = 0
+    /// Failures nobody meant, by operation and code.
+    failures: Map<str, u64> = []
+    /// Refusals that were meant, by operation and code.
+    refusals: Map<str, u64> = []
+    mismatches: u64 = 0
+    /// Round trips that stopped before their end.
+    stopped: u64 = 0
+    /// Failures and mismatches written out so far.
+    shown: u64 = 0
+}
+
+priv fn new_stats() -> Stats {
+    let ops: Vec<OpStats> = []
+    for _ in 0..OPS {
+        ops.push(OpStats { buckets: std.Vec.filled<u64>(BUCKETS, 0) })
+    }
+    Stats { ops, trips: std.Vec.filled<u64>(TRIPS, 0) }
+}
+
+priv fn new_meter() -> std.sync.Mutex<Stats> {
+    std.sync.Mutex.new(new_stats())
+}
+
+priv fn bump(mut counts: Map<str, u64>, key: str) {
+    let had = counts.get(key) ?? 0
+    let _ = counts.insert(key.clone(), had + 1)
+}
+
+/// What the tasks of the run count together.
+pub shareable service Meter {
+    /// A call of `op` that was answered as it should be, after `ns`.
+    fn took(op: u64, ns: u64)
+    /// A call of `op` that was refused with `code`, as it was meant to be, after `ns`.
+    fn refused(op: u64, code: str, ns: u64)
+    /// A call of `op` that was cut off.
+    fn cancelled(op: u64)
+    /// A call of `op` that failed and was not meant to.
+    fn failed(op: u64, what: str, code: str)
+    /// An answer that is not what was sent.
+    fn wrong(what: str)
+    /// A round trip that was held against what was sent, and agreed.
+    fn verified(trip: u64)
+    /// A round trip that stopped before its end.
+    fn stopped()
+    /// A call entered the retry layer.
+    fn called()
+    /// A request went out beneath the retry layer.
+    fn tried()
+    /// The calls of the run so far.
+    fn calls() -> u64
+    /// What was counted since the last time this was asked, which starts the count again.
+    fn take() -> Stats
+}
+
+/// `Meter` from nothing.
+pub layer Meter.Counted: Meter needs { std.sys.Stdio } {
+    let stats: std.sync.Mutex<Stats> = new_meter()
+    let all: std.sync.Mutex<u64> = new_count()
+
+    fn took(op: u64, ns: u64) {
+        let us = ns / 1000
+        stats.with { mut s =>
+            s.ops[op].ok += 1
+            if us > s.ops[op].max_us { s.ops[op].max_us = us }
+            s.ops[op].buckets[bucket_of(us)] += 1
+        }
+    }
+
+    fn refused(op: u64, code: str, ns: u64) {
+        let us = ns / 1000
+        stats.with { mut s =>
+            s.ops[op].refused += 1
+            if us > s.ops[op].max_us { s.ops[op].max_us = us }
+            s.ops[op].buckets[bucket_of(us)] += 1
+            bump(mut s.refusals, "${op_name(op)}: ${code}")
+        }
+    }
+
+    fn cancelled(op: u64) {
+        stats.with { mut s => s.ops[op].cancelled += 1 }
+    }
+
+    fn failed(op: u64, what: str, code: str) {
+        let show = stats.with { mut s =>
+            s.ops[op].failed += 1
+            bump(mut s.failures, "${op_name(op)}: ${code}")
+            s.shown += 1
+            s.shown <= SHOWN
+        }
+        if show { std.sys.Stdio.eprintln("  FAILED ${op_name(op)}: ${what}") }
+    }
+
+    fn wrong(what: str) {
+        let show = stats.with { mut s =>
+            s.mismatches += 1
+            s.shown += 1
+            s.shown <= SHOWN
+        }
+        if show { std.sys.Stdio.eprintln("  MISMATCH ${what}") }
+    }
+
+    fn verified(trip: u64) {
+        stats.with { mut s => s.trips[trip] += 1 }
+    }
+
+    fn stopped() {
+        stats.with { mut s => s.stopped += 1 }
+    }
+
+    fn called() {
+        stats.with { mut s => s.calls += 1 }
+        all.with { mut n => n += 1 }
+    }
+
+    fn tried() {
+        stats.with { mut s => s.tries += 1 }
+    }
+
+    fn calls() -> u64 {
+        all.with { mut n => n }
+    }
+
+    fn take() -> Stats {
+        stats.with { mut s => std.mem.replace(mut s, new_stats()) }
+    }
+}
+
+priv fn new_count() -> std.sync.Mutex<u64> {
+    std.sync.Mutex.new(0)
+}
+
+/// Counts the calls as the tasks make them. It stands above the retry layer.
+pub layer Called: aws.Call needs { aws.Call, Meter } {
+    fn send(req: aws.Request) -> aws.HttpResponse fails { aws.Error } {
+        Meter.called()
+        aws.Call.send(req)?
+    }
+
+    fn begin(req: aws.Request) -> u64 fails { aws.Error } {
+        Meter.called()
+        aws.Call.begin(req)?
+    }
+    ..
+}
+
+/// Counts the requests as they go out. It stands beneath the retry layer, so what it counts
+/// more than `Called` is what that layer sent again.
+pub layer Tried: aws.Call needs { aws.Call, Meter } {
+    fn send(req: aws.Request) -> aws.HttpResponse fails { aws.Error } {
+        Meter.tried()
+        aws.Call.send(req)?
+    }
+
+    fn begin(req: aws.Request) -> u64 fails { aws.Error } {
+        Meter.tried()
+        aws.Call.begin(req)?
+    }
+    ..
+}
+
+/// The answer of a call of `op` that began at `at`: counted with its latency, or counted as a
+/// failure and failed with.
+priv fn timed<T>(op: u64, at: u64, move result: Result<T, aws.Error>) -> T needs { Meter, std.sys.Clock } fails { aws.Error } {
+    match result {
+        .Ok(answer) => {
+            Meter.took(op, std.sys.Clock.now() - at)
+            answer
+        },
+        .Err(e) => {
+            Meter.failed(op, e.describe(), "${e.kind.name()} ${e.code}")
+            fail e
+        },
+    }
+}
+
+/// How a round trip ended. One that stopped early stopped for a call that failed or for an
+/// answer that was wrong, and either is counted where it happened: here it is only counted that
+/// it stopped, so that a round trip which ends early for anything else shows in the sums.
+priv fn ended(outcome: Result<(), aws.Error>) needs { Meter } {
+    if outcome is .Err(_) { Meter.stopped() }
+}
+
+/// What a comparison that did not agree fails with, once it is counted.
+priv fn wrong(what: str) -> aws.Error needs { Meter } {
+    Meter.wrong(what)
+    examples.unexpected(what)
+}
+
+// ---- What is sent -----------------------------------------------------------------------------
+
+/// `n` bytes that follow from `seed` alone: whoever knows the seed knows what has to come back.
+priv fn bytes_of(seed: u64, n: u64) -> Vec<u8> {
+    let out = std.Vec.zeroed_u8(n)
+    // A linear congruential generator below 2^31, so that nothing overflows, and three bytes
+    // of each of its numbers: the lowest bits, which repeat soonest, are left out.
+    let x = seed % 2_147_483_647 + 1
+    let at: u64 = 0
+    while at < n {
+        x = (x * 1_103_515_245 + 12_345) % 2_147_483_648
+        let word = x / 128
+        let end = if at + 3 > n { n } else { at + 3 }
+        while at < end {
+            out[at] = (word % 256).to_u8()
+            word = word / 256
+            at += 1
+        }
+    }
+    out
+}
+
+priv fn text_of(seed: u64, n: u64) -> str {
+    std.enc.hex_str(bytes_of(seed, n))
+}
+
+/// The start of a text that may be long, and how long it is.
+priv fn brief(text: str) -> str {
+    if text.len() <= 72 { return "`${text}`" }
+    "`${text[0..72]}...` (${text.len()} bytes)"
+}
+
+priv fn sha_of(bytes: [u8]) -> str {
+    std.enc.hex_32(std.crypto.sha256(bytes))
+}
+
+/// What a task is, and where it is in its work: the seed of everything it sends.
+priv fn seed_of(task: u64, round: u64) -> u64 {
+    task * 1_000_003 + round * 7919 + 1
+}
+
+priv fn queue_name(task: u64) -> str {
+    "${NAME}-${task}"
+}
+
+priv fn key_of(task: u64, what: str) -> str {
+    "task-${task}/${what}"
+}
+
+/// Where the run happens: what `setup` made.
+priv struct Place {
+    bucket: str
+    table: str
+    /// The queue of each task.
+    queues: Vec<str>
+    /// A queue nobody sends to: a `ReceiveMessage` that waits there waits its whole time.
+    idle: str
+}
+
+// ---- Amazon SQS -------------------------------------------------------------------------------
+
+/// A message sent to the queue of `task`, received, compared and deleted.
+priv fn sqs_trip(place: Place, task: u64, round: u64) needs { aws.sqs.Sqs, Meter, std.sys.Clock } fails { aws.Error } {
+    let queue_url = place.queues[task].clone()
+    let seed = seed_of(task, round)
+    let body = "task ${task} round ${round}: ${text_of(seed, 32 + seed % 480)}"
+    let at = std.sys.Clock.now()
+    let sent = timed(SQS_SEND, at, try aws.sqs.Sqs.send_message(aws.sqs.SendMessageRequest { queue_url: queue_url.clone(), message_body: body.clone() }))?
+    // What came out of the queue, to delete, and what was wrong with it, if anything. A message
+    // that is not the one that was sent is deleted all the same, so that it is one mismatch and
+    // not one more in every round that follows.
+    let handles: Vec<str> = []
+    let fault: Option<str> = .None
+    // A queue may answer that it holds nothing a moment after it took a message: the receive
+    // waits a second for it, and asks again, for a minute at most.
+    for _ in 0..60 {
+        let at = std.sys.Clock.now()
+        let received = timed(SQS_RECEIVE, at, try aws.sqs.Sqs.receive_message(aws.sqs.ReceiveMessageRequest {
+            queue_url: queue_url.clone(),
+            max_number_of_messages: .Some(10),
+            wait_time_seconds: .Some(1),
+        }))?
+        for message in received.messages ?? [] {
+            let got = message.body ?? ""
+            if got != body {
+                fault = .Some("the queue of task ${task} gave a message that was not sent to it in round ${round}: ${brief(got)}, where ${brief(body)} was sent")
+            } else if message.message_id != sent.message_id {
+                fault = .Some("the message of task ${task}, round ${round} was sent as ${sent.message_id ?? "?"} and received as ${message.message_id ?? "?"}")
+            }
+            handles.push(message.receipt_handle.clone() ?? "")
+        }
+        if !handles.is_empty() { break }
+    }
+    if handles.is_empty() {
+        fail wrong("the message of task ${task}, round ${round} was sent and did not come back in sixty receives")
+    }
+    if handles.len() > 1 && fault is .None {
+        fault = .Some("the queue of task ${task} gave ${handles.len()} messages in round ${round}, and one was sent")
+    }
+    for receipt_handle in handles {
+        let at = std.sys.Clock.now()
+        timed(SQS_DELETE, at, try aws.sqs.Sqs.delete_message(aws.sqs.DeleteMessageRequest { queue_url: queue_url.clone(), receipt_handle: receipt_handle.clone() }))?
+    }
+    if fault is .Some(what) { fail wrong(what) }
+    Meter.verified(TRIP_SQS)
+}
+
+// ---- DynamoDB ---------------------------------------------------------------------------------
+
+priv fn shown(value: Option<aws.dynamodb.AttributeValue>) -> str {
+    let .Some(found) = value else { return "nothing" }
+    match found {
+        .S(s) => "S ${s}",
+        .N(n) => "N ${n}",
+        .B(b) => "B ${std.enc.hex_str(b.bytes)}",
+        .BOOL(b) => "BOOL ${b}",
+        .SS(all) => "SS ${std.text.join(all, ",")}",
+        _ => "another type",
+    }
+}
+
+/// An item put, read back with a consistent read, compared member by member and deleted.
+priv fn ddb_trip(place: Place, task: u64, round: u64) needs { aws.dynamodb.DynamoDb, Meter, std.sys.Clock } fails { aws.Error } {
+    let seed = seed_of(task, round)
+    let pk = "task#${task}#round#${round}"
+    let wanted: Vec<(str, aws.dynamodb.AttributeValue)> = [
+        ("pk", aws.dynamodb.AttributeValue.S(pk.clone())),
+        ("text", aws.dynamodb.AttributeValue.S(text_of(seed, 16 + seed % 240))),
+        ("n", aws.dynamodb.AttributeValue.N("${seed % 1_000_000_007}")),
+        ("blob", aws.dynamodb.AttributeValue.B(aws.Blob.from_bytes(bytes_of(seed + 1, 64)))),
+        ("even", aws.dynamodb.AttributeValue.BOOL(seed % 2 == 0)),
+    ]
+    let item: Map<str, aws.dynamodb.AttributeValue> = Map.new()
+    for (name, value) in wanted {
+        let _ = item.insert(name.clone(), value.clone())
+    }
+    let at = std.sys.Clock.now()
+    let _ = timed(DDB_PUT, at, try aws.dynamodb.DynamoDb.put_item(aws.dynamodb.PutItemInput { table_name: place.table.clone(), item }))?
+
+    let key: Map<str, aws.dynamodb.AttributeValue> = Map.new()
+    let _ = key.insert("pk", aws.dynamodb.AttributeValue.S(pk.clone()))
+    let at = std.sys.Clock.now()
+    let got = timed(DDB_GET, at, try aws.dynamodb.DynamoDb.get_item(aws.dynamodb.GetItemInput {
+        table_name: place.table.clone(),
+        key: key.clone(),
+        consistent_read: .Some(true),
+    }))?
+    let .Some(found) = got.item else {
+        fail wrong("the item ${pk} was put and a consistent read finds nothing")
+    }
+    if found.len() != wanted.len() {
+        fail wrong("the item ${pk} was put with ${wanted.len()} attributes and read with ${found.len()}")
+    }
+    for (name, value) in wanted {
+        let has = shown((try found.get(name)).ok())
+        let want = shown(.Some(value.clone()))
+        if has != want {
+            fail wrong("the attribute `${name}` of the item ${pk} was put as ${want} and read as ${has}")
+        }
+    }
+    let at = std.sys.Clock.now()
+    let _ = timed(DDB_DELETE, at, try aws.dynamodb.DynamoDb.delete_item(aws.dynamodb.DeleteItemInput { table_name: place.table.clone(), key }))?
+    Meter.verified(TRIP_DDB)
+}
+
+// ---- Amazon S3 --------------------------------------------------------------------------------
+
+/// The checksum of `algorithm` among those an answer states.
+priv fn stated(algorithm: str, crc32: Option<str>, crc32_c: Option<str>, crc64_nvme: Option<str>, sha1: Option<str>, sha256: Option<str>) -> str {
+    let found = match algorithm {
+        "CRC32" => crc32,
+        "CRC32C" => crc32_c,
+        "CRC64NVME" => crc64_nvme,
+        "SHA1" => sha1,
+        _ => sha256,
+    }
+    (found ?? "").clone()
+}
+
+/// The algorithm a round puts its object with: each of the five the client computes in turn.
+priv fn algorithm_of(round: u64) -> aws.s3.ChecksumAlgorithm {
+    match round % 5 {
+        0 => aws.s3.ChecksumAlgorithm.CRC32,
+        1 => aws.s3.ChecksumAlgorithm.CRC32C,
+        2 => aws.s3.ChecksumAlgorithm.CRC64_NVME,
+        3 => aws.s3.ChecksumAlgorithm.SHA1,
+        _ => aws.s3.ChecksumAlgorithm.SHA256,
+    }
+}
+
+/// An object of `size` bytes put whole with a checksum and read back whole: S3 has to say it
+/// kept the checksum of the body, state it again with the object, and the bytes have to be
+/// the ones that were sent.
+priv fn object_trip(place: Place, task: u64, round: u64, what: str, size: u64, put_op: u64, get_op: u64, trip: u64) needs { aws.s3.S3, Meter, std.sys.Clock } fails { aws.Error } {
+    let key = key_of(task, what)
+    let body = bytes_of(seed_of(task, round) + size, size)
+    let algorithm = algorithm_of(round)
+    let name = algorithm.value.clone()
+    let want = aws.checksum.of(name, body) ?? ""
+    let sent = sha_of(body)
+    let at = std.sys.Clock.now()
+    let put = timed(put_op, at, try aws.s3.S3.put_object(aws.s3.PutObjectRequest {
+        bucket: place.bucket.clone(),
+        key: key.clone(),
+        body: .Some(aws.Blob.from_bytes(body)),
+        checksum_algorithm: .Some(algorithm),
+    }))?
+    let kept = stated(name, put.checksum_crc32, put.checksum_crc32c, put.checksum_crc64_nvme, put.checksum_sha1, put.checksum_sha256)
+    if kept != want {
+        fail wrong("`${key}` was put in round ${round} with the ${name} ${want}, and S3 says it kept `${kept}`")
+    }
+    let at = std.sys.Clock.now()
+    let got = timed(get_op, at, try aws.s3.S3.get_object(aws.s3.GetObjectRequest { bucket: place.bucket.clone(), key: key.clone(), checksum_mode: .Some(aws.s3.ChecksumMode.ENABLED) }))?
+    let told = stated(name, got.checksum_crc32, got.checksum_crc32c, got.checksum_crc64_nvme, got.checksum_sha1, got.checksum_sha256)
+    let bytes = (got.body ?? aws.Blob.from_text("")).bytes
+    let read = sha_of(bytes)
+    if bytes.len() != size || read != sent {
+        fail wrong("`${key}` was put in round ${round} as ${size} bytes with the SHA-256 ${sent} and read as ${bytes.len()} bytes with ${read}")
+    }
+    if told != want {
+        fail wrong("`${key}` has the ${name} ${want}, and S3 states `${told}` with it, so nothing held the bytes against it on the way")
+    }
+    Meter.verified(trip)
+}
+
+/// The upload of `streamed_trip`: the body in pieces, with a CRC64NVME behind it.
+priv fn write_streamed(place: Place, key: str, body: [u8]) -> aws.s3.PutObjectOutput needs { aws.s3.S3, aws.Call } fails { aws.Error } {
+    let upload = aws.s3.S3.put_object_upload(
+        aws.s3.PutObjectRequest { bucket: place.bucket.clone(), key: key.clone(), checksum_algorithm: .Some(aws.s3.ChecksumAlgorithm.CRC64_NVME) },
+        aws.BodyOptions { length: .Some(body.len()) },
+    )?
+    defer upload.close()
+    let at: u64 = 0
+    while at < body.len() {
+        let end = if at + PIECE > body.len() { body.len() } else { at + PIECE }
+        upload.write(body[at..end])?
+        at = end
+    }
+    upload.finish()?
+}
+
+/// The download of `streamed_trip`: the SHA-256 and the length of what arrived, and the
+/// CRC64NVME the answer stated. The client holds the bytes against that checksum itself, and
+/// says so at the end of the body: a body that was not read to its end proves nothing.
+priv fn read_streamed(place: Place, key: str) -> (str, u64, str) needs { aws.s3.S3, aws.Call } fails { aws.Error } {
+    let object = aws.s3.S3.get_object_stream(aws.s3.GetObjectRequest { bucket: place.bucket.clone(), key: key.clone() })?
+    defer object.close()
+    let told = (object.output.checksum_crc64_nvme ?? "").clone()
+    let sum = std.crypto.Sha256.new()
+    let size: u64 = 0
+    while object.next()? is .Some(piece) {
+        sum.update(piece)
+        size += piece.len()
+    }
+    (std.enc.hex_32(sum.finish()), size, told)
+}
+
+/// An object of `STREAMED_SIZE` written as it comes and read as it arrives.
+priv fn streamed_trip(place: Place, task: u64, round: u64) needs { aws.s3.S3, aws.Call, Meter, std.sys.Clock } fails { aws.Error } {
+    let key = key_of(task, "streamed")
+    let body = bytes_of(seed_of(task, round) + 5, STREAMED_SIZE)
+    let want = aws.checksum.of("CRC64NVME", body) ?? ""
+    let sent = sha_of(body)
+    let at = std.sys.Clock.now()
+    let put = timed(S3_PUT_STREAMED, at, try write_streamed(place, key, body))?
+    let kept = put.checksum_crc64_nvme ?? ""
+    if kept != want {
+        fail wrong("`${key}` was written in round ${round} with the CRC64NVME ${want} behind it, and S3 says it kept `${kept}`")
+    }
+    let at = std.sys.Clock.now()
+    let (read, size, told) = timed(S3_GET_STREAMED, at, try read_streamed(place, key))?
+    if size != STREAMED_SIZE || read != sent {
+        fail wrong("`${key}` was written in round ${round} as ${STREAMED_SIZE} bytes with the SHA-256 ${sent} and read as ${size} bytes with ${read}")
+    }
+    if told != want {
+        fail wrong("`${key}` has the CRC64NVME ${want}, and S3 states `${told}` with it, so nothing held the bytes against it on the way")
+    }
+    Meter.verified(TRIP_STREAMED)
+}
+
+/// The objects of `task`, listed in pages of `PAGE_KEYS`: its four, with their sizes, and no
+/// other task's.
+priv fn list_trip(place: Place, task: u64) needs { aws.s3.S3, Meter, std.sys.Clock } fails { aws.Error } {
+    let found: Vec<str> = []
+    let count: u64 = 0
+    let pages = aws.Pages.new(aws.s3.ListObjectsV2Request { bucket: place.bucket.clone(), prefix: .Some(key_of(task, "")), max_keys: .Some(PAGE_KEYS) })
+    loop {
+        let at = std.sys.Clock.now()
+        let .Some(page) = timed(S3_LIST, at, try aws.s3.pages.list_objects_v2(mut pages))? else { break }
+        count += 1
+        for object in page.contents ?? [] {
+            found.push("${object.key ?? "?"} ${object.size ?? -1}")
+        }
+        // The call after the last page asks the service nothing.
+        if pages.done { break }
+    }
+    found.sort()
+    let wanted: Vec<str> = [
+        "${key_of(task, "empty")} 0",
+        "${key_of(task, "large")} ${MIB}",
+        "${key_of(task, "small")} ${KIB}",
+        "${key_of(task, "streamed")} ${STREAMED_SIZE}",
+    ]
+    let has = std.text.join(found, ", ")
+    let want = std.text.join(wanted, ", ")
+    if has != want {
+        fail wrong("the listing of task ${task} is [${has}], and its objects are [${want}]")
+    }
+    if count != 2 {
+        fail wrong("the four objects of task ${task} came in ${count} pages, with ${PAGE_KEYS} keys to a page at most")
+    }
+    Meter.verified(TRIP_LIST)
+}
+
+// ---- A task -----------------------------------------------------------------------------------
+
+/// One round trip: which one follows from the task and the round, so that at any moment the
+/// tasks are spread over all of them. Of sixteen rounds five are a message, five an item, one
+/// an empty object, two a small one, one a large one, one a streamed one and one a listing.
+priv fn trip(place: Place, task: u64, round: u64) needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, aws.Call, Meter, std.sys.Clock } fails { aws.Error } {
+    match (task * 5 + round) % 16 {
+        0 | 3 | 6 | 9 | 12 => sqs_trip(place, task, round)?,
+        1 | 4 | 7 | 10 | 13 => ddb_trip(place, task, round)?,
+        2 => object_trip(place, task, round, "empty", 0, S3_PUT_EMPTY, S3_GET_EMPTY, TRIP_EMPTY)?,
+        5 | 11 => object_trip(place, task, round, "small", KIB, S3_PUT_SMALL, S3_GET_SMALL, TRIP_SMALL)?,
+        8 => object_trip(place, task, round, "large", MIB, S3_PUT_LARGE, S3_GET_LARGE, TRIP_LARGE)?,
+        14 => streamed_trip(place, task, round)?,
+        _ => list_trip(place, task)?,
+    }
+}
+
+/// The four objects of `task`, which its listings count on.
+priv fn fill(place: Place, task: u64) needs { aws.s3.S3, aws.Call, Meter, std.sys.Clock } fails { aws.Error } {
+    object_trip(place, task, 0, "empty", 0, S3_PUT_EMPTY, S3_GET_EMPTY, TRIP_EMPTY)?
+    object_trip(place, task, 0, "small", KIB, S3_PUT_SMALL, S3_GET_SMALL, TRIP_SMALL)?
+    object_trip(place, task, 0, "large", MIB, S3_PUT_LARGE, S3_GET_LARGE, TRIP_LARGE)?
+    streamed_trip(place, task, 0)?
+}
+
+/// Round trips from round `from` on, until the clock says `until`. A round trip that fails is counted where it
+/// failed, and the task goes on: the run says everything that fails, not the first of it.
+priv fn steady_task(place: Place, task: u64, from: u64, until: u64) needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, aws.Call, Meter, std.sys.Clock } {
+    let round = from
+    while std.sys.Clock.now() < until {
+        ended(try trip(place, task, round))
+        round += 1
+    }
+}
+
+// ---- Calls that have to be refused ------------------------------------------------------------
+
+/// Counts the failure of a call that had to be refused: as the refusal that was meant, when
+/// `is_meant`, and as a failure otherwise.
+priv fn refusal(op: u64, at: u64, e: aws.Error, is_meant: bool) needs { Meter, std.sys.Clock } {
+    if is_meant {
+        Meter.refused(op, "${e.code} (HTTP ${e.status})", std.sys.Clock.now() - at)
+    } else {
+        Meter.failed(op, e.describe(), "${e.kind.name()} ${e.code}")
+    }
+}
+
+/// A call that went through and had to be refused. It was a call all the same, and is counted.
+priv fn went_through(op: u64) needs { Meter } {
+    Meter.failed(op, "the call was answered, and it had to be refused", "answered")
+}
+
+/// One call that has to be refused, of six kinds: an error with a body in each of the three
+/// protocols, one with no body at all (`HeadObject`), and one on the connections of the
+/// answers that are read as they arrive.
+priv fn refused_call(place: Place, task: u64, round: u64) needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, aws.Call, Meter, std.sys.Clock } {
+    let nobody = "${NAME}-nobody-made-this-${task}"
+    let at = std.sys.Clock.now()
+    match (task + round) % 6 {
+        0 => match try aws.sqs.Sqs.get_queue_url(aws.sqs.GetQueueUrlRequest { queue_name: nobody.clone() }) {
+            .Ok(_) => went_through(NO_QUEUE_URL),
+            .Err(e) => refusal(NO_QUEUE_URL, at, e, e.is(aws.sqs.error.QUEUE_DOES_NOT_EXIST)),
+        },
+        1 => match try aws.sqs.Sqs.send_message(aws.sqs.SendMessageRequest { queue_url: "${place.idle}-nobody-made-this", message_body: "to nobody" }) {
+            .Ok(_) => went_through(NO_QUEUE_SEND),
+            .Err(e) => refusal(NO_QUEUE_SEND, at, e, e.is(aws.sqs.error.QUEUE_DOES_NOT_EXIST)),
+        },
+        2 => match try aws.s3.S3.get_object(aws.s3.GetObjectRequest { bucket: place.bucket.clone(), key: key_of(task, "nobody-put-this") }) {
+            .Ok(_) => went_through(NO_KEY_GET),
+            .Err(e) => refusal(NO_KEY_GET, at, e, e.is(aws.s3.error.NO_SUCH_KEY) && e.status == 404),
+        },
+        3 => match try aws.s3.S3.head_object(aws.s3.HeadObjectRequest { bucket: place.bucket.clone(), key: key_of(task, "nobody-put-this") }) {
+            .Ok(_) => went_through(NO_KEY_HEAD),
+            // The answer to a HEAD has no body, so no code but the status.
+            .Err(e) => refusal(NO_KEY_HEAD, at, e, e.kind == .Service && e.status == 404),
+        },
+        4 => {
+            let opened = try aws.s3.S3.get_object_stream(aws.s3.GetObjectRequest { bucket: place.bucket.clone(), key: key_of(task, "nobody-put-this") })
+            match opened {
+                .Ok(object) => {
+                    object.close()
+                    went_through(NO_KEY_STREAM)
+                },
+                .Err(e) => refusal(NO_KEY_STREAM, at, e, e.is(aws.s3.error.NO_SUCH_KEY) && e.status == 404),
+            }
+        },
+        _ => {
+            let key: Map<str, aws.dynamodb.AttributeValue> = Map.new()
+            let _ = key.insert("pk", aws.dynamodb.AttributeValue.S("nothing"))
+            match try aws.dynamodb.DynamoDb.get_item(aws.dynamodb.GetItemInput { table_name: nobody.clone(), key }) {
+                .Ok(_) => went_through(NO_TABLE_GET),
+                .Err(e) => refusal(NO_TABLE_GET, at, e, e.is(aws.dynamodb.error.RESOURCE_NOT_FOUND_EXCEPTION)),
+            }
+        },
+    }
+}
+
+/// A call that has to be refused, then two round trips, until the clock says `until`.
+priv fn refusals_task(place: Place, task: u64, until: u64) needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, aws.Call, Meter, std.sys.Clock } {
+    let round: u64 = 1_000_000
+    while std.sys.Clock.now() < until {
+        refused_call(place, task, round)
+        ended(try trip(place, task, round))
+        ended(try trip(place, task, round + 1))
+        round += 2
+    }
+}
+
+// ---- Calls that are cut off -------------------------------------------------------------------
+
+/// Counts how a call of `op` ended that may have been cut off: answered, cut off (a
+/// `Transport` error `Cancelled`, which no retry layer sends again), or failed.
+priv fn cut_or<T>(op: u64, at: u64, move result: Result<T, aws.Error>) -> Option<T> needs { Meter, std.sys.Clock } {
+    match result {
+        .Ok(answer) => {
+            Meter.took(op, std.sys.Clock.now() - at)
+            .Some(answer)
+        },
+        .Err(e) => {
+            if e.kind == .Transport && e.code == "Cancelled" && !e.retryable {
+                Meter.cancelled(op)
+            } else {
+                Meter.failed(op, e.describe(), "${e.kind.name()} ${e.code}")
+            }
+            .None
+        },
+    }
+}
+
+/// The body of an object, read as it arrives until it ends or the read fails.
+priv fn drain(place: Place, key: str) -> u64 needs { aws.s3.S3, aws.Call } fails { aws.Error } {
+    let object = aws.s3.S3.get_object_stream(aws.s3.GetObjectRequest { bucket: place.bucket.clone(), key: key.clone() })?
+    defer object.close()
+    let size: u64 = 0
+    while object.next()? is .Some(piece) {
+        size += piece.len()
+    }
+    size
+}
+
+/// Calls of one kind, one after the other, until the scope of the task is cancelled: a
+/// `ReceiveMessage` that waits twenty seconds on a queue nobody sends to, which is cut off
+/// while it waits for its answer or for a connection; an object of 1 MiB put and read, which
+/// is cut off anywhere, in the middle of a body included; and an object of 2 MiB read as it
+/// arrives. An object that was being put when it was cut off is left as S3 has it: the
+/// round trips put theirs anew before they read.
+priv fn victim(place: Place, task: u64, kind: u64) needs { aws.sqs.Sqs, aws.s3.S3, aws.Call, Meter, std.sys.Clock } {
+    let round: u64 = 2_000_000
+    while !std.tasks.scope_cancelled() {
+        let at = std.sys.Clock.now()
+        match kind % 3 {
+            0 => {
+                let _ = cut_or(CUT_RECEIVE, at, try aws.sqs.Sqs.receive_message(aws.sqs.ReceiveMessageRequest { queue_url: place.idle.clone(), wait_time_seconds: .Some(20) }))
+            },
+            1 => {
+                let body = bytes_of(seed_of(task, round), MIB)
+                let key = key_of(task, "large")
+                let put = cut_or(CUT_PUT, at, try aws.s3.S3.put_object(aws.s3.PutObjectRequest { bucket: place.bucket.clone(), key: key.clone(), body: .Some(aws.Blob.from_bytes(body)) }))
+                if put is .Some(_) && !std.tasks.scope_cancelled() {
+                    let at = std.sys.Clock.now()
+                    let _ = cut_or(CUT_GET, at, try aws.s3.S3.get_object(aws.s3.GetObjectRequest { bucket: place.bucket.clone(), key }))
+                }
+            },
+            _ => {
+                let _ = cut_or(CUT_STREAM, at, try drain(place, key_of(task, "streamed")))
+            },
+        }
+        round += 1
+    }
+}
+
+// ---- Memory and descriptors -------------------------------------------------------------------
+
+/// One reading of the process.
+@derive(Copy)
+priv struct Reading {
+    /// Seconds since the run began.
+    at_s: u64 = 0
+    /// Resident memory, in KiB: `VmRSS` of `/proc/self/status`.
+    rss_kib: u64 = 0
+    /// Open descriptors: the entries of `/proc/self/fd`, less the one that lists them.
+    fds: u64 = 0
+    /// Calls made so far.
+    calls: u64 = 0
+}
+
+/// The number at the start of `text`.
+priv fn leading_number(text: str) -> u64 {
+    let n: u64 = 0
+    for b in std.bytes.of_str(std.text.trim(text)) {
+        if b < '0' || b > '9' { break }
+        n = n * 10 + (b - '0').to_u64()
+    }
+    n
+}
+
+/// The resident memory of this process in KiB, or nothing where `/proc` does not say.
+priv fn resident_kib() -> Option<u64> needs { std.sys.Fs } {
+    let .Some(bytes) = (try std.sys.Fs.read("/proc/self/status")).ok() else { return .None }
+    let status = std.text.from_utf8_lossy(bytes)
+    for line in std.text.lines(status) {
+        if line.starts_with("VmRSS:") { return .Some(leading_number(line[6..])) }
+    }
+    .None
+}
+
+/// The open descriptors of this process, or nothing where `/proc` does not say.
+priv fn descriptors() -> Option<u64> needs { std.sys.Fs } {
+    let .Some(entries) = (try std.sys.Fs.list("/proc/self/fd")).ok() else { return .None }
+    // One of them is the descriptor this listing reads the directory through.
+    if entries.is_empty() { .None } else { .Some(entries.len() - 1) }
+}
+
+priv fn read_process(began: u64) -> Option<Reading> needs { Meter, std.sys.Fs, std.sys.Clock } {
+    let .Some(rss_kib) = resident_kib() else { return .None }
+    let .Some(fds) = descriptors() else { return .None }
+    .Some(Reading { at_s: (std.sys.Clock.now() - began) / 1_000_000_000, rss_kib, fds, calls: Meter.calls() })
+}
+
+priv fn say_reading(what: str, r: Reading) needs { std.sys.Stdio } {
+    examples.say("== process at ${r.at_s} s (${what}): ${r.rss_kib} KiB resident, ${r.fds} descriptors, ${r.calls} calls so far")
+}
+
+/// How the run is set.
+priv struct Settings {
+    tasks: u64 = 64
+    seconds: u64 = 120
+    refusal_seconds: u64 = 20
+    cancel_rounds: u64 = 6
+    settle_seconds: u64 = 20
+    margin_mib: u64 = MEMORY_MARGIN_MIB
+    max_connections: u64 = 16
+}
+
+priv fn number(name: str, otherwise: u64) -> u64 needs { std.sys.Env } fails { aws.Error } {
+    let .Some(text) = std.sys.Env.var_non_empty(name) else { return otherwise }
+    let .Some(n) = (try std.num.parse_u64(std.text.trim(text))).ok() else {
+        fail aws.Error { kind: .Config, code: "Usage", message: "${name} is `${text}`, and has to be a whole number" }
+    }
+    n
+}
+
+priv fn settings(options: aws.crt.Options) -> Settings needs { std.sys.Env } fails { aws.Error } {
+    let s = Settings {
+        tasks: number("BLOOD_AWS_LOAD_TASKS", 64)?,
+        seconds: number("BLOOD_AWS_LOAD_SECONDS", 120)?,
+        refusal_seconds: number("BLOOD_AWS_LOAD_REFUSAL_SECONDS", 20)?,
+        cancel_rounds: number("BLOOD_AWS_LOAD_CANCEL_ROUNDS", 6)?,
+        settle_seconds: number("BLOOD_AWS_LOAD_SETTLE_SECONDS", 20)?,
+        margin_mib: number("BLOOD_AWS_LOAD_MEMORY_MARGIN_MIB", MEMORY_MARGIN_MIB)?,
+        max_connections: options.max_connections.to_u64(),
+    }
+    // A task that waits for an answer is a parked thread, and Blood 0.0.23 parks 254 at most.
+    if s.tasks < 2 || s.tasks > 200 {
+        fail aws.Error { kind: .Config, code: "Usage", message: "BLOOD_AWS_LOAD_TASKS is ${s.tasks}, and has to be between 2 and 200" }
+    }
+    s
+}
+
+/// The most descriptors the process may hold while its tasks are at work. A task that waits
+/// for an answer holds three (the one it is woken on, and a poller with its wake-up), each
+/// pool as many sockets as it has connections, the two of them together twice
+/// `max_connections`; 64 more are for what the runtime, the CRT's event loops and the
+/// standard streams hold, and for sockets that are closing. A descriptor lost with every
+/// call, or with one call in a hundred, is past this within seconds.
+priv fn ceiling(s: Settings) -> u64 {
+    4 * s.tasks + 2 * s.max_connections + 64
+}
+
+/// The most descriptors the process may hold when no call is under way: what it held before
+/// the first task started, and the connections two full pools keep, with eight to spare.
+priv fn at_rest(s: Settings, first: Reading) -> u64 {
+    first.fds + 2 * s.max_connections + 8
+}
+
+priv fn no_faults() -> std.sync.Mutex<Vec<str>> {
+    std.sync.Mutex.new([])
+}
+
+/// Why the run fails, one line for each fault, from all its tasks.
+pub shareable service Watching {
+    fn fault(line: str)
+    fn faults() -> Vec<str>
+}
+
+pub layer Watching.Kept: Watching needs { std.sys.Stdio } {
+    let lines: std.sync.Mutex<Vec<str>> = no_faults()
+
+    fn fault(line: str) {
+        std.sys.Stdio.eprintln("== FAULT: ${line}")
+        lines.with { mut all => all.push(line.clone()) }
+    }
+
+    fn faults() -> Vec<str> {
+        lines.with { mut all => all.clone() }
+    }
+}
+
+/// Reads the process every ten seconds until `over` is set, and says each reading. A reading
+/// above `most` descriptors is a fault of the run.
+priv fn watch(began: u64, most: u64, over: std.sync.Atomic<u64>) needs { Meter, Watching, std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let next = began + 10_000_000_000
+    let told = false
+    while over.load(std.sync.Ordering.SeqCst) == 0 {
+        std.sys.Clock.sleep(std.time.millis(200))
+        if std.sys.Clock.now() < next { continue }
+        next += 10_000_000_000
+        let .Some(r) = read_process(began) else { continue }
+        say_reading("at work", r)
+        if r.fds > most && !told {
+            told = true
+            Watching.fault("${r.fds} descriptors are open ${r.at_s} s into the run, and the tasks and the pools account for ${most} at most")
+        }
+    }
+}
+
+/// The process once nothing is under way: read up to twenty times, half a second apart, until
+/// it holds no more than `most` descriptors. A connection that was given up is closed on a
+/// thread of the CRT, a moment after the call that gave it up has returned. The allocator is
+/// asked to hand back what is free before each reading (`std.mem.trim_heap`), so the memory of
+/// such a reading is what the process holds on to, and not what its busiest moment left it.
+priv fn rested(began: u64, most: u64, what: str) -> Option<Reading> needs { Meter, Watching, std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let last: Option<Reading> = .None
+    for _ in 0..20 {
+        // What was freed goes back to the system before it is measured: what stays is in use.
+        let _ = std.mem.trim_heap()
+        let .Some(r) = read_process(began) else { return .None }
+        last = .Some(r)
+        if r.fds <= most { break }
+        std.sys.Clock.sleep(std.time.millis(500))
+    }
+    let .Some(r) = last else { return .None }
+    say_reading(what, r)
+    if r.fds > most {
+        Watching.fault("${r.fds} descriptors are still open ${what}, ten seconds after the last call, and a pool at rest accounts for ${most} at most")
+    }
+    .Some(r)
+}
+
+// ---- The report -------------------------------------------------------------------------------
+
+priv fn padded(text: str, width: u64) -> str {
+    let out = text.clone()
+    while out.len() < width {
+        out.push(" ")
+    }
+    out
+}
+
+priv fn right(text: str, width: u64) -> str {
+    let out = ""
+    while out.len() + text.len() < width {
+        out.push(" ")
+    }
+    out.push(text)
+    out
+}
+
+/// Microseconds as milliseconds with one decimal.
+priv fn ms(us: u64) -> str {
+    "${us / 1000}.${us % 1000 / 100}"
+}
+
+/// The latency below which `share` of 1000 calls of `op` stayed: the upper edge of its bucket.
+priv fn percentile(op: OpStats, share: u64) -> u64 {
+    let total: u64 = 0
+    for n in op.buckets { total += n }
+    if total == 0 { return 0 }
+    let rank = (total * share + 999) / 1000
+    let seen: u64 = 0
+    for at in 0..BUCKETS {
+        seen += op.buckets[at]
+        if seen >= rank {
+            let edge = edge_of(at)
+            return if edge > op.max_us { op.max_us } else { edge }
+        }
+    }
+    op.max_us
+}
+
+/// What one part of the run counted, and whether it adds up.
+priv struct Sums {
+    calls: u64 = 0
+    ok: u64 = 0
+    refused: u64 = 0
+    cancelled: u64 = 0
+    failed: u64 = 0
+    mismatches: u64 = 0
+    stopped: u64 = 0
+}
+
+/// Says what `stats` counted in `took_ns`, and names as faults what the run fails for.
+priv fn report(part: str, stats: Stats, took_ns: u64) -> Sums needs { Watching, std.sys.Stdio } {
+    let sums = Sums { calls: stats.calls, mismatches: stats.mismatches, stopped: stats.stopped }
+    examples.say("")
+    examples.say("== ${part}: ${took_ns / 1_000_000_000}.${took_ns % 1_000_000_000 / 100_000_000} s")
+    examples.say("   ${padded("operation", 44)}${right("calls", 9)}${right("refused", 9)}${right("cut off", 9)}${right("failed", 8)}${right("p50 ms", 10)}${right("p99 ms", 10)}${right("max ms", 10)}")
+    for op in 0..OPS {
+        let o = stats.ops[op]
+        let all = o.ok + o.refused + o.cancelled + o.failed
+        if all == 0 { continue }
+        sums.ok += o.ok
+        sums.refused += o.refused
+        sums.cancelled += o.cancelled
+        sums.failed += o.failed
+        examples.say("   ${padded(op_name(op), 44)}${right("${all}", 9)}${right("${o.refused}", 9)}${right("${o.cancelled}", 9)}${right("${o.failed}", 8)}${right(ms(percentile(o, 500)), 10)}${right(ms(percentile(o, 990)), 10)}${right(ms(o.max_us), 10)}")
+    }
+    let counted = sums.ok + sums.refused + sums.cancelled + sums.failed
+    let tenths = if took_ns == 0 { 0 } else { stats.calls * 10_000_000_000 / took_ns }
+    examples.say("   calls: ${stats.calls}, ${tenths / 10}.${tenths % 10} a second; requests sent: ${stats.tries}, of which ${if stats.tries > stats.calls { stats.tries - stats.calls } else { 0 }} were sent again by the retry layer")
+    examples.say("   answered as they should be: ${sums.ok}; refused as they were meant to be: ${sums.refused}; cut off: ${sums.cancelled}; failed: ${sums.failed}; answers that were not what was sent: ${sums.mismatches}")
+    for trip in 0..TRIPS {
+        if stats.trips[trip] > 0 { examples.say("   ${right("${stats.trips[trip]}", 9)} times ${trip_name(trip)}, each held against what was sent") }
+    }
+    for (what, n) in stats.refusals.entries() {
+        examples.say("   refused as meant, ${n} times: ${what}")
+    }
+    for (what, n) in stats.failures.entries() {
+        examples.say("   FAILED ${n} times: ${what}")
+    }
+    if sums.stopped > 0 { examples.say("   round trips that stopped before their end: ${sums.stopped}") }
+    if sums.failed > 0 { Watching.fault("${part}: ${sums.failed} calls failed that were not meant to") }
+    if sums.mismatches > 0 { Watching.fault("${part}: ${sums.mismatches} answers were not what was sent") }
+    // A round trip stops early for a call that failed or an answer that was wrong, and for
+    // nothing else.
+    if sums.stopped > sums.failed + sums.mismatches {
+        Watching.fault("${part}: ${sums.stopped} round trips stopped before their end, and only ${sums.failed} failed calls and ${sums.mismatches} wrong answers account for it")
+    }
+    // Every call the client stack saw is one a task accounted for, and the other way round. A
+    // call that is counted twice, or one that never came back to the task that made it, shows
+    // here.
+    if counted != stats.calls {
+        Watching.fault("${part}: the client stack saw ${stats.calls} calls, and the tasks account for ${counted}")
+    }
+    // A call is sent once at least. Fewer requests than calls are calls that were cut off
+    // before they were sent, and nothing else.
+    if stats.tries + sums.cancelled < stats.calls {
+        Watching.fault("${part}: ${stats.calls} calls were made and only ${stats.tries} requests went out, with ${sums.cancelled} calls cut off")
+    }
+    sums
+}
+
+// ---- The parts of the run ---------------------------------------------------------------------
+
+/// Makes the queues, the table and the bucket. What was made before it failed is in `place`
+/// all the same, for `clean` to delete.
+priv fn setup(s: Settings, mut place: Place) needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, Meter, std.tasks.Tasks, std.sys.Clock } fails { aws.Error } {
+    let at = std.sys.Clock.now()
+    let _ = timed(S3_CREATE, at, try aws.s3.S3.create_bucket(aws.s3.CreateBucketRequest { bucket: place.bucket.clone() }))?
+    let at = std.sys.Clock.now()
+    let _ = timed(DDB_CREATE, at, try aws.dynamodb.DynamoDb.create_table(aws.dynamodb.CreateTableInput {
+        table_name: place.table.clone(),
+        attribute_definitions: .Some([
+            aws.dynamodb.AttributeDefinition { attribute_name: "pk", attribute_type: aws.dynamodb.ScalarAttributeType.S },
+        ]),
+        key_schema: .Some([aws.dynamodb.KeySchemaElement { attribute_name: "pk", key_type: aws.dynamodb.KeyType.HASH }]),
+        billing_mode: .Some(aws.dynamodb.BillingMode.PAY_PER_REQUEST),
+    }))?
+    // The queues at once: the first calls of the run already share the pool.
+    let made = std.tasks.for_n_bounded(s.tasks + 1, s.tasks + 1, |i: u64| -> Result<str, aws.Error> {
+        try {
+            let name = if i == s.tasks { "${NAME}-idle" } else { queue_name(i) }
+            let at = std.sys.Clock.now()
+            let created = timed(SQS_CREATE, at, try aws.sqs.Sqs.create_queue(aws.sqs.CreateQueueRequest { queue_name: name }))?
+            (created.queue_url ?? "").clone()
+        }
+    })
+    let first: Option<aws.Error> = .None
+    for i in 0..made.len() {
+        match made[i] {
+            .Ok(queue_url) => {
+                if i == s.tasks { place.idle = queue_url.clone() } else { place.queues.push(queue_url.clone()) }
+            },
+            .Err(e) => {
+                if first is .None { first = .Some(e.clone()) }
+            },
+        }
+    }
+    if first is .Some(e) { fail e }
+    // A table takes a moment to be made: half a second between two looks, for a minute.
+    loop (tries: u32 = 0) {
+        let at = std.sys.Clock.now()
+        let described = timed(DDB_DESCRIBE, at, try aws.dynamodb.DynamoDb.describe_table(aws.dynamodb.DescribeTableInput { table_name: place.table.clone() }))?
+        let status = (described.table ?? aws.dynamodb.TableDescription {}).table_status ?? aws.dynamodb.TableStatus.CREATING
+        if status == aws.dynamodb.TableStatus.ACTIVE { break }
+        if tries >= 120 {
+            fail aws.Error { kind: .Service, code: "TableNotActive", message: "${place.table} is still ${status.value}" }
+        }
+        std.sys.Clock.sleep(std.time.millis(500))
+        continue(tries + 1)
+    }
+}
+
+/// Deletes everything `setup` and the tasks made: every object of the bucket and the bucket,
+/// the table, the queues. Each is tried whatever became of the others, and the first failure
+/// is the one that is failed with.
+priv fn clean(place: Place, made_bucket: bool, made_table: bool) needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, Meter, std.tasks.Tasks, std.sys.Clock } fails { aws.Error } {
+    let first: Option<aws.Error> = .None
+    if made_bucket {
+        let emptied: Result<(), aws.Error> = try {
+            let keys: Vec<str> = []
+            let pages = aws.Pages.new(aws.s3.ListObjectsV2Request { bucket: place.bucket.clone() })
+            loop {
+                let at = std.sys.Clock.now()
+                let .Some(page) = timed(S3_LIST, at, try aws.s3.pages.list_objects_v2(mut pages))? else { break }
+                for object in page.contents ?? [] {
+                    if object.key is .Some(key) { keys.push(key.clone()) }
+                }
+                if pages.done { break }
+            }
+            let deleted = std.tasks.for_n_bounded(keys.len(), 32, |i: u64| -> Result<(), aws.Error> {
+                try {
+                    let at = std.sys.Clock.now()
+                    let _ = timed(S3_DELETE, at, try aws.s3.S3.delete_object(aws.s3.DeleteObjectRequest { bucket: place.bucket.clone(), key: keys[i].clone() }))?
+                }
+            })
+            for outcome in deleted {
+                if outcome is .Err(e) { fail e.clone() }
+            }
+            let at = std.sys.Clock.now()
+            let _ = timed(S3_DELETE_BUCKET, at, try aws.s3.S3.delete_bucket(aws.s3.DeleteBucketRequest { bucket: place.bucket.clone() }))?
+        }
+        if emptied is .Err(e) && first is .None { first = .Some(e.clone()) }
+    }
+    if made_table {
+        let at = std.sys.Clock.now()
+        let gone = try timed(DDB_DELETE_TABLE, at, try aws.dynamodb.DynamoDb.delete_table(aws.dynamodb.DeleteTableInput { table_name: place.table.clone() }))
+        if gone is .Err(e) && first is .None { first = .Some(e.clone()) }
+    }
+    let queues = place.queues.clone()
+    if !place.idle.is_empty() { queues.push(place.idle.clone()) }
+    let gone = std.tasks.for_n_bounded(queues.len(), 32, |i: u64| -> Result<(), aws.Error> {
+        try {
+            let at = std.sys.Clock.now()
+            timed(SQS_DELETE_QUEUE, at, try aws.sqs.Sqs.delete_queue(aws.sqs.DeleteQueueRequest { queue_url: queues[i].clone() }))?
+        }
+    })
+    for outcome in gone {
+        if outcome is .Err(e) && first is .None { first = .Some(e.clone()) }
+    }
+    if first is .Some(e) { fail e }
+}
+
+/// One task that is cancelled by its handle, not by a timeout around it.
+priv fn cancel_one(place: Place, round: u64) needs { aws.sqs.Sqs, aws.s3.S3, aws.Call, Meter, std.tasks.Tasks, std.sys.Clock } {
+    scope {
+        let one: std.tasks.Task<(), std.tasks.NoError> = fork {
+            victim(place, 0, round)
+        }
+        std.sys.Clock.sleep(std.time.millis(CUT_MS))
+        std.tasks.Task.cancel(move one)
+    }
+}
+
+/// Half the tasks are cut off after `CUT_MS`, while the other half make three round trips each
+/// that nothing cuts off.
+priv fn cut_half(s: Settings, place: Place, round: u64) needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, aws.Call, Meter, std.tasks.Tasks, std.sys.Clock } {
+    let victims = s.tasks / 2
+    let others = s.tasks - victims
+    // A task that is forked takes what it names: each side gets a copy of its own.
+    let theirs = place.clone()
+    scope {
+        let bystanders: std.tasks.Task<(), std.tasks.NoError> = fork {
+            let _ = std.tasks.for_n_bounded(others, others, |i: u64| -> u64 {
+                for n in 0..3 {
+                    ended(try trip(theirs, victims + i, 3_000_000 + round * 100 + n))
+                }
+                0
+            })
+        }
+        // The timeout cancels the scope of the block, and with it every task `for_n_bounded`
+        // runs in it: each ends the call it is in, and looks before it makes another.
+        let _ = try {
+            with_timeout(std.time.millis(CUT_MS)) {
+                let _ = std.tasks.for_n_bounded(victims, victims, |i: u64| -> u64 {
+                    victim(place, i, i + round)
+                    0
+                })
+            }
+            false
+        } catch {
+            std.tasks.Timeout {} => true,
+        }
+        let _ = std.tasks.Task.join(move bystanders)
+    }
+}
+
+/// Every task makes one round trip, all at once. Returns how long that took, in milliseconds.
+priv fn all_at_once(s: Settings, place: Place, round: u64) -> u64 needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, aws.Call, Meter, std.tasks.Tasks, std.sys.Clock } {
+    let at = std.sys.Clock.now()
+    let _ = std.tasks.for_n_bounded(s.tasks, s.tasks, |i: u64| -> u64 {
+        ended(try trip(place, i, 4_000_000 + round * 16 + i % 16))
+        0
+    })
+    (std.sys.Clock.now() - at) / 1_000_000
+}
+
+/// The third part, one round: half the tasks are cut off beside the other half; then one task
+/// alone is cancelled by its handle; then all of them make a round trip at once, on the pools
+/// the cut-off calls were in. A pool that lost a connection for each of them, or kept one that
+/// is broken, would fail or stall there. Returns how long that last step took, in milliseconds.
+priv fn cancel_round(s: Settings, place: Place, round: u64) -> u64 needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, aws.Call, Meter, std.tasks.Tasks, std.sys.Clock } {
+    cut_half(s, place, round)
+    cancel_one(place, round)
+    all_at_once(s, place, round)
+}
+
+/// Holds the memory of `end` against that of `base`: two readings at rest, the first taken
+/// `settle_seconds` into the steady part.
+priv fn judge_memory(s: Settings, base: Reading, end: Reading, what: str) needs { Watching, std.sys.Stdio } {
+    let calls = if end.calls > base.calls { end.calls - base.calls } else { 0 }
+    let margin_kib = s.margin_mib * 1024
+    let grew = if end.rss_kib > base.rss_kib { end.rss_kib - base.rss_kib } else { 0 }
+    let shrank = if base.rss_kib > end.rss_kib { base.rss_kib - end.rss_kib } else { 0 }
+    let change = if grew > 0 { "${grew} KiB more" } else { "${shrank} KiB less" }
+    let visible = if calls == 0 { "no call was made in between" } else { "a leak of ${margin_kib * 1024 / calls} bytes a call or more would have shown" }
+    examples.say("== memory ${what}: ${end.rss_kib} KiB resident at rest, ${change} than at rest ${base.at_s} s into the run (${base.rss_kib} KiB), after ${calls} more calls; ${s.margin_mib} MiB more are allowed, so ${visible}")
+    if grew > margin_kib {
+        Watching.fault("the resident memory ${what} is ${grew} KiB above what it was ${base.at_s} s into the run, after ${calls} more calls, and ${margin_kib} KiB are allowed")
+    }
+}
+
+priv fn run(s: Settings, mut place: Place) needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, aws.Call, Meter, Watching, std.tasks.Tasks, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+    let began = std.sys.Clock.now()
+    setup(s, mut place)?
+    let stats = Meter.take()
+    let _ = report("set up: ${s.tasks} queues and one more, a table and a bucket", stats, std.sys.Clock.now() - began)
+
+    let first = read_process(began)
+    match first {
+        .Some(r) => say_reading("before the first task", r),
+        .None => examples.say("== this system does not say the memory and the descriptors of a process in /proc/self: neither is read, and nothing is concluded from them"),
+    }
+    let most_at_rest = if first is .Some(r) { at_rest(s, r) } else { 0 }
+    let over = std.sync.Atomic.new<u64>(0)
+    scope {
+        let watcher: std.tasks.Task<(), std.tasks.NoError> = fork { watch(began, ceiling(s), over) }
+
+        // 1. Steady, in two legs. Each task first puts the four objects its listings count on.
+        // After `settle_seconds` the tasks stop for a moment and the process is read at rest:
+        // by then every task has made every kind of round trip, the pools are full and the
+        // threads are there, so what the process holds from here on is what the calls leave.
+        let at = std.sys.Clock.now()
+        let settled = at + s.settle_seconds * 1_000_000_000
+        let _ = std.tasks.for_n_bounded(s.tasks, s.tasks, |i: u64| -> u64 {
+            ended(try fill(place, i))
+            steady_task(place, i, 1, settled)
+            0
+        })
+        let base: Option<Reading> = if first is .Some(_) { rested(began, most_at_rest, "after the first ${s.settle_seconds} s of the steady part") } else { .None }
+        let until = at + s.seconds * 1_000_000_000
+        let _ = std.tasks.for_n_bounded(s.tasks, s.tasks, |i: u64| -> u64 {
+            steady_task(place, i, 500_000, until)
+            0
+        })
+        let steady = report("steady: ${s.tasks} tasks, ${s.max_connections} connections to a pool", Meter.take(), std.sys.Clock.now() - at)
+        if steady.ok == 0 { Watching.fault("steady: no call was answered") }
+        if s.seconds < s.settle_seconds + 10 {
+            Watching.fault("the steady part ran ${s.seconds} s, and the memory at its end is held against the memory ${s.settle_seconds} s into it: it has to run ten seconds longer than that at least")
+        }
+        if base is .Some(b) {
+            if rested(began, most_at_rest, "after the steady part") is .Some(r) { judge_memory(s, b, r, "after the steady part") }
+        }
+
+        // 2. Refusals.
+        let at = std.sys.Clock.now()
+        let until = at + s.refusal_seconds * 1_000_000_000
+        let _ = std.tasks.for_n_bounded(s.tasks, s.tasks, |i: u64| -> u64 {
+            refusals_task(place, i, until)
+            0
+        })
+        let refusals = report("refusals between round trips: ${s.tasks} tasks", Meter.take(), std.sys.Clock.now() - at)
+        if s.refusal_seconds > 0 && (refusals.refused == 0 || refusals.ok == 0) {
+            Watching.fault("refusals: ${refusals.refused} calls were refused and ${refusals.ok} answered, and the part is there to show both")
+        }
+        if first is .Some(_) { let _ = rested(began, most_at_rest, "after the refusals") }
+
+        // 3. Cancellation.
+        let at = std.sys.Clock.now()
+        for round in 0..s.cancel_rounds {
+            let took_ms = cancel_round(s, place, round)
+            examples.say("== cancellation, round ${round + 1}: after the cut, ${s.tasks} round trips at once took ${took_ms} ms")
+            if first is .Some(_) { let _ = rested(began, most_at_rest, "after round ${round + 1} of the cancellations") }
+        }
+        let cut = report("cancellation: ${s.cancel_rounds} rounds, ${s.tasks / 2} tasks cut off after ${CUT_MS} ms beside ${s.tasks - s.tasks / 2} that are not, then ${s.tasks} at once", Meter.take(), std.sys.Clock.now() - at)
+        if s.cancel_rounds > 0 && cut.cancelled == 0 {
+            Watching.fault("cancellation: no call ended as cut off, so the part showed nothing")
+        }
+        if base is .Some(b) {
+            if rested(began, most_at_rest, "at the end") is .Some(r) { judge_memory(s, b, r, "at the end") }
+        }
+
+        over.store(1, std.sync.Ordering.SeqCst)
+        let _ = std.tasks.Task.join(move watcher)
+    }
+}
+
+priv fn all(s: Settings, bucket: str) needs { aws.sqs.Sqs, aws.dynamodb.DynamoDb, aws.s3.S3, aws.Call, Meter, Watching, std.tasks.Tasks, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { aws.Error } {
+    let place = Place { bucket: bucket.clone(), table: NAME, queues: [], idle: "" }
+    let outcome = try run(s, mut place)
+    // Whatever the run came to, what it made goes away. `clean` asks for the bucket and the
+    // table by their names, so one that was never made answers that it is not there: that is
+    // a failure of the clean-up only when the run itself got as far as making it.
+    let at = std.sys.Clock.now()
+    let made = outcome is .Ok(_)
+    let deleted = try clean(place, true, true)
+    let stats = Meter.take()
+    if made {
+        let _ = report("clean up", stats, std.sys.Clock.now() - at)
+    }
+    let cleaned: Result<(), aws.Error> = if made || deleted is .Ok(_) { deleted } else { .Ok(()) }
+    examples.finish(outcome, cleaned, "the objects, the bucket, the table and the queues")?
+    let faults = Watching.faults()
+    if !faults.is_empty() {
+        examples.say("")
+        for line in faults {
+            examples.say("== FAILED: ${line}")
+        }
+        fail examples.unexpected("the run under load failed: the ${faults.len()} lines above that start with `== FAILED` say why")
+    }
+    examples.say("== ok: every call was answered as it should be, every answer was what was sent, and memory and descriptors stayed in their bounds")
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    try {
+        let config = aws.Config.from_env()?
+        let bucket = std.sys.Env.var_non_empty("BLOOD_AWS_EXAMPLE_BUCKET") ?? NAME
+        let options = aws.crt.Options.from_env()
+        let s = settings(options)?
+        // The script that runs this reads the process from outside as well, and has to know
+        // which one it is.
+        if std.sys.Env.var_non_empty("BLOOD_AWS_LOAD_PID_FILE") is .Some(path) {
+            let stat = std.text.from_utf8_lossy((try std.sys.Fs.read("/proc/self/stat")).ok() ?? [])
+            let written = try std.sys.Fs.write(path, std.slice.to_vec(std.bytes.of_str("${leading_number(stat)}\n")))
+            if written is .Err(_) { std.sys.Stdio.eprintln("could not write ${path}: nobody reads this process from outside") }
+        }
+        provide {
+            std.tasks.Tasks = std.tasks.PoolTasks,
+            aws.crt.Native,
+            // One runtime for every task: its pools are what the run is about.
+            aws.crt.Live(options),
+            aws.Call.Live(config),
+            Meter.Counted,
+            Watching.Kept,
+            // Beneath the retry layer every try is counted, above it every call.
+            Tried,
+            aws.Call.Retry(aws.RetryPolicy { max_attempts: 3 }),
+            Called,
+            aws.sqs.Sqs.Live,
+            aws.dynamodb.DynamoDb.Live,
+            aws.s3.S3.Live,
+        } {
+            all(s, bucket)?
+        }
+        0
+    } catch {
+        e => {
+            std.sys.Stdio.eprintln(e.describe())
+            1
+        },
+    }
+}

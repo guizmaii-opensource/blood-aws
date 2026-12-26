@@ -20,7 +20,9 @@ Weigh these before you do:
   own emulator stands in for AWS in its tests.
 - **The calls that send a stream of events, over HTTP/2, have met no service at all**, and
   neither has anything else [the emulator cannot serve](/project/testing#emulator-cannot).
-- **No program is known to have run on it for long.**
+- **No program is known to have run on it for long.** CI runs it
+  [under load](/project/testing#load) for some minutes, 64 tasks at once against the emulator with
+  every answer checked. That is the longest and the widest it is known to have run.
 - **One maintainer, and only the latest release gets fixes.**
 
 What 1.0.0 adds is a promise about source code, not a proof against AWS:

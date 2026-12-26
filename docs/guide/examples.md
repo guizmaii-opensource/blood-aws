@@ -9,8 +9,9 @@ The `examples` package holds {{ $facts.examples.length }} programs, each a whole
 wiring. CI builds all of them and runs them against AWS Emulator on every push. One more program,
 [`kinesis`](#kinesis), is not in the package: CI generates its client and runs it there too.
 
-The first eleven show how the library is used. The five after them are there for what they prove:
-each has the emulator refuse or answer something a unit test can only script.
+The first eleven show how the library is used. The six after them are there for what they prove:
+each has the emulator refuse or answer something a unit test can only script, and the last of them,
+[`load`](#load), does it from many tasks at once, for minutes.
 [What is tested](/project/testing#emulator) has the whole list, with what the emulator cannot serve.
 
 | Program | What it shows | Does it write? |
@@ -31,6 +32,7 @@ each has the emulator refuse or answer something a unit test can only script.
 | [`examples.s3checks.main`](#s3checks) | The checksums of S3, an upload of unknown length, presigned URLs for another program | Creates and deletes the bucket `blood-aws-example-s3checks` |
 | [`examples.lambda.main`](#lambda) | AWS Lambda: two functions listed over two pages, an answer as a stream of events, a throttled call that is sent again | Creates and deletes a role and two functions, `blood-aws-example-lambda` and `blood-aws-example-lambda-2` |
 | [`examples.session.main`](#session) | Temporary credentials from STS `AssumeRole`, used to sign | Creates and deletes the role `blood-aws-example-session` |
+| [`examples.load.main`](#load) | A run under load: 64 tasks at once for minutes through one client stack, every answer held against what was sent | Creates and deletes 65 queues, a table and a bucket named after `blood-aws-example-load` |
 | [`kinesis`](#kinesis), outside the package | A client that is not checked in: Amazon Kinesis, awsJson1.1 | Creates and deletes two streams named `blood-aws-example-kinesis-1` and `-2` |
 
 ::: warning A union is an `enum` since 0.5.0
@@ -48,9 +50,11 @@ Against AWS Emulator, all of them or some:
 ```sh
 scripts/integration.sh
 scripts/integration.sh sqs s3
+scripts/integration.sh load
 ```
 
-For `s3checks`, `lambda`, `session` and `kinesis` the script does more than run the program:
+"All of them" is all but [`load`](#load), which runs for minutes and is run by its name. For
+`s3checks`, `lambda`, `session`, `load` and `kinesis` the script does more than run the program:
 [Scripts](/reference/scripts#integration) says what, and what it needs for it.
 
 Against a real account, one at a time, with credentials where
@@ -384,6 +388,72 @@ session token, which has to be refused.
 
 ::: details Source
 <<< @/../examples/session.blood{blood}
+:::
+
+## load
+
+*New in 1.0.0.* The library [under load](/project/testing#load). Every other program makes its
+calls one after the other, or three at once. This one runs 64 tasks at once through one
+`aws.crt.Live` and one `aws.Call.Retry`, for minutes, and holds every answer against what was sent.
+With the default 16 connections to a pool, most of its calls wait for a connection first.
+
+It has three parts:
+
+1. **Steady**, two minutes. Each task makes one round trip after the other: a message sent to the
+   task's own queue, received and deleted; an item put, read back with a consistent read and
+   deleted; an object of 0 bytes, of 1 KiB and of 1 MiB put with a checksum and read back; an object
+   of 2 MiB [written as it comes](/guide/streams#uploads) with a CRC64NVME behind it and
+   [read as it arrives](/guide/streams#bytes); a listing of the task's four objects in two pages.
+   The bodies follow from the number of the task and of the round, so the program knows what has to
+   come back, and a task only asks for what is its own: an answer that went to the wrong task is a
+   mismatch.
+2. **Refusals**, twenty seconds. Between every two round trips a task makes a call that has to be
+   refused: a queue, a key or a table that is not there, in each of the three protocols, one with
+   no body at all (`HeadObject`) and one on the connections of the answers that are read as they
+   arrive. Each has to be refused with the code that was meant, and the round trips beside them go
+   on succeeding.
+3. **Cancellation**, six rounds. Half the tasks make calls that are cut off after 300 milliseconds,
+   by a `with_timeout` around them, and one more by `Task.cancel`: a `ReceiveMessage` that waits on
+   a queue nobody sends to, an object of 1 MiB on its way up or down, a body that is being read as
+   it arrives. Each has to end as `Cancelled`. The other half make round trips meanwhile, and
+   afterwards all 64 make one at once, on the pools the cut-off calls were in.
+
+It prints, for each part, a line for every operation with its calls and the median, the 99th
+percentile and the longest of their latencies, the calls a second, how many requests the retry
+layer sent again, every failure by its code, and how many round trips of each kind agreed with what
+was sent. Every ten seconds it prints the resident memory of the process and its open descriptors,
+which it reads from `/proc/self`: on Linux, that is. Elsewhere it says that it reads neither, and
+concludes nothing from them.
+
+The run fails when
+
+- a call fails that was not meant to, after whatever the retry layer made of it;
+- an answer is not what was sent, or a refusal is not the one that was meant;
+- the calls the client stack saw are not the calls the tasks accounted for;
+- the memory of the process at rest, after the steady part or at the end, is more than 32 MiB
+  above its memory at rest twenty seconds into the steady part. "At rest" is a moment when no call
+  is under way and the allocator has handed back what is free. The log says how small a leak that
+  would have caught: the margin divided by the calls made in between;
+- the process holds more descriptors than its tasks and its pools account for, at work or at rest;
+- no call was cut off in the third part.
+
+| Variable | Default | |
+|---|---|---|
+| `BLOOD_AWS_LOAD_SECONDS` | 120 | How long the steady part runs |
+| `BLOOD_AWS_LOAD_TASKS` | 64 | How many tasks, 2 to 200 |
+| `BLOOD_AWS_LOAD_REFUSAL_SECONDS` | 20 | How long the second part runs |
+| `BLOOD_AWS_LOAD_CANCEL_ROUNDS` | 6 | How many rounds the third part has |
+| `BLOOD_AWS_LOAD_SETTLE_SECONDS` | 20 | When the memory is first read at rest |
+| `BLOOD_AWS_LOAD_MEMORY_MARGIN_MIB` | 32 | How much the memory at rest may grow after that |
+
+It deletes what it made whatever the run came to: every object and the bucket, the table, the
+queues. Its bucket holds some 200 MiB while it runs. Everything is named
+`blood-aws-example-load`. Against the real service, name a bucket no one has with
+`BLOOD_AWS_EXAMPLE_BUCKET`, and expect to pay for many thousands of requests.
+<SourceLink path="examples/load.blood" />
+
+::: details Source
+<<< @/../examples/load.blood{blood}
 :::
 
 ## kinesis

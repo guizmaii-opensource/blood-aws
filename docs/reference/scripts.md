@@ -542,7 +542,8 @@ scripts/integration.sh [EXAMPLE...]
 Runs the examples end to end against AWS Emulator on localhost. Without arguments it runs these, in
 this order: `handwritten`, `sqs`, `dynamodb`, `list`, `scheduler`, `s3`, `iam`, `sns`, `ec2`,
 `bedrock`, `eventbridgev2`, `signatures`, `waits`, `s3checks`, `lambda`, `session` and `kinesis`.
-That is every program of the `examples` package, and one that is not in it.
+That is every program of the `examples` package but one, and one that is not in it. The one it
+leaves out is `load`, which runs for minutes and is run by its name: `scripts/integration.sh load`.
 [The example programs](/guide/examples) says what each does.
 
 The examples reach the emulator the way they reach AWS: over TLS, trusting the certificate it
@@ -555,7 +556,20 @@ has to be refused as `SignatureDoesNotMatch`.
 It also enforces what the services enforce: a schedule needs an IAM role that exists, and the script
 makes that role with the AWS CLI.
 
-Four of the names stand for more than `blood run`:
+Five of the names stand for more than `blood run`:
+
+- **`load`** (new in 1.0.0) is read from outside while it runs. The [example](/guide/examples#load)
+  reads its own memory and descriptors, at moments when no call is under way, and fails on its own
+  bounds, which are the fine ones. The script reads the same process every ten seconds: its
+  resident memory with `ps -o rss=`, and its open descriptors by counting `/proc/PID/fd`, where
+  there is a `/proc`. It cannot tell a moment of rest, so its bounds are coarse, and are there for
+  what the example's own readings would miss if they were wrong. The run fails when the process
+  ever holds more descriptors than its tasks and pools account for (four for each task, twice the
+  16 connections of a pool, and 64), or when the memory of the last reading is more than
+  `BLOOD_AWS_LOAD_OUTSIDE_MARGIN_MIB` (128) above the first reading taken thirty seconds into the
+  run or later. `BLOOD_AWS_LOAD_SECONDS` (120) and `BLOOD_AWS_LOAD_TASKS` (64) set how long and how
+  wide the run is, and the other variables of the example pass through. A run with the defaults
+  takes some three minutes.
 
 - **`kinesis`** is no checked-in example, since its client is not checked in. The script copies
   the workspace (`workspace.blood`, `aws`, `codegen`, `conformance` and `examples`) into its

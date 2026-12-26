@@ -14,8 +14,28 @@
 # to be refused. It also enforces what the services enforce: a schedule needs an IAM role that
 # exists, and the script makes that role with the AWS CLI.
 #
-# Three of the names stand for more than `blood run`:
+# `load` is one more name, and not among the default: it runs for minutes.
 #
+#     scripts/integration.sh load
+#
+# Four of the names stand for more than `blood run`:
+#
+#   - load runs examples.load, minutes of calls from many tasks at once that are each held
+#     against what was sent, and reads the process from outside while it runs: every ten
+#     seconds its resident memory (`ps -o rss=`) and its open descriptors (the entries of
+#     /proc/PID/fd, where there is a /proc). The example reads both itself, from inside, at
+#     moments when no call is under way, and fails on its own bounds, which are the fine
+#     ones. The script cannot tell such a moment, so its bounds are coarse, and are there
+#     for what the example's own readings would miss if they were wrong: the descriptors
+#     stay under what the tasks and the pools account for (four for each task, twice the 16
+#     connections of a pool, and 64), and the memory of the last reading is no more than
+#     $BLOOD_AWS_LOAD_OUTSIDE_MARGIN_MIB (default 128) above the first reading taken thirty
+#     seconds into the run or later: ten seconds after the example stopped for its own first
+#     reading at rest, $BLOOD_AWS_LOAD_SETTLE_SECONDS (default 20) in, when it holds less
+#     than at work. At work the memory of a run that leaks nothing wanders by some tens of
+#     MiB. $BLOOD_AWS_LOAD_SECONDS (default 120) is how long the steady part runs and
+#     $BLOOD_AWS_LOAD_TASKS (default 64) how many tasks there are; examples/load.blood names
+#     the other variables, which pass through.
 #   - kinesis is no checked-in example: its client is not checked in. The script copies the
 #     workspace (workspace.blood, aws, codegen, conformance, examples) into its temporary
 #     directory, generates the client there the way from a clone, `blood run aws.codegen.main
@@ -86,6 +106,20 @@ emulator=
 # The server of container credentials, while it runs: it goes away with the script too.
 served=
 
+# The run under load, while it runs: `blood run`, and the program it started.
+loader=
+loaded=
+
+# stop_loading: stops the run under load, if the script ends before it does.
+stop_loading() {
+  if [ -n "$loader" ]; then
+    kill "$loader" 2>/dev/null || true
+    if [ -n "$loaded" ]; then kill "$loaded" 2>/dev/null || true; fi
+    wait "$loader" 2>/dev/null || true
+    loader=
+  fi
+}
+
 # stop_serving: stops the server of container credentials.
 stop_serving() {
   if [ -n "$served" ]; then
@@ -95,7 +129,7 @@ stop_serving() {
   fi
 }
 
-trap 'stop_serving; if [ -n "$emulator" ]; then kill "$emulator" 2>/dev/null || true; wait "$emulator" 2>/dev/null || true; fi; rm -rf "$LOGS"' EXIT
+trap 'stop_serving; stop_loading; if [ -n "$emulator" ]; then kill "$emulator" 2>/dev/null || true; wait "$emulator" 2>/dev/null || true; fi; rm -rf "$LOGS"' EXIT
 trap 'exit 1' HUP INT QUIT PIPE TERM
 
 # taken PORT: true when something accepts connections on PORT.
@@ -417,6 +451,72 @@ json.dump({"AccessKeyId": c["AccessKeyId"], "SecretAccessKey": c["SecretAccessKe
   fi
 }
 
+# under_load: runs examples.load and reads its process from outside every ten seconds. Returns
+# the exit status of the example, or 1 when the example passed and what was read from outside
+# is out of the bounds the head of this file names.
+under_load() {
+  tasks=${BLOOD_AWS_LOAD_TASKS:-64}
+  margin_kb=$((${BLOOD_AWS_LOAD_OUTSIDE_MARGIN_MIB:-128} * 1024))
+  most_fds=$((4 * tasks + 2 * 16 + 64))
+  # The first reading the last one is held against: at work again, after the example's rest.
+  settle=$((${BLOOD_AWS_LOAD_SETTLE_SECONDS:-20} + 10))
+  rm -f "$LOGS/load.pid"
+  BLOOD_AWS_LOAD_TASKS=$tasks BLOOD_AWS_LOAD_SECONDS=${BLOOD_AWS_LOAD_SECONDS:-120} \
+    BLOOD_AWS_LOAD_PID_FILE=$LOGS/load.pid blood run examples.load.main &
+  loader=$!
+  loaded=
+  # The seconds since the example said which process it is; the readings, and what they came to.
+  elapsed=0
+  readings=0
+  settled_kb=
+  last_kb=
+  first_fds=
+  top_fds=0
+  last_fds=
+  while kill -0 "$loader" 2>/dev/null; do
+    sleep 1
+    if [ -z "$loaded" ]; then
+      # Until the example is built and has started there is no process to read.
+      if [ -s "$LOGS/load.pid" ]; then loaded=$(tr -cd '0-9' <"$LOGS/load.pid"); fi
+      continue
+    fi
+    elapsed=$((elapsed + 1))
+    if [ $((elapsed % 10)) -ne 0 ]; then continue; fi
+    kb=$(ps -o rss= -p "$loaded" 2>/dev/null | tr -cd '0-9')
+    if [ -z "$kb" ]; then continue; fi
+    fds=
+    if [ -d "/proc/$loaded/fd" ]; then fds=$(find "/proc/$loaded/fd" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -cd '0-9'); fi
+    echo "== from outside, $elapsed s after process $loaded started: $kb KiB resident, ${fds:-an unknown number of} descriptors"
+    readings=$((readings + 1))
+    last_kb=$kb
+    if [ -z "$settled_kb" ] && [ "$elapsed" -ge "$settle" ]; then settled_kb=$kb; fi
+    if [ -n "$fds" ]; then
+      if [ -z "$first_fds" ]; then first_fds=$fds; fi
+      if [ "$fds" -gt "$top_fds" ]; then top_fds=$fds; fi
+      last_fds=$fds
+    fi
+  done
+  code=0
+  wait "$loader" || code=$?
+  loader=
+  loaded=
+  if [ "$code" -ne 0 ]; then return "$code"; fi
+  # The example passed by its own readings. Those of the script have to agree.
+  if [ -z "$settled_kb" ]; then
+    echo "== examples.load ended before the script could read its process $settle seconds into the run: nothing from outside holds its memory against anything" >&2
+    return 1
+  fi
+  echo "== from outside, in $readings readings: $settled_kb KiB resident at the first reading after $settle seconds and $last_kb KiB at the last, $margin_kb KiB more are allowed; descriptors ${first_fds:-unknown} at first, ${top_fds} at most, ${last_fds:-unknown} at last, $most_fds are allowed"
+  if [ "$last_kb" -gt $((settled_kb + margin_kb)) ]; then
+    echo "== from outside, the memory of examples.load grew by $((last_kb - settled_kb)) KiB after its first $settle seconds, and $margin_kb KiB are allowed" >&2
+    return 1
+  fi
+  if [ "$top_fds" -gt "$most_fds" ]; then
+    echo "== from outside, examples.load held $top_fds descriptors, and its tasks and pools account for $most_fds at most" >&2
+    return 1
+  fi
+}
+
 [ "$#" -gt 0 ] || set -- handwritten sqs dynamodb list scheduler s3 iam sns ec2 bedrock eventbridgev2 \
   signatures waits s3checks lambda session kinesis
 with_role=no
@@ -474,6 +574,7 @@ for example in "$@"; do
   ran=0
   case $example in
     kinesis) run_generated kinesis || ran=$? ;;
+    load) under_load || ran=$? ;;
     lambda)
       # Kept, for lambda_delete_by_curl, which has to know what the example met. Its errors
       # come with the rest, in the order they were written.
