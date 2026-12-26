@@ -188,7 +188,7 @@ priv fn garbled(bucket: str, algorithm: aws.s3.ChecksumAlgorithm) needs { aws.s3
     match got {
         .Ok(object) => fail examples.unexpected("an object with a ${name} whose first byte changed on the way was handed over: ${text_of(object.body)}"),
         .Err(e) => {
-            if e.code != aws.error.CHECKSUM_MISMATCH || e.kind != .Transport { fail e }
+            if !e.failed_as(aws.error.CHECKSUM_MISMATCH) { fail e }
             examples.say("a byte changed on the way back: ${e.code} after ${tries} tries: ${e.message}")
             // The checksum the answer was held against is the one the object was put with:
             // the message has the value S3 stated, which is the body's in that algorithm.
@@ -210,7 +210,7 @@ priv fn written(bucket: str) needs { aws.s3.S3, aws.Call, std.sys.Stdio } fails 
     let sum = aws.checksum.Running.new("CRC64NVME") ?? fail examples.unexpected("no CRC64NVME")
     let upload = aws.s3.S3.put_object_upload(
         aws.s3.PutObjectRequest { bucket: bucket.clone(), key: WRITTEN, checksum_algorithm: .Some(aws.s3.ChecksumAlgorithm.CRC64_NVME) },
-        aws.UploadOptions { length: .Some(size) },
+        aws.BodyOptions { length: .Some(size) },
     )?
     defer upload.close()
     let left = size

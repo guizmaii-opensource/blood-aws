@@ -122,8 +122,9 @@ impl std.Json for AttributeValue {
         let out: AttributeValue = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "S" => out = .S(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 "N" => out = .N(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
@@ -137,7 +138,7 @@ impl std.Json for AttributeValue {
                 "BOOL" => out = .BOOL(aws.internal.json_value<bool>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }

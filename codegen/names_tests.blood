@@ -64,6 +64,36 @@ test "a spelling that is one word is not cut at its capitals" {
     assert snake_case("ChecksumCRC32C") == "checksum_crc32c"
     assert upper_snake("CRC32C") == "CRC32C"
     assert snake_case("QnAIntentConfiguration") == "qna_intent_configuration"
+    assert snake_case("qnAIntentConfiguration") == "qna_intent_configuration"
+    assert snake_case("FSxLustreConfig") == "fsx_lustre_config"
+    assert snake_case("OnSourceDDoSProtectionConfig") == "on_source_ddos_protection_config"
+    assert snake_case("SaaSConfiguration") == "saas_configuration"
+    assert snake_case("BaselineThroughputInMBps") == "baseline_throughput_in_mbps"
+    assert snake_case("BaselineBandwidthInGbps") == "baseline_bandwidth_in_gbps"
+    assert snake_case("AuthTtL") == "auth_ttl"
+    assert snake_case("OpenIDAuthTTL") == "open_id_auth_ttl"
+    assert snake_case("aWSOwnedKey") == "aws_owned_key"
+    assert snake_case("IaC") == "iac"
+    assert snake_case("enableIoTLoggingParams") == "enable_iot_logging_params"
+    assert snake_case("GetOTelEnrichment") == "get_otel_enrichment"
+    assert snake_case("EnableXRay") == "enable_xray"
+    assert snake_case("RStudioConnectUrl") == "rstudio_connect_url"
+    assert snake_case("MLflowConfig") == "mlflow_config"
+    assert snake_case("OpenXJsonSerDe") == "open_x_json_serde"
+    assert snake_case("WiFiAccessPoints") == "wifi_access_points"
+    assert snake_case("LoRaWAN") == "lorawan"
+    assert snake_case("FilterBBox") == "filter_bbox"
+    assert snake_case("vCenter") == "vcenter"
+    assert snake_case("edgeVTep") == "edge_vtep"
+    // After a run of capitals, where its second letter ends the run anyway.
+    assert upper_snake("AWSIoTFleetWise") == "AWS_IOT_FLEET_WISE"
+    assert upper_snake("OpenCSVSerDe") == "OPEN_CSV_SERDE"
+    assert upper_snake("EMRStudio") == "EMR_STUDIO"
+    // A letter that is a word where it stands stays one.
+    assert snake_case("topP") == "top_p"
+    assert snake_case("EnableResourceNameDnsARecord") == "enable_resource_name_dns_a_record"
+    assert snake_case("AmazonQSettings") == "amazon_q_settings"
+    assert snake_case("IFrameOnlyManifest") == "i_frame_only_manifest"
     // Two of them in a row, and one after a digit.
     assert words("GiBVCpu") == ["GiB", "VCpu"]
     assert snake_case("S3ETag") == "s3_etag"
@@ -74,7 +104,12 @@ test "a whole word is one only where it is written as one and ends as one" {
     assert snake_case("HTTPETag") == "httpe_tag"
     // A small letter inside a name belongs to the word before it.
     assert snake_case("theTag") == "the_tag"
-    assert snake_case("desiredvCpus") == "desiredv_cpus"
+    assert snake_case("maxeTag") == "maxe_tag"
+    assert snake_case("someqnA") == "someqn_a"
+    // Unless nothing but that word starts so: a vCPU after a small letter is one.
+    assert snake_case("desiredvCpus") == "desired_vcpus"
+    assert snake_case("maxvCPU") == "max_vcpu"
+    assert snake_case("XvCpu") == "xv_cpu"
     // More small letters after it: another word altogether.
     assert snake_case("MiBar") == "mi_bar"
     assert snake_case("NaNo") == "na_no"
@@ -148,6 +183,12 @@ test "the service is the sdkId in UpperCamel with acronyms folded" {
     assert service_name("Elastic Load Balancing v2") == "ElasticLoadBalancingV2"
     assert service_name("ApiGatewayV2") == "ApiGatewayV2"
     assert service_name("SQS v10") == "SqsV10"
+    // A whole word is written as the sdkId writes it, as it was before it was one.
+    assert service_name("FSx") == "FSx"
+    assert service_name("IoT Wireless") == "IoTWireless"
+    assert service_name("IoTSiteWise") == "IoTSiteWise"
+    assert service_name("XRay") == "XRay"
+    assert package_segment("IoT Wireless") == "iotwireless"
     // A digit without a `v` before it stays where it is.
     assert service_name("Inspector2") == "Inspector2"
     assert service_name("SageMaker Runtime HTTP2") == "SageMakerRuntimeHttp2"

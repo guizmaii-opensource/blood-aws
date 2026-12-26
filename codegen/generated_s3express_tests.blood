@@ -572,7 +572,7 @@ test "a call that was begun and is answered with a refusal of its session drops 
 /// What an upload of `hello` under `key` to the directory bucket came to: `ok`, or the code
 /// of its error.
 priv fn express_uploaded(key: str) -> str needs { aws.s3.S3, aws.Call } {
-    let begun = try aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: EXPRESS_BUCKET, key: key.clone() }, aws.UploadOptions { length: .Some(5) })
+    let begun = try aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: EXPRESS_BUCKET, key: key.clone() }, aws.BodyOptions { length: .Some(5) })
     let upload = match begun {
         .Ok(upload) => upload,
         .Err(e) => return e.code,
@@ -882,7 +882,7 @@ test "an access point of a directory bucket is called with a session, and a buck
 
 test "an upload to a directory bucket is begun with a session, and its body ends with its checksum" {
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(express_config()), aws.Call.S3Express(express_config()), aws.s3.S3.Live } {
-        let upload = aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: EXPRESS_BUCKET, key: "k" }, aws.UploadOptions { length: .Some(10) })?
+        let upload = aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: EXPRESS_BUCKET, key: "k" }, aws.BodyOptions { length: .Some(10) })?
         defer upload.close()
         upload.write(std.bytes.of_str("hello"))?
         upload.write(std.bytes.of_str("world"))?
@@ -925,7 +925,7 @@ priv layer StampV4a: aws.Signer {
 test "an upload to an endpoint that is signed with Signature Version 4A ends with its checksum too, and the signer is told so" {
     let point = "arn:aws:s3::123456789012:accesspoint:mfzwi23gnjvgw.mrap"
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), StampV4a, aws.Call.Live(express_config()), aws.Call.S3Express(express_config()), aws.s3.S3.Live } {
-        let upload = aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: point.clone(), key: "k" }, aws.UploadOptions { length: .Some(10) })?
+        let upload = aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: point.clone(), key: "k" }, aws.BodyOptions { length: .Some(10) })?
         defer upload.close()
         upload.write(std.bytes.of_str("hello"))?
         upload.write(std.bytes.of_str("world"))?
@@ -946,7 +946,7 @@ test "an upload to an endpoint that is signed with Signature Version 4A ends wit
     }
     // The pure-Blood signer does not sign so: the upload fails before anything is begun.
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, ExpressFake([]), aws.Signer.SigV4, aws.Call.Live(express_config()), aws.Call.S3Express(express_config()), aws.s3.S3.Live } {
-        let refused = try aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: point, key: "k" }, aws.UploadOptions { length: .Some(10) })
+        let refused = try aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: point, key: "k" }, aws.BodyOptions { length: .Some(10) })
         match refused {
             .Ok(upload) => {
                 upload.close()

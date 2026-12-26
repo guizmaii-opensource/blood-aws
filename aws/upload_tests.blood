@@ -135,12 +135,12 @@ priv fn here() -> Config {
     Config { region_name: "eu-west-1" }
 }
 
-priv fn begin_store(signing_name: str, unsigned_payload: bool, ask: StoreAsk, options: UploadOptions) -> Upload<Stored> needs { Call } fails { Error } {
+priv fn begin_store(signing_name: str, unsigned_payload: bool, ask: StoreAsk, options: BodyOptions) -> Upload<Stored> needs { Call } fails { Error } {
     aws.internal.call_rest_upload<StoreAsk, Stored>(store_api(signing_name), store_op(unsigned_payload), ask, options)?
 }
 
 /// Uploads `pieces` and says what the service answered.
-priv fn store(signing_name: str, unsigned_payload: bool, ask: StoreAsk, options: UploadOptions, pieces: Vec<str>) -> str needs { Call } fails { Error } {
+priv fn store(signing_name: str, unsigned_payload: bool, ask: StoreAsk, options: BodyOptions, pieces: Vec<str>) -> str needs { Call } fails { Error } {
     let upload = begin_store(signing_name, unsigned_payload, ask, options)?
     defer upload.close()
     for piece in pieces {
@@ -154,7 +154,7 @@ priv fn store(signing_name: str, unsigned_payload: bool, ask: StoreAsk, options:
 test "an upload begins the request, hands its pieces over and ends with the output" {
     provide { std.sys.Random.Fixed, Taker(true, 200, "", 0), std.sys.Clock.Test, Call.Live(here()) } {
         let ask = StoreAsk { bucket: "logs", key: "a.txt", kind: .Some("text") }
-        assert store("s3", false, ask, UploadOptions { length: .Some(10) }, ["hello", "", "world"])? == "yes after 10 bytes"
+        assert store("s3", false, ask, BodyOptions { length: .Some(10) }, ["hello", "", "world"])? == "yes after 10 bytes"
         let begun = TakerCtl.begun()
         assert begun.len() == 1 && TakerCtl.sent().is_empty()
         assert begun[0].method == "PUT" && std.text.ends_with(begun[0].url, "/a.txt")
@@ -176,15 +176,15 @@ test "an upload begins the request, hands its pieces over and ends with the outp
 test "an upload says its length in the options, in the input, or not at all" {
     provide { std.sys.Random.Fixed, Taker(true, 200, "", 0), std.sys.Clock.Test, Call.Live(here()) } {
         let said_by_input = StoreAsk { bucket: "logs", key: "a", content_length: .Some(3) }
-        assert store("s3", false, said_by_input, UploadOptions {}, ["abc"])? == "yes after 3 bytes"
-        assert store("s3", false, said_by_input, UploadOptions { length: .Some(3) }, ["abc"])? == "yes after 3 bytes"
-        assert store("s3", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abcd"])? == "yes after 4 bytes"
+        assert store("s3", false, said_by_input, BodyOptions {}, ["abc"])? == "yes after 3 bytes"
+        assert store("s3", false, said_by_input, BodyOptions { length: .Some(3) }, ["abc"])? == "yes after 3 bytes"
+        assert store("s3", false, StoreAsk { bucket: "logs", key: "a" }, BodyOptions {}, ["abcd"])? == "yes after 4 bytes"
         let begun = TakerCtl.begun()
         assert (begun[0].header("content-length") ?? "") == "3"
         assert (begun[1].header("content-length") ?? "") == "3"
         assert begun[2].header("content-length") is .None
 
-        let differing = try store("s3", false, said_by_input, UploadOptions { length: .Some(4) }, ["abcd"])
+        let differing = try store("s3", false, said_by_input, BodyOptions { length: .Some(4) }, ["abcd"])
         assert differing is .Err(e) && e.code == "InvalidRequest" && std.text.contains(e.message, "a length of 3 bytes and the options one of 4")
         assert TakerCtl.begun().len() == 3
     }
@@ -193,16 +193,16 @@ test "an upload says its length in the options, in the input, or not at all" {
 test "an upload to a service that signs the body says its hash first" {
     provide { std.sys.Random.Fixed, Taker(true, 200, "", 0), std.sys.Clock.Test, Call.Live(here()) } {
         let ask = StoreAsk { bucket: "vault", key: "a" }
-        let unsaid = try store("glacier", false, ask, UploadOptions {}, ["abc"])
-        assert unsaid is .Err(e) && e.kind == .Config && e.code == "InvalidRequest" && std.text.contains(e.message, "aws.UploadOptions.sha256")
+        let unsaid = try store("glacier", false, ask, BodyOptions {}, ["abc"])
+        assert unsaid is .Err(e) && e.kind == .Config && e.code == "InvalidRequest" && std.text.contains(e.message, "aws.BodyOptions.sha256")
         assert TakerCtl.begun().is_empty()
 
         let hash = std.enc.hex_str(std.crypto.sha256("abc"))
-        assert store("glacier", false, ask, UploadOptions { sha256: hash.clone() }, ["abc"])? == "yes after 3 bytes"
+        assert store("glacier", false, ask, BodyOptions { sha256: hash.clone() }, ["abc"])? == "yes after 3 bytes"
         // An operation whose model says that its body is not signed needs none.
-        assert store("ebs", true, ask, UploadOptions {}, ["abc"])? == "yes after 3 bytes"
+        assert store("ebs", true, ask, BodyOptions {}, ["abc"])? == "yes after 3 bytes"
         // And a hash that is given is what the signature says, wherever it goes.
-        assert store("s3", false, ask, UploadOptions { sha256: hash.clone() }, ["abc"])? == "yes after 3 bytes"
+        assert store("s3", false, ask, BodyOptions { sha256: hash.clone() }, ["abc"])? == "yes after 3 bytes"
         let begun = TakerCtl.begun()
         assert (begun[0].header("x-said-of-body") ?? "") == hash
         assert (begun[1].header("x-said-of-body") ?? "") == "UNSIGNED-PAYLOAD"
@@ -214,7 +214,7 @@ test "a transport that takes a body whole is sent the pieces at the end, in one 
     provide { std.sys.Random.Fixed, Taker(false, 200, "", 0), std.sys.Clock.Test, Call.Live(here()) } {
         let ask = StoreAsk { bucket: "logs", key: "a.txt" }
         // `send` answers without the header `finish` adds: the output says so.
-        assert store("s3", false, ask, UploadOptions { length: .Some(10) }, ["hello", "world"])? == "? after 10 bytes"
+        assert store("s3", false, ask, BodyOptions { length: .Some(10) }, ["hello", "world"])? == "? after 10 bytes"
         assert TakerCtl.begun().is_empty()
         let sent = TakerCtl.sent()
         assert sent.len() == 1
@@ -224,7 +224,7 @@ test "a transport that takes a body whole is sent the pieces at the end, in one 
         assert TakerCtl.closed().is_empty()
 
         // A service that signs the body needs no hash from the caller this way.
-        assert store("glacier", false, ask, UploadOptions {}, ["abc"])? == "? after 3 bytes"
+        assert store("glacier", false, ask, BodyOptions {}, ["abc"])? == "? after 3 bytes"
     }
 }
 
@@ -232,18 +232,18 @@ test "what an upload may not be asked" {
     provide { std.sys.Random.Fixed, Taker(true, 200, "", 0), std.sys.Clock.Test, Call.Live(here()) } {
         let ask = StoreAsk { bucket: "logs", key: "a" }
 
-        let with_body = try store("s3", false, StoreAsk { bucket: "logs", key: "a", body: .Some(Blob.from_text("abc")) }, UploadOptions {}, [])
+        let with_body = try store("s3", false, StoreAsk { bucket: "logs", key: "a", body: .Some(Blob.from_text("abc")) }, BodyOptions {}, [])
         assert with_body is .Err(e) && e.code == "InvalidRequest" && std.text.contains(e.message, "leave that member unset")
 
-        let too_long = try store("s3", false, ask, UploadOptions { length: .Some(3) }, ["ab", "cd"])
+        let too_long = try store("s3", false, ask, BodyOptions { length: .Some(3) }, ["ab", "cd"])
         assert too_long is .Err(e) && std.text.contains(e.message, "longer than the 3 bytes")
-        let too_short = try store("s3", false, ask, UploadOptions { length: .Some(5) }, ["ab"])
+        let too_short = try store("s3", false, ask, BodyOptions { length: .Some(5) }, ["ab"])
         assert too_short is .Err(e) && std.text.contains(e.message, "ends after 2 bytes, and it said 5")
         // Neither was finished on the transport: each was closed, and that gives it up.
         assert TakerCtl.finished() == 0
         assert TakerCtl.closed() == [TAKEN, TAKEN]
 
-        let upload = begin_store("s3", false, ask, UploadOptions {})?
+        let upload = begin_store("s3", false, ask, BodyOptions {})?
         defer upload.close()
         upload.write("abc")?
         let stored = upload.finish()?
@@ -259,20 +259,20 @@ test "an upload that the service refuses fails with what the service said" {
     let denied = "<Error><Code>AccessDenied</Code><Message>not yours</Message></Error>"
     // At the end.
     provide { std.sys.Random.Fixed, Taker(true, 403, denied, 0), std.sys.Clock.Test, Call.Live(here()) } {
-        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abc"])
+        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, BodyOptions {}, ["abc"])
         assert out is .Err(e) && e.kind == .Service && e.code == "AccessDenied" && e.status == 403 && e.request_id == "taker-1"
         assert TakerCtl.closed() == [TAKEN]
     }
     // Before the end of the body: the write that finds out is the one that fails.
     provide { std.sys.Random.Fixed, Taker(true, 403, denied, 4), std.sys.Clock.Test, Call.Live(here()) } {
-        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abc", "def", "ghi"])
+        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, BodyOptions {}, ["abc", "def", "ghi"])
         assert out is .Err(e) && e.kind == .Service && e.code == "AccessDenied" && e.status == 403
         assert std.text.from_utf8_lossy(TakerCtl.body()) == "abc"
         assert TakerCtl.closed() == [TAKEN]
     }
     // A success before the body was whole is no success.
     provide { std.sys.Random.Fixed, Taker(true, 200, "", 4), std.sys.Clock.Test, Call.Live(here()) } {
-        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abc", "def"])
+        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, BodyOptions {}, ["abc", "def"])
         assert out is .Err(e) && e.kind == .Transport && e.code == "UploadCut"
     }
 }
@@ -286,7 +286,7 @@ test "the layers around a Call hand an upload through, and none sends it twice" 
         Call.Retry.Simple(RetryPolicy {}),
         Call.Bearer("other", "secret"),
     } {
-        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abc"])
+        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, BodyOptions {}, ["abc"])
         assert out is .Err(e) && e.kind == .Service && e.status == 503 && e.retryable
         assert TakerCtl.begun().len() == 1 && TakerCtl.finished() == 1
     }
@@ -294,7 +294,7 @@ test "the layers around a Call hand an upload through, and none sends it twice" 
 
 test "a bearer token goes with an upload of the service it is for" {
     provide { std.sys.Random.Fixed, Taker(true, 200, "", 0), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1", endpoint_url: "https://store.example" }), Call.Bearer("store", "secret") } {
-        assert store("store", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abc"])? == "yes after 3 bytes"
+        assert store("store", false, StoreAsk { bucket: "logs", key: "a" }, BodyOptions {}, ["abc"])? == "yes after 3 bytes"
         let begun = TakerCtl.begun()
         assert (begun[0].header("authorization") ?? "") == "Bearer secret"
         // No signer saw it.
@@ -312,7 +312,7 @@ test "a Call that only sends takes an upload whole, and has none to write to" {
         let finished = try Call.finish(3)
         assert finished is .Err(e) && e.code == "UploadClosed"
         // And an upload through it keeps its pieces and sends them.
-        assert store("s3", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abc"])? == "? after 3 bytes"
+        assert store("s3", false, StoreAsk { bucket: "logs", key: "a" }, BodyOptions {}, ["abc"])? == "? after 3 bytes"
     }
 }
 

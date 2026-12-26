@@ -315,6 +315,7 @@ impl aws.Cbor for Source {
     }
 
     fn from_cbor(v: aws.cbor.Value) -> Source fails { aws.Error } {
+        aws.internal.cbor_union_one(v)?
         if aws.internal.get_cbor_opt<str>(v, "Url")? is .Some(m) { return .Url(m) }
         if aws.internal.get_cbor_opt<EntryRef>(v, "Mirror")? is .Some(m) { return .Mirror(m) }
         if aws.internal.get_cbor_opt<Unit>(v, "Nowhere")? is .Some(m) { return .Nowhere(m) }

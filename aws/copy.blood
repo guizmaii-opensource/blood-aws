@@ -92,7 +92,7 @@ priv fn with_copy_url(cache: std.sync.Mutex<aws.rules.Cache>, config: Config, re
     let there = Request { api: req.api.clone(), operation: req.operation.clone(), method: "GET", path: "/?${asked.finish()}", headers: [], body: [], host_prefix: req.host_prefix.clone() }
     let presigned = match try copy_presigned(cache, settings_for_copy(config, source), there) {
         .Ok(url) => url,
-        .Err(e) => if e.code == aws.error.NO_PRESIGNING { return out } else { fail e },
+        .Err(e) => if e.failed_as(aws.error.NO_PRESIGNING) { return out } else { fail e },
     }
     form.pair(copy.url_member, presigned)
     if copy.sends_regions { form.pair("DestinationRegion", destination) }

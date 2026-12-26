@@ -240,6 +240,13 @@ pub struct TooLarge {
     pub what: str
 }
 
+/// What is wrong with a message of `total` bytes, which is more than `MAX_MESSAGE`: the
+/// `what` of the `TooLarge` that `encode` fails with, and what is said of an event whose
+/// signed form would be that long (`aws.sigv4.SIGNED_EVENT_OVERHEAD`).
+pub fn over_long(total: u64) -> str {
+    "the message is ${total} bytes, more than the ${MAX_MESSAGE} a message may have"
+}
+
 /// The bytes of `m` on the wire. The name of a header is 1 to 255 bytes, a text or a run of
 /// bytes in one at most `MAX_HEADER_VALUE`, and a UUID is 16 bytes.
 pub fn encode(m: Message) -> Vec<u8> fails { TooLarge } {
@@ -292,7 +299,7 @@ pub fn encode(m: Message) -> Vec<u8> fails { TooLarge } {
         }
     }
     let total = PRELUDE + headers.len() + m.payload.len() + TRAILER
-    if total > MAX_MESSAGE { fail TooLarge { what: "the message is ${total} bytes, more than the ${MAX_MESSAGE} a message may have" } }
+    if total > MAX_MESSAGE { fail TooLarge { what: over_long(total) } }
     let out: Vec<u8> = Vec.with_capacity<u8>(total)
     put_be(mut out, total, 4)
     put_be(mut out, headers.len(), 4)

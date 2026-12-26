@@ -21,26 +21,28 @@ priv fn error_text(root: aws.xml.Node, name: str) -> str {
 }
 
 /// The code of an error that says nothing but its status, as the answer to a `HEAD` request
-/// does: a missing object is `NotFound`, which is what Amazon S3's model calls it.
+/// does: a missing object is `NotFound`, which is what Amazon S3's model calls it. These are
+/// the service-kind codes of `aws.error`, each a constant there, and no status gets a name
+/// that is not.
 priv fn status_code_name(status: u16) -> str {
     match status {
-        301 => "MovedPermanently",
-        304 => "NotModified",
-        400 => "BadRequest",
-        401 => "Unauthorized",
-        403 => "Forbidden",
-        404 => "NotFound",
-        405 => "MethodNotAllowed",
-        409 => "Conflict",
-        412 => "PreconditionFailed",
-        416 => "RequestedRangeNotSatisfiable",
-        429 => "TooManyRequests",
-        500 => "InternalServerError",
-        501 => "NotImplemented",
-        502 => "BadGateway",
-        503 => "ServiceUnavailable",
-        504 => "GatewayTimeout",
-        _ => "UnknownError",
+        301 => aws.error.MOVED_PERMANENTLY,
+        304 => aws.error.NOT_MODIFIED,
+        400 => aws.error.BAD_REQUEST,
+        401 => aws.error.UNAUTHORIZED,
+        403 => aws.error.FORBIDDEN,
+        404 => aws.error.NOT_FOUND,
+        405 => aws.error.METHOD_NOT_ALLOWED,
+        409 => aws.error.CONFLICT,
+        412 => aws.error.PRECONDITION_FAILED,
+        416 => aws.error.REQUESTED_RANGE_NOT_SATISFIABLE,
+        429 => aws.error.TOO_MANY_REQUESTS,
+        500 => aws.error.INTERNAL_SERVER_ERROR,
+        501 => aws.error.NOT_IMPLEMENTED,
+        502 => aws.error.BAD_GATEWAY,
+        503 => aws.error.SERVICE_UNAVAILABLE,
+        504 => aws.error.GATEWAY_TIMEOUT,
+        _ => aws.error.UNKNOWN_ERROR,
     }
 }
 

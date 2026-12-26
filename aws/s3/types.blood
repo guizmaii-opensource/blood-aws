@@ -168,6 +168,7 @@ impl aws.Xml for AnalyticsFilter {
     }
 
     fn from_xml(node: aws.xml.Node) -> AnalyticsFilter fails { aws.Error } {
+        aws.internal.xml_union_one(node)?
         if aws.internal.get_xml_opt<str>(node, "Prefix")? is .Some(m) { return .Prefix(m) }
         if aws.internal.get_xml_opt<Tag>(node, "Tag")? is .Some(m) { return .Tag(m) }
         if aws.internal.get_xml_opt<AnalyticsAndOperator>(node, "And")? is .Some(m) { return .And(m) }
@@ -5443,6 +5444,7 @@ impl aws.Xml for MetricsFilter {
     }
 
     fn from_xml(node: aws.xml.Node) -> MetricsFilter fails { aws.Error } {
+        aws.internal.xml_union_one(node)?
         if aws.internal.get_xml_opt<str>(node, "Prefix")? is .Some(m) { return .Prefix(m) }
         if aws.internal.get_xml_opt<Tag>(node, "Tag")? is .Some(m) { return .Tag(m) }
         if aws.internal.get_xml_opt<str>(node, "AccessPointArn")? is .Some(m) { return .AccessPointArn(m) }
@@ -5656,6 +5658,7 @@ impl aws.Xml for ObjectEncryption {
     }
 
     fn from_xml(node: aws.xml.Node) -> ObjectEncryption fails { aws.Error } {
+        aws.internal.xml_union_one(node)?
         if aws.internal.get_xml_opt<SSEKMSEncryption>(node, "SSE-KMS")? is .Some(m) { return .SSEKMS(m) }
         .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }

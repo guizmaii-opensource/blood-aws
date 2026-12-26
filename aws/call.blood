@@ -1,7 +1,13 @@
 namespace aws
 
-/// Support. What the Smithy model says about a service; written by the generator as
-/// `@aws.api(...)`.
+/// What the Smithy model says about a service: the generator writes it as `@aws.api(...)`,
+/// `{Service}.api()` returns it, and every `Request` carries the one of its service.
+///
+/// A layer of `aws.Call` reads it to tell whose call it has in hand (`req.api.sdk_id`,
+/// `req.api.signing_name`, `req.api.protocol`). The members after `version` are what the
+/// generator writes down for the runtime: each has a default, so a description written by
+/// hand, as an `@aws.api(...)` or as a literal, names the first four and what it means
+/// besides.
 pub struct Api {
     /// `SQS`, `DynamoDB`.
     pub sdk_id: str
@@ -13,8 +19,8 @@ pub struct Api {
     /// `rpcv2Cbor`.
     pub protocol: str
     /// The API version: `2012-11-05`. The awsQuery and ec2Query protocols send it with
-    /// every call.
-    pub version: str
+    /// every call; no other protocol sends it.
+    pub version: str = ""
     /// The name of the service's shape in its model. An awsJson service is told its
     /// operations with it, in `X-Amz-Target` (`AmazonSQS`, `DynamoDB_20120810`), and an
     /// rpcv2Cbor service in the path (`/service/{target_prefix}/operation/{Operation}`).
@@ -33,12 +39,13 @@ pub struct Api {
     /// evaluates it for every call to learn where the call goes and what it is signed for. Without one the service is taken to live
     /// at `https://{endpoint_prefix}.{region}.{partition suffix}`.
     pub endpoint_rules: str = ""
-    /// What one call adds to the parameters of the endpoint rules: the members of its input
+    /// Support. What one call adds to the parameters of the endpoint rules: the members of its input
     /// that the model binds to one (`smithy.rules#contextParam`), such as the account of an
     /// S3 Control call or the ARN of a Kinesis stream. `{Service}.api()` leaves it empty; a
     /// generated client fills it for the calls that have such members.
     pub endpoint_params: Vec<aws.rules.Param> = []
-    /// How a request shows who sends it:
+    /// How a request shows who sends it, one of `aws.AUTH_SIGV4`, `aws.AUTH_BEARER` and
+    /// `aws.AUTH_NONE`:
     ///
     /// - `sigv4`: signed with Signature Version 4 by `aws.Signer`, as almost every service
     ///   wants;
@@ -73,20 +80,39 @@ pub struct Api {
     pub discoverable: str = ""
 }
 
+/// A value of `Api.auth`: the calls of the service are signed with Signature Version 4, by
+/// `aws.Signer`. The default.
 pub const AUTH_SIGV4: str = "sigv4"
+/// A value of `Api.auth`: the calls carry a token in the `Authorization` header, which
+/// `aws.Call.Bearer` supplies.
 pub const AUTH_BEARER: str = "bearer"
+/// A value of `Api.auth`: the calls are sent as they are, unsigned.
 pub const AUTH_NONE: str = "none"
 
 /// One operation call, before endpoint resolution and signing.
+///
+/// A layer of `aws.Call` reads it: whose call it is (`api`), which (`operation`), and what
+/// goes out (`method`, `path`, `headers`, `body`). One written by hand names `api`,
+/// `operation`, `method` and `path`, and what it means besides: every other member has a
+/// default. The members whose doc comment starts with `Support.` are how the layers of this
+/// package hand things to `Call.Live`: a program passes them on with the request and neither
+/// reads nor writes them.
 pub struct Request {
+    /// The service the call is for: what `{Service}.api()` returns.
     pub api: Api
     /// The operation's name in the model: `SendMessage`.
     pub operation: str
+    /// The HTTP method: `POST`, `GET`.
     pub method: str
     /// The path and the query string, percent-encoded: `/queues?max=10`.
     pub path: str
-    pub headers: Vec<Header>
-    pub body: Vec<u8>
+    /// The headers of the request as the operation states them, before `Call.Live` adds its
+    /// own (`host`, `user-agent`, the checksum, the signature). The first header of a name is
+    /// the one `aws.find_header` returns.
+    pub headers: Vec<Header> = []
+    /// The body, whole. Not sent for a call that is begun (`Call.begin`), whose body comes
+    /// afterwards.
+    pub body: Vec<u8> = []
     /// Goes in front of the endpoint's host name: `data-`. Not used with `Config.endpoint_url`.
     pub host_prefix: str = ""
     /// The S3 bucket the call is about. It is not in `path`: `Call.Live` puts it in the host
@@ -108,7 +134,7 @@ pub struct Request {
     /// the answer before it is read: it looks for such a document in a whole answer to a call
     /// that says this, and sends the call again as it would after any other error.
     pub late_errors: bool = false
-    /// Where the call goes instead of the endpoint its rules give: the address endpoint
+    /// Support. Where the call goes instead of the endpoint its rules give: the address endpoint
     /// discovery found for it, over HTTPS. `aws.Call.Discovery` sets it, from what the
     /// discovery operation of the service answered, and nobody else can: what is in an
     /// `aws.DiscoveredAddress` is written inside this package only, so a request names no
@@ -118,7 +144,7 @@ pub struct Request {
     /// where `Config.endpoint_discovery` is `.Enabled`): no other call is sent anywhere but
     /// where its rules say. Not used with `Config.endpoint_url`.
     pub address: DiscoveredAddress = DiscoveredAddress {}
-    /// The call copies from another region and takes a presigned URL of itself for it: what
+    /// Support. The call copies from another region and takes a presigned URL of itself for it: what
     /// `Call.Live.send` presigns for the region of the source and adds to the form in `body`.
     /// A generated client sets it for the few operations that work so; see `PresignedCopy`.
     /// `begin` and `presign` do not look at it.
@@ -146,7 +172,7 @@ pub struct Request {
     /// the call again for. An operation that reads its answer as it arrives leaves this empty,
     /// and `aws.Body` checks at the end of the body.
     pub checksum_answers: str = ""
-    /// The session the call is signed with, for a call to a directory bucket of S3 Express
+    /// Support. The session the call is signed with, for a call to a directory bucket of S3 Express
     /// One Zone, which is signed with the credentials of a session of the bucket and not with
     /// the caller's own. `aws.Call.S3Express` sets it, and nobody else can: what is in an
     /// `aws.S3ExpressSession`, a secret key, is neither written nor read outside this package,
@@ -155,7 +181,7 @@ pub struct Request {
     /// refuses such a call without one as `NoS3ExpressSession`, and refuses one that carries
     /// the session of another bucket the same way.
     pub session: Option<S3ExpressSession> = .None
-    /// The region the call goes to in place of `Config.region_name`, for a call to a bucket of
+    /// Support. The region the call goes to in place of `Config.region_name`, for a call to a bucket of
     /// Amazon S3 that is in another region. `aws.Call.S3Redirect` sets it, from what Amazon S3
     /// answered a call to that bucket with, and nobody else can make one: what is in an
     /// `aws.BucketRegion` is written inside this package only, though one that was taken from
@@ -255,8 +281,9 @@ pub shareable service Call {
         fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this `aws.Call` has no call ${upload} to answer: it takes the body of a call whole" }
     }
 
-    /// Starts the call `req`, whose body is a stream of events, as `begin` does, and returns
-    /// with its number what the events are signed after. `aws.Duplex` is what calls this.
+    /// Support. Starts the call `req`, whose body is a stream of events, as `begin` does, and
+    /// returns with its number what the events are signed after. `aws.Duplex` is what calls
+    /// this: a program does not, and a layer that wraps `aws.Call` passes it on with `..`.
     fn begin_events(req: Request) -> EventsBegun fails { Error } {
         fail Error {
             kind: .Config,
@@ -265,7 +292,7 @@ pub shareable service Call {
         }
     }
 
-    /// The bytes that go out for one event of a call `begin_events` began: `message`, an
+    /// Support. The bytes that go out for one event of a call `begin_events` began: `message`, an
     /// encoded event-stream message, signed after `chain` where the call is signed, and as it
     /// is where it is not. An empty `message` is the end of the events. The chain that comes
     /// back is the one the next event is framed with.
@@ -893,7 +920,7 @@ priv fn take_trailer(mut all: Vec<Trailer>, upload: u64) -> Option<Trailer> {
 /// body whose SHA-256 the caller gave is covered by the signature.
 priv fn no_trailer(target: Target, req: Request) -> str {
     if req.api.auth != AUTH_SIGV4 { return "a checksum behind a body is for a call that is signed, and this one is not (`${req.api.auth}`)" }
-    if req.payload != UNSIGNED_PAYLOAD { return "a checksum behind a body is for a body the signature does not cover, and the signature of this one covers it (`aws.UploadOptions.sha256`)" }
+    if req.payload != UNSIGNED_PAYLOAD { return "a checksum behind a body is for a body the signature does not cover, and the signature of this one covers it (`aws.BodyOptions.sha256`)" }
     if !std.text.ascii_lower_str(target.url).starts_with("https://") { return "a checksum behind a body goes over HTTPS only, and this call goes over plain HTTP" }
     ""
 }
@@ -1078,7 +1105,7 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
             fail Error {
                 kind: .Config,
                 code: aws.error.INVALID_REQUEST,
-                message: "${req.api.sdk_id} ${req.operation}: this service checks the body of a request against its signature, so an upload says the SHA-256 of the whole body before it starts, in `aws.UploadOptions.sha256`",
+                message: "${req.api.sdk_id} ${req.operation}: this service checks the body of a request against its signature, so an upload says the SHA-256 of the whole body before it starts, in `aws.BodyOptions.sha256`",
             }
         }
         let streamed = req.streamed && Transport.streams()

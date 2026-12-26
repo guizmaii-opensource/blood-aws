@@ -195,7 +195,7 @@ priv fn write_as_it_comes(bucket: str) needs { aws.s3.S3, aws.Call, std.sys.Stdi
     let sent = std.crypto.Sha256.new()
     let upload = aws.s3.S3.put_object_upload(
         aws.s3.PutObjectRequest { bucket: bucket.clone(), key: WRITTEN, content_type: .Some("application/octet-stream") },
-        aws.UploadOptions { length: .Some(WRITTEN_SIZE) },
+        aws.BodyOptions { length: .Some(WRITTEN_SIZE) },
     )?
     defer upload.close()
     let pieces: u64 = 0

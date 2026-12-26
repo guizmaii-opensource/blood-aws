@@ -1,16 +1,26 @@
 namespace aws
 
+/// One header of an HTTP request or response.
 @derive(Eq)
 pub struct Header {
+    /// The name, in whatever case it was written or came in: compare it ignoring ASCII case,
+    /// as `aws.find_header` does.
     pub name: str
+    /// The value, without the spaces around it.
     pub value: str
 }
 
 /// An HTTP request with an absolute `url` and a whole in-memory body.
 pub struct HttpRequest {
+    /// The HTTP method: `GET`, `POST`.
     pub method: str
+    /// The absolute URL, with its query string, percent-encoded:
+    /// `https://sqs.eu-west-1.amazonaws.com/?Action=ListQueues`.
     pub url: str
+    /// The headers, in the order they go out. A signed request carries its `host` and its
+    /// signature here.
     pub headers: Vec<Header> = []
+    /// The whole body. Not sent for a request whose body comes afterwards (`Transport.begin`).
     pub body: Vec<u8> = []
     /// Asks for the body of a successful response as it arrives, instead of whole: see
     /// `HttpResponse.stream`. A transport is free not to: it then answers as it always does.
@@ -44,8 +54,11 @@ pub const STREAMING_EVENTS: str = "STREAMING-AWS4-HMAC-SHA256-EVENTS"
 /// `Call.Live` sends a body that is written piece by piece this way, over TLS.
 pub const STREAMING_UNSIGNED_TRAILER: str = "STREAMING-UNSIGNED-PAYLOAD-TRAILER"
 
+/// An HTTP response: its status and headers, and its body, whole or still on the wire.
 pub struct HttpResponse {
+    /// The HTTP status: 200, 404.
     pub status: u16
+    /// The headers, in the order they came.
     pub headers: Vec<Header> = []
     /// The whole body. Empty while the body is still on the wire (`stream`).
     pub body: Vec<u8> = []
@@ -64,10 +77,12 @@ pub fn find_header(headers: Vec<Header>, name: str) -> Option<str> {
     .None
 }
 
+/// The first header of the request called `name`, ignoring ASCII case.
 pub fn HttpRequest.header(r: HttpRequest, name: str) -> Option<str> {
     find_header(r.headers, name)
 }
 
+/// The first header of the response called `name`, ignoring ASCII case.
 pub fn HttpResponse.header(r: HttpResponse, name: str) -> Option<str> {
     find_header(r.headers, name)
 }
@@ -90,6 +105,8 @@ pub fn HttpResponse.text(r: HttpResponse) -> str {
 /// One that passes on `send` alone is a whole `Transport` too, and is asked for whole
 /// responses only: see `streams`.
 pub shareable service Transport {
+    /// Sends `req` and returns the response, whatever its status. Fails, with `kind:
+    /// .Transport`, only when no response came: `Timeout`, `ConnectionError`, `Cancelled`.
     fn send(req: HttpRequest) -> HttpResponse fails { Error }
 
     /// Whether a `streamed` request may be sent here: whether this transport hands a response

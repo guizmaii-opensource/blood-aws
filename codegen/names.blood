@@ -51,22 +51,38 @@ priv fn byte_at(s: str, i: u64) -> u8 {
 }
 
 /// Spellings that are one word, though the rules of `words` would cut them at their capitals:
-/// `ETag` would be `e_tag`, `SizeInGiB` would be `size_in_gi_b`. Each is matched as it is
-/// written here, capitals and all.
+/// `ETag` would be `e_tag`, `SizeInGiB` would be `size_in_gi_b`, `FSxLustreConfig` would be
+/// `f_sx_lustre_config`. Each is matched as it is written here, capitals and all. They are
+/// units (`GiB`, `MBps`), names of products and protocols (`FSx`, `IoT`, `XRay`, `RStudio`,
+/// `MLflow`, `LoRaWAN`, `WiFi`, `OTel`) and words written with a capital inside (`DDoS`,
+/// `SaaS`, `IaC`, `QnA`, `SerDe`, `BBox`, `TtL`).
 ///
-/// THE NAMING ALGORITHM IS FROZEN WITHIN A MAJOR VERSION: this table, `words` and the
-/// functions built on it decide the name of every generated field, operation, constant and
+/// A letter that is a word where it stands is not here and stays a word: `topP` is `top_p`,
+/// `DnsARecord` is `dns_a_record`, `XAxis` is `x_axis`, `AmazonQSettings` is
+/// `amazon_q_settings`, `IFrameOnlyManifest` is `i_frame_only_manifest`.
+///
+/// THE NAMING ALGORITHM IS FROZEN WITHIN A MAJOR VERSION: these tables, `words` and the
+/// functions built on them decide the name of every generated field, operation, constant and
 /// service, so a change here renames things in programs that use the clients. A spelling is
-/// added here, or a rule changed, in a major version only. `names_vectors.txt` holds what the
-/// algorithm gives for a few hundred names, and a test compares.
-priv const WHOLE_WORDS: [str; 12] = [
-    "CRC32C", "ETag", "GiB", "KiB", "MiBps", "MiB", "NaN", "OAuth", "PiB", "QnA", "TiB", "VCpu",
+/// added here, or a rule changed, in a major version only. `names_vectors_tests.blood` holds
+/// what the algorithm gives for several hundred names, and its tests compare.
+priv const WHOLE_WORDS: [str; 28] = [
+    "BBox", "CRC32C", "DDoS", "ETag", "FSx", "GiB", "IaC", "IoT", "KiB", "LoRaWAN",
+    "MBps", "MLflow", "MiBps", "MiB", "NaN", "OAuth", "OTel", "PiB", "QnA", "RStudio",
+    "SaaS", "SerDe", "TiB", "TtL", "VCpu", "VTep", "WiFi", "XRay",
 ]
 
 /// The same for spellings that start with a small letter. Such a one is a word only where a
 /// name starts with it, or where it follows something that is no letter: inside a name the
 /// small letter belongs to the word before it (`theTag` is `the`, `Tag`).
-priv const WHOLE_WORDS_AT_START: [str; 4] = ["eTag", "oAuth", "vCPU", "vCpu"]
+priv const WHOLE_WORDS_AT_START: [str; 8] = [
+    "aWS", "eTag", "oAuth", "qnA", "vCenter", "vMotion", "vSan", "vTep",
+]
+
+/// Spellings that start with a small letter and are a word after a small letter too, because
+/// no other word ends with their first letter and goes on like them: `desiredvCpus` is
+/// `desired`, `vCpus`. After a capital they are not looked for.
+priv const WHOLE_WORDS_SMALL: [str; 2] = ["vCPU", "vCpu"]
 
 /// Whether `name` holds `word` at `at`, and it ends there as a word does: at the end of the
 /// name, before a capital, a digit or what is no letter, or before the `s` of a plural
@@ -84,11 +100,18 @@ priv fn holds_word(name: str, at: u64, word: str) -> bool {
 
 /// How long the whole word is that starts at `name[at]`; 0 when none does. One that starts
 /// with a capital does not start inside a run of capitals (`HTTPETag` is not cut), unless
-/// `after_whole` says that a whole word ends right before it (`GiBVCpu`).
+/// `after_whole` says that a whole word ends right before it (`GiBVCpu`), or its second
+/// letter is a small one, which ends a run of capitals anyway (`AWSIoT` is `AWS`, `IoT`, as
+/// `AWSIot` is `AWS`, `Iot`; `EMRStudio` stays `EMR`, `Studio`).
 priv fn whole_word_len(name: str, at: u64, after_whole: bool) -> u64 {
     let before: u8 = if at == 0 { 0 } else { name.byte(at - 1) }
-    if after_whole || !is_upper(before) {
+    if after_whole || !is_upper(before) || is_lower(byte_at(name, at + 1)) {
         for w in WHOLE_WORDS {
+            if holds_word(name, at, w) { return w.len() }
+        }
+    }
+    if !is_upper(before) {
+        for w in WHOLE_WORDS_SMALL {
             if holds_word(name, at, w) { return w.len() }
         }
     }
@@ -181,6 +204,19 @@ priv fn capital_word(word: str) -> str {
     out
 }
 
+/// `word`, which starts with a whole word `whole` bytes long, with that part as it is
+/// written but for a capital first letter, and what follows it (digits, the `s` of a plural)
+/// in lower case: `IoT`, `OAuth2`, `VCpus`.
+priv fn kept_word(word: str, whole: u64) -> str {
+    let head: str = word[0..1].clone()
+    let body: str = word[1..whole].clone()
+    let tail: str = word[whole..].clone()
+    let out = std.text.ascii_upper_str(head)
+    out.push(body)
+    out.push(std.text.ascii_lower_str(tail))
+    out
+}
+
 /// A name cannot be empty or start with a digit.
 priv fn nameable(move s: str) -> str {
     if s.is_empty() { return "_" }
@@ -235,12 +271,17 @@ priv fn version_at(word: str) -> u64 {
 /// The service's name: the sdkId in UpperCamel, acronyms folded. `DynamoDB` is `DynamoDb`,
 /// `Secrets Manager` is `SecretsManager`. A version at the end of a word is a word of its
 /// own, however the sdkId writes it: `SESv2` is `SesV2`, `WAFV2` is `WafV2`, as
-/// `Lex Models V2` is `LexModelsV2`.
+/// `Lex Models V2` is `LexModelsV2`. A whole word (`WHOLE_WORDS`) is written as the sdkId
+/// writes it, with a capital first: `FSx` stays `FSx`, `IoT Wireless` is `IoTWireless`,
+/// `XRay` stays `XRay`.
 priv fn service_name(sdk_id: str) -> str {
     let out = ""
     for w in words(sdk_id) {
+        let whole = whole_word_len(w, 0, false)
         let cut = version_at(w)
-        if cut < w.len() {
+        if whole > 0 {
+            out.push(kept_word(w, whole))
+        } else if cut < w.len() {
             out.push(capital_word(w[0..cut]))
             out.push(capital_word(w[cut..]))
         } else {

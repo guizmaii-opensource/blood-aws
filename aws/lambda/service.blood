@@ -473,7 +473,7 @@ pub shareable service Lambda {
     /// the input says, the bytes are written to the upload piece by piece and are not kept in
     /// memory, and `finish` gives the answer. `invoke_args` stays out of the input, and the upload
     /// has to be closed. The service checks the body against the signature of the request, so
-    /// `aws.UploadOptions.sha256` says the SHA-256 of the whole body before the first byte.
+    /// `aws.BodyOptions.sha256` says the SHA-256 of the whole body before the first byte.
     ///
     /// Errors: `EC2AccessDeniedException`, `EC2ThrottledException`, `EC2UnexpectedException`,
     /// `EFSIOException`, `EFSMountConnectivityException`, `EFSMountFailureException`,
@@ -487,7 +487,7 @@ pub shareable service Lambda {
     /// `SnapStartRegenerationFailureException`, `SnapStartTimeoutException`,
     /// `SubnetIPAddressLimitReachedException`.
     @aws.op(name: "InvokeAsync", method: "POST", uri: "/2014-11-13/functions/{FunctionName}/invoke-async")
-    fn invoke_async_upload(input: InvokeAsyncRequest, options: aws.UploadOptions) -> aws.Upload<InvokeAsyncResponse> fails { aws.Error } { fail aws.internal.not_provided("aws.lambda.Lambda.invoke_async_upload") }
+    fn invoke_async_upload(input: InvokeAsyncRequest, options: aws.BodyOptions) -> aws.Upload<InvokeAsyncResponse> fails { aws.Error } { fail aws.internal.not_provided("aws.lambda.Lambda.invoke_async_upload") }
 
     /// Configure your Lambda Event Functions to stream response payloads back to clients. For more
     /// information, see Configuring a Lambda function to stream responses.

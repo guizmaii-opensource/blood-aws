@@ -196,7 +196,7 @@ priv const NO_SUCH_BUCKET: str = "NoSuchBucket"
 /// at: the endpoint rules have no endpoint there under these settings (`NoEndpoint`, as for a
 /// FIPS endpoint a region lacks), or `Call.Live` refused the region (`InvalidBucketRegion`).
 priv fn not_sent_there(e: Error) -> bool {
-    e.kind == .Config && (e.code == aws.error.NO_ENDPOINT || e.code == aws.error.INVALID_BUCKET_REGION)
+    e.failed_as(aws.error.NO_ENDPOINT) || e.failed_as(aws.error.INVALID_BUCKET_REGION)
 }
 
 /// Whether `e`, the failure of the operation `operation` on a bucket in the region it was

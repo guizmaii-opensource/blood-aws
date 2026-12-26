@@ -717,7 +717,7 @@ priv fn next_patiently<O, E: aws.EventUnion>(mut answer: aws.Events<O, E>, tries
         match next {
             .Ok(event) => return event,
             .Err(e) => {
-                let quiet = e.kind == .Transport && e.code == aws.error.TIMEOUT
+                let quiet = e.failed_as(aws.error.TIMEOUT)
                 if !quiet || left <= 1 { fail e }
                 continue(left - 1)
             },

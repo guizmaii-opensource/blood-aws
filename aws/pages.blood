@@ -23,11 +23,15 @@ namespace aws
 /// in which it is false is the last page too, whatever token it names: S3 `ListParts` names
 /// one on every page. An answer without the flag ends by its token alone.
 pub struct Pages<I> {
+    /// The input the next page is asked with: the one the pages began with, with the token of
+    /// the last page read in it.
     pub input: I
     /// The last page was handed over: there is nothing more to ask for.
     pub done: bool = false
 }
 
+/// The pages of the operation asked with `input`, before the first one: what the functions of
+/// a generated `pages` namespace take (`aws.dynamodb.pages.list_tables(mut pages)`).
 pub fn Pages.new<I>(move input: I) -> Pages<I> {
     Pages { input }
 }

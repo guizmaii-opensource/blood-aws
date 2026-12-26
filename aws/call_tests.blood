@@ -169,6 +169,50 @@ test "a region that is not a region name never reaches the network" {
     }
 }
 
+test "the seconds of an instant are rounded down, before the epoch too" {
+    assert epoch_seconds(std.time.Timestamp { ns: 0 }) == 0
+    assert epoch_seconds(std.time.Timestamp { ns: 1 }) == 0
+    assert epoch_seconds(std.time.Timestamp { ns: 999_999_999 }) == 0
+    assert epoch_seconds(std.time.Timestamp { ns: 1_000_000_000 }) == 1
+    assert epoch_seconds(std.time.Timestamp { ns: 1_500_000_000 }) == 1
+    assert epoch_seconds(std.time.Timestamp { ns: -1 }) == -1
+    assert epoch_seconds(std.time.Timestamp { ns: -999_999_999 }) == -1
+    assert epoch_seconds(std.time.Timestamp { ns: -1_000_000_000 }) == -1
+    assert epoch_seconds(std.time.Timestamp { ns: -1_000_000_001 }) == -2
+    assert epoch_seconds(std.time.Timestamp { ns: -1_500_000_000 }) == -2
+    assert epoch_seconds(std.time.Timestamp { ns: -2_000_000_000 }) == -2
+    // The ends of what a timestamp holds.
+    assert epoch_seconds(std.time.Timestamp { ns: std.i64.MAX }) == 9_223_372_036
+    assert epoch_seconds(std.time.Timestamp { ns: std.i64.MIN }) == -9_223_372_037
+    // Whole seconds come back as they went in.
+    for s in [-9_223_372_036i64, -86_400, -1, 0, 1, 1_700_000_000, 9_223_372_036] {
+        assert epoch_seconds(from_epoch_seconds(s)) == s
+    }
+    // As the wire forms round: one nanosecond before the epoch travels as the second -1.
+    assert aws.internal.date_time(-1) == "1969-12-31T23:59:59.999Z"
+    assert aws.internal.epoch_seconds(-1) == "-0.001"
+}
+
+test "is asks for a service error with a code, failed_as for a failure of this side with one" {
+    let timeout = Error { kind: .Transport, code: aws.error.TIMEOUT, message: "nothing came" }
+    assert timeout.failed_as(aws.error.TIMEOUT)
+    assert !timeout.is(aws.error.TIMEOUT)
+    assert !timeout.failed_as(aws.error.CONNECTION_ERROR)
+    // Every kind but `.Service` is a failure of this side.
+    for kind in [ErrorKind.Transport, ErrorKind.Credentials, ErrorKind.Signing, ErrorKind.Serialization, ErrorKind.Config, ErrorKind.Wait] {
+        let e = Error { kind, code: "InvalidInput", message: "" }
+        assert e.failed_as("InvalidInput") && !e.is("InvalidInput")
+    }
+    // A service has errors called as codes of the client are: an error response is never one
+    // of the client's failures, and a failure of the client never the service's error.
+    let answered = Error { kind: .Service, code: "InvalidInput", message: "", status: 400 }
+    assert answered.is(aws.error.INVALID_INPUT) && !answered.failed_as(aws.error.INVALID_INPUT)
+    let missing = Error { kind: .Service, code: aws.error.NOT_FOUND, message: "", status: 404 }
+    assert missing.is(aws.error.NOT_FOUND) && !missing.failed_as(aws.error.NOT_FOUND)
+    let waited = Error { kind: .Wait, code: aws.error.WAITER_TIMEOUT, message: "" }
+    assert waited.failed_as(aws.error.WAITER_TIMEOUT) && !waited.failed_as(aws.error.WAITER_FAILED) && !waited.is(aws.error.WAITER_TIMEOUT)
+}
+
 test "an error response fails with the code and message of the service" {
     provide { std.sys.Clock.Test, std.sys.Random.Fixed } {
         let e = echo_error([reply(400, "{\"__type\":\"com.amazonaws.demo#ResourceNotFoundException\",\"message\":\"no such thing\"}")])

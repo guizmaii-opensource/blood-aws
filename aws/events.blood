@@ -1,15 +1,19 @@
 namespace aws
 
-/// Support. The events of one operation: the members of the union its stream is in the model,
-/// without those that are errors. The generator writes one `impl` for each such union, next to
-/// the `enum` the union is generated as; nothing here is meant to be written by hand.
+/// The events of one operation: the members of the union its stream is in the model, without
+/// those that are errors. The bound of `aws.Events.next` and `aws.Events.rest`.
+///
+/// The trait is promised to exist, as that bound: a generated union of events has it, and a
+/// signature may name it. Its methods are support, what the generator writes one `impl` of
+/// for each such union, next to the `enum` the union is generated as: they may change in a
+/// minor version, and nothing here is meant to be written or called by hand.
 pub trait EventUnion {
-    /// The event called `name`, read from the payload of its message, as one is whose message
+    /// Support. The event called `name`, read from the payload of its message, as one is whose message
     /// had no header for a member. `.None` for a name this client does not know: an event a
     /// newer service sends, which is passed over.
     fn from_event(name: str, payload: [u8]) -> Option<Self> fails { Error }
 
-    /// The event called `name`, read from its message: what `aws.Events.next` asks for. A
+    /// Support. The event called `name`, read from its message: what `aws.Events.next` asks for. A
     /// union whose events keep everything in their payload has the body below, which hands
     /// the payload to `from_event`. One with an event that has members in the headers of its
     /// message (`smithy.api#eventHeader`) reads those here too.
@@ -17,19 +21,19 @@ pub trait EventUnion {
         Self.from_event(name, message.payload)?
     }
 
-    /// The code of the error whose member of the union is called `name`, as `Error.code` holds
+    /// Support. The code of the error whose member of the union is called `name`, as `Error.code` holds
     /// it: `throttlingException` is `ThrottlingException`. A name the union does not have is
     /// its own code.
     fn error_code(name: str) -> str
 
-    /// The HTTP status the model gives the error whose member is called `name`: what the
+    /// Support. The HTTP status the model gives the error whose member is called `name`: what the
     /// service answers with when the error comes before the stream and not in it. It says
     /// whether the error is one that another try can get past, as the status of an error
     /// response does. 0 for a name the union does not have, and where the model has no error
     /// in the stream.
     fn error_status(name: str) -> u16 { 0 }
 
-    /// Whether the model marks the error whose member is called `name` as one another try can
+    /// Support. Whether the model marks the error whose member is called `name` as one another try can
     /// get past (`smithy.api#retryable`): it is one then, whatever its status says.
     fn error_retryable(name: str) -> bool { false }
 }

@@ -120,7 +120,7 @@ priv fn whole_line(op: OpDef) -> str {
 
 /// What the doc of an operation says of a body that is written as it comes.
 priv fn upload_line(op: OpDef) -> str {
-    let signed = if op.unhashed { "" } else { " The service checks the body against the signature of the request, so `aws.UploadOptions.sha256` says the SHA-256 of the whole body before the first byte." }
+    let signed = if op.unhashed { "" } else { " The service checks the body against the signature of the request, so `aws.BodyOptions.sha256` says the SHA-256 of the whole body before the first byte." }
     "`${op.sends_whole}` with its body as it comes, an `aws.Upload`: the request goes out with what the input says, the bytes are written to the upload piece by piece and are not kept in memory, and `finish` gives the answer. `${op.body_field}` stays out of the input, and the upload has to be closed.${signed}"
 }
 
@@ -182,7 +182,7 @@ priv fn op_doc(op: OpDef) -> str {
 priv fn op_signature(op: OpDef) -> str {
     if !op.sends_whole.is_empty() {
         let stored = if op.output.is_empty() { "aws.NoOutput" } else { op.output.clone() }
-        return "fn ${op.name}(input: ${op.input}, options: aws.UploadOptions) -> aws.Upload<${stored}> fails { aws.Error }"
+        return "fn ${op.name}(input: ${op.input}, options: aws.BodyOptions) -> aws.Upload<${stored}> fails { aws.Error }"
     }
     let input = if op.input.is_empty() { "" } else { "input: ${op.input}" }
     let output = if op.answer == "events" {
@@ -743,18 +743,19 @@ priv fn render_union_json(d: StructDef) -> str {
     out.push("        let out: ${d.name} = .Unknown(aws.UnknownMember {})\n")
     out.push("        aws.internal.json_open(bytes, mut at, depth)?\n")
     out.push("        let first = true\n")
+    // A second member that is set is refused: a union has one.
+    out.push("        let members: u64 = 0\n")
     out.push("        loop {\n")
-    out.push("            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }\n")
+    out.push("            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }\n")
     out.push("            match key {\n")
     for f in d.fields {
         let read = if f.float { "json_float_value" } else { "json_value" }
         let value = from_wire(f.wire_ty, "aws.internal.${read}<${sent_type(f)}>(bytes, mut at, depth, key)?")
         out.push("                ${string_literal(f.wire)} => out = .${f.variant}(${value}),\n")
     }
-    // A member the client knows wins over one it does not, wherever they stand.
     out.push("                _ => {\n")
     out.push("                    aws.internal.json_skip(bytes, mut at, depth)?\n")
-    out.push("                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }\n")
+    out.push("                    out = .Unknown(aws.UnknownMember { name: key })\n")
     out.push("                },\n")
     out.push("            }\n")
     out.push("        }\n")
@@ -779,6 +780,8 @@ priv fn render_union_cbor(d: StructDef) -> str {
     out.push("        }\n")
     out.push("    }\n\n")
     out.push("    fn from_cbor(v: aws.cbor.Value) -> ${d.name} fails { aws.Error } {\n")
+    // More than one member that is set is refused: a union has one.
+    out.push("        aws.internal.cbor_union_one(v)?\n")
     for f in d.fields {
         out.push("        if aws.internal.get_cbor_opt<${sent_type(f)}>(v, ${string_literal(f.wire)})? is .Some(m) { return .${f.variant}(${from_wire(f.wire_ty, "m")}) }\n")
     }
@@ -814,6 +817,8 @@ priv fn render_union_xml(d: StructDef) -> str {
     out.push("        }\n")
     out.push("    }\n\n")
     out.push("    fn from_xml(node: aws.xml.Node) -> ${d.name} fails { aws.Error } {\n")
+    // More than one member is refused: a union has one.
+    out.push("        aws.internal.xml_union_one(node)?\n")
     for f in d.fields {
         let (kind, over) = member_over(f)
         let name = string_literal(f.wire)
@@ -1359,7 +1364,7 @@ priv fn render_waiters(p: Plan) -> str {
         if viewed {
             out.push("\n")
             out.push(doc_lines("The answer of `${op.wire}` as the paths of its waiters see it: the members they name, under their names in the model.", ""))
-            out.push("priv fn ${view_fn(op.name)}(out: ${p.package}.${op.output}) -> aws.jmespath.Value {\n")
+            out.push("priv fn ${op.view_name}(out: ${p.package}.${op.output}) -> aws.jmespath.Value {\n")
             let n: u64 = 0
             let whole = ViewDef { key: "", field: "", required: true, kind: "object", inner: op.view.clone() }
             let body = ""
@@ -1391,7 +1396,7 @@ priv fn render_waiters(p: Plan) -> str {
             out.push("        ],\n")
             out.push("    }\n")
             let call = "${p.package}.${p.service}.${op.name}(${if op.input.is_empty() { "" } else { "input" }})"
-            let view = if viewed { "{ out => ${view_fn(op.name)}(out) }" } else { "{ _ => aws.jmespath.Value.Null }" }
+            let view = if viewed { "{ out => ${op.view_name}(out) }" } else { "{ _ => aws.jmespath.Value.Null }" }
             out.push("    waiter.wait(options, { => try ${call} }, ${view})?\n")
             out.push("}\n")
         }

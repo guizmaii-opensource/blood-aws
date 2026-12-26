@@ -261,7 +261,7 @@ test "TokenProvider.Static serves its token, to an upload and to a stream of eve
         assert (TapeCtl.sent()[0].header("authorization") ?? "") == "Bearer fixed-token"
     }
     provide { std.sys.Random.Fixed, Taker(true, 200, "", 0), std.sys.Clock.Test, Call.Live(Config { region_name: "eu-west-1", endpoint_url: "https://store.example" }), TokenProvider.Static("fixed-token"), Call.Bearer.WithProvider("store") } {
-        assert store("store", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abc"])? == "yes after 3 bytes"
+        assert store("store", false, StoreAsk { bucket: "logs", key: "a" }, BodyOptions {}, ["abc"])? == "yes after 3 bytes"
         assert (TakerCtl.begun()[0].header("authorization") ?? "") == "Bearer fixed-token"
     }
     provide {

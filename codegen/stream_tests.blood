@@ -140,6 +140,14 @@ priv fn op_named(p: Plan, name: str) -> OpDef {
     OpDef { name: "missing ${name}", wire: "", doc: "", input: "", output: "", errors: [], skipped: "" }
 }
 
+priv fn name_set(names: Vec<str>) -> Set<str> {
+    let out: Set<str> = []
+    for n in names {
+        let _ = out.insert(n.clone())
+    }
+    out
+}
+
 /// What the client calls its operations, the skipped ones too.
 priv fn op_names(p: Plan) -> Vec<str> {
     let out: Vec<str> = []
@@ -618,14 +626,34 @@ test "an answer whose payload is a stream of bytes is there a second time, as it
     assert written.contains("        aws.internal.call_rest<ThingRef, ThingData>(ShelfStore.api(), aws.RestOp { name: \"GetThingData\"")
 }
 
-test "the variant of an operation takes no name an operation has" {
-    // `get_crate_stream` is the name of an operation of the model here: the variant of
-    // `GetCrate` is given its name after every operation has one.
+test "the stream form of an operation keeps its name when the model has an operation called that" {
+    // A later model has an operation `GetCrateStream` beside `GetCrate`: `get_crate_stream`
+    // still names the form of `GetCrate` that hands its payload over as it arrives, as it did
+    // before the model had that operation, and the operation of the model takes the number.
     let p = plan_text(xml_with("com.example#Transform", "com.example#GetCrateStream")).ok() ?? empty_plan()
-    assert the_op(p, "GetCrateStream").name == "get_crate_stream" && the_op(p, "GetCrateStream").answer == ""
-    let variant = op_named(p, "get_crate_stream_2")
+    let variant = op_named(p, "get_crate_stream")
     assert variant.wire == "GetCrate" && variant.answer == "bytes" && variant.whole == "get_crate" && variant.payload_field == "body"
-    assert render_op(variant).ends_with("    fn get_crate_stream_2(input: CrateRef) -> aws.Streamed<GetCrateOutput> fails { aws.Error } { fail aws.internal.not_provided(\"get_crate_stream_2\") }\n")
+    assert the_op(p, "GetCrate").name == "get_crate" && the_op(p, "GetCrate").streamed == "get_crate_stream"
+    assert render_op(variant).ends_with("    fn get_crate_stream(input: CrateRef) -> aws.Streamed<GetCrateOutput> fails { aws.Error } { fail aws.internal.not_provided(\"get_crate_stream\") }\n")
+    assert the_op(p, "GetCrateStream").name == "get_crate_stream_2" && the_op(p, "GetCrateStream").answer == ""
+    assert render_op(the_op(p, "GetCrateStream")).contains("@aws.op(name: \"GetCrateStream\"")
+    assert render_op(the_op(p, "GetCrateStream")).contains("    fn get_crate_stream_2(")
+    // The name is kept for the form before any operation is named, so it does not matter
+    // which of the two operations the model lists first.
+    assert unique_operation("get_crate_stream", name_set([]), name_set(["get_crate_stream"])) == "get_crate_stream_2"
+    assert unique_operation("get_crate_stream", name_set(["get_crate_stream_2"]), name_set(["get_crate_stream"])) == "get_crate_stream_3"
+    assert unique_operation("get_crate_stream", name_set([]), name_set(["get_crate_stream", "get_crate_stream_2"])) == "get_crate_stream_3"
+    assert unique_operation("get_crate", name_set([]), name_set(["get_crate_stream"])) == "get_crate"
+    assert unique_operation("get_crate", name_set(["get_crate"]), name_set([])) == "get_crate_2"
+    assert unique_operation("r#type", name_set([]), name_set([])) == "r#type"
+    assert unique_operation("r#type", name_set(["r#type"]), name_set([])) == "type_2"
+    // Every other function of the client is what it was without that operation.
+    let before = op_names(xml_plan())
+    let after = op_names(p)
+    for name in before {
+        if name == "transform" { continue }
+        assert after.contains(name)
+    }
     // Without the clash it is called after its operation.
     assert op_named(xml_plan(), "get_crate_stream").wire == "GetCrate"
     // An operation named like a keyword of Blood is written raw. Its variant is named after
@@ -636,6 +664,19 @@ test "the variant of an operation takes no name an operation has" {
     assert raw_variant.wire == "Type" && raw_variant.answer == "bytes" && raw_variant.whole == "r#type"
     assert render_op(raw_variant).ends_with("    fn type_stream(input: CrateRef) -> aws.Streamed<TypeOutput> fails { aws.Error } { fail aws.internal.not_provided(\"type_stream\") }\n")
     assert op_named(xml_plan(), "get_crate_stream_2").name == "missing get_crate_stream_2"
+}
+
+test "the names kept for the other forms of the operations come from the model alone" {
+    let model = loaded(XML_MODEL)
+    let ats: Vec<u64> = []
+    for k in 0..model.shapes.len() {
+        if model.shapes[k].kind == .Operation { ats.push(k) }
+    }
+    let kept = reserved_variants(model, ats, true)
+    assert kept.contains("get_crate_stream") && kept.contains("put_crate_upload")
+    assert !kept.contains("put_crate_stream") && !kept.contains("get_crate_upload") && !kept.contains("get_rules_stream")
+    // Only a REST service has such forms.
+    assert reserved_variants(model, ats, false).is_empty()
 }
 
 test "only an answer has a variant, and only one with an input and a payload of bytes" {

@@ -199,6 +199,8 @@ pub fn Body.close(move b: Body) needs { Call } {
 pub linear struct Streamed<O> {
     /// The output of the operation, without the member that is the stream.
     pub output: O
+    /// The payload, as it arrives: read it with `next`, `read` or `rest`, here or through the
+    /// `Streamed` itself.
     pub body: Body
 }
 

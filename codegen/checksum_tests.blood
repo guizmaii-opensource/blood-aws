@@ -39,7 +39,7 @@ test "an operation tells the client what the model says of its checksums" {
     assert render_op(op_named(p, "get_crate_stream")).contains("checksum_mode: \"x-amz-sdk-checksum-algorithm\", checksum_answers: \"CRC32 SHA256\")\n    fn get_crate_stream(")
     // The form whose body is written piece by piece says the header of the algorithm, for the
     // checksum that comes behind such a body.
-    assert render_op(op_named(p, "put_crate_upload")).ends_with("    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", checksum_algorithm: \"x-amz-sdk-checksum-algorithm\")\n    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided(\"put_crate_upload\") }\n")
+    assert render_op(op_named(p, "put_crate_upload")).ends_with("    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", checksum_algorithm: \"x-amz-sdk-checksum-algorithm\")\n    fn put_crate_upload(input: PutCrateRequest, options: aws.BodyOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided(\"put_crate_upload\") }\n")
 
     // A client that is written out says the same.
     let written = render_service_as(p, false)

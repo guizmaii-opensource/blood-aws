@@ -89,8 +89,10 @@ pub struct WaitOptions {
     /// short for it: the wait ends when the time that is left is no longer than the shortest
     /// pause.
     pub max_wait_s: u64
-    /// Other pauses than the waiter's own, in seconds.
+    /// Another shortest pause than the waiter's own, in seconds: the pause before the second
+    /// call, which the later ones grow from.
     pub min_delay_s: Option<u64> = .None
+    /// Another longest pause than the waiter's own, in seconds: no pause grows beyond it.
     pub max_delay_s: Option<u64> = .None
 }
 

@@ -210,7 +210,7 @@ priv fn discovered_base(config: Config, req: Request) -> str fails { Error } {
 /// - `ChecksumMismatch`, and any code a transport of your own gives: an answer came, or
 ///   nothing is known of what happened. It fails the call.
 priv fn unanswered(e: Error) -> bool {
-    e.kind == .Transport && (e.code == aws.error.CONNECTION_ERROR || e.code == aws.error.TIMEOUT)
+    e.failed_as(aws.error.CONNECTION_ERROR) || e.failed_as(aws.error.TIMEOUT)
 }
 
 /// Whose calls these are, as far as the signer says: the access key id it signs with, else

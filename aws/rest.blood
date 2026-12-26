@@ -183,11 +183,16 @@ pub trait RestInput {
         aws.internal.WireDateTime, aws.internal.WireHttpDate, aws.internal.WireEpoch,
     ],
 )
-/// Support.
+/// The output of a REST operation. The bound of `aws.Upload.finish`.
+///
+/// The trait is promised to exist, as that bound: the output of a generated REST operation has
+/// it (`@derive(aws.RestOutput)`), and a signature may name it. Its methods are support, what
+/// the deriver writes: they may change in a minor version.
 pub trait RestOutput {
+    /// Support. The output, each member read from its place of the response.
     fn unbind(resp: HttpResponse) -> Self fails { Error }
 
-    /// Whether `unbind` reads the body as an XML document, and so takes an error document in
+    /// Support. Whether `unbind` reads the body as an XML document, and so takes an error document in
     /// a successful answer as the failure of the call (`Request.late_errors`). The deriver says
     /// yes for an output with members in an XML body.
     fn xml_document() -> bool { false }
@@ -942,7 +947,7 @@ pub fn rest_output<O: aws.RestOutput>(resp: aws.HttpResponse) -> O fails { aws.E
 /// the body is not at hand: `aws.Call.Live` is told what the operation takes and requires
 /// (`Request.checksum_algorithm`, `Request.checksum_required`) and sends the checksum behind
 /// the body, or in a header where the body goes out whole after all.
-pub fn call_rest_upload<I: aws.RestInput, O: aws.RestOutput>(api: aws.Api, op: aws.RestOp, input: I, options: aws.UploadOptions) -> aws.Upload<O> needs { aws.Call } fails { aws.Error } {
+pub fn call_rest_upload<I: aws.RestInput, O: aws.RestOutput>(api: aws.Api, op: aws.RestOp, input: I, options: aws.BodyOptions) -> aws.Upload<O> needs { aws.Call } fails { aws.Error } {
     // What the operation says of the checksum of an answer is not asked of an upload.
     let written = aws.RestOp { name: op.name.clone(), method: op.method.clone(), uri: op.uri.clone(), host_prefix: op.host_prefix.clone(), bucket: op.bucket.clone(), checksum: op.checksum, checksum_algorithm: op.checksum_algorithm.clone(), unsigned_payload: op.unsigned_payload }
     let parts = bound<I>(api, input)?

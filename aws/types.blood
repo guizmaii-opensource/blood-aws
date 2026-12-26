@@ -3,17 +3,21 @@ namespace aws
 /// Binary data. The JSON protocols carry it as standard base64.
 @derive(Eq, Default)
 pub struct Blob {
+    /// The data itself, not its base64.
     pub bytes: Vec<u8>
 }
 
+/// A blob that holds a copy of `bytes`.
 pub fn Blob.from_bytes(bytes: [u8]) -> Blob {
     Blob { bytes: std.slice.to_vec(bytes) }
 }
 
+/// A blob that holds `text` as UTF-8.
 pub fn Blob.from_text(text: str) -> Blob {
     Blob { bytes: std.bytes.of_str(text) }
 }
 
+/// The data as text. Fails when it is not UTF-8.
 pub fn Blob.to_text(b: Blob) -> str fails { std.Malformed } {
     std.bytes.to_str(b.bytes)?
 }
@@ -28,6 +32,7 @@ pub fn Blob.to_text(b: Blob) -> str fails { std.Malformed } {
 /// keep more of what it was sent.
 @derive(Eq, Default)
 pub struct UnknownMember {
+    /// The member's name on the wire; empty for a union of which no member is set.
     pub name: str = ""
 }
 
@@ -67,9 +72,12 @@ pub fn from_epoch_seconds(seconds: i64) -> std.time.Timestamp {
     std.time.Timestamp { ns: aws.internal.ns_of_seconds(seconds) }
 }
 
-/// The whole seconds since the Unix epoch of `t`; what is finer is dropped.
+/// The whole seconds since the Unix epoch of `t`, rounded down: the second `t` is in. What is
+/// finer is dropped, towards the past for an instant before 1970 as for one after it, so one
+/// nanosecond before the epoch is -1 and a second and a half before it is -2. The forms a
+/// timestamp travels in round the same way.
 pub fn epoch_seconds(t: std.time.Timestamp) -> i64 {
-    t.ns / 1_000_000_000
+    std.i64.div_floor(t.ns, 1_000_000_000)
 }
 
 /// Whether `t` is the last instant a `std.time.Timestamp` holds, 2262-04-11T23:47:16Z.

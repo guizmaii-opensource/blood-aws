@@ -349,6 +349,10 @@ priv struct OpDef {
     priv whole: str = ""
     priv payload_field: str = ""
     priv payload_required: bool = false
+    /// The function of `waiters.blood` that writes the answer of this operation down for its
+    /// waiters (`answer_of_describe_table`). It is private there, and named after the waiters
+    /// are, so that it never takes the name of one.
+    priv view_name: str = ""
     /// The variant of this operation that hands its payload over as it arrives, as the client
     /// calls it (`get_object_stream`). Empty for an operation that has none.
     priv streamed: str = ""
@@ -2208,8 +2212,43 @@ priv fn without_helpers(op: OpDef) -> OpDef {
     variant
 }
 
+/// The names the other forms of the operations at `op_ats` have, whichever operations the
+/// model has besides: `{operation}_stream` for a REST operation whose answer holds a stream
+/// of bytes, `{operation}_upload` for one whose input holds one. An operation of the model
+/// that would be called so takes a number behind its name instead (`unique_operation`).
+///
+/// The other helpers of an operation cannot meet an operation's name: the pages
+/// (`pages.list_tables`) and the presigned form (`presign.get_object`) are called as their
+/// operation is, in a namespace of their own, and so are the waiters (`waiters.table_exists`),
+/// which are named among themselves. An operation that answers with events, or takes them,
+/// has one form, under its own name.
+priv fn reserved_variants(model: Model, op_ats: Vec<u64>, rest: bool) -> Set<str> {
+    let out: Set<str> = []
+    if !rest { return out }
+    for at in op_ats {
+        let op = model.shapes[at]
+        let base = snake_case(op.name)
+        if answers_bytes(model, op.output) { let _ = out.insert("${base}_stream") }
+        if answers_bytes(model, op.input) { let _ = out.insert("${base}_upload") }
+    }
+    out
+}
+
+/// The name of an operation of the model: `name`, or with the first number behind it that
+/// makes a name neither `taken` by an earlier operation nor `reserved` for another form of
+/// one (`reserved_variants`).
+priv fn unique_operation(name: str, taken: Set<str>, reserved: Set<str>) -> str {
+    let bare: str = if name.starts_with("r#") { name[2..].clone() } else { name.clone() }
+    if !taken.contains(name) && !reserved.contains(bare) { return name.clone() }
+    loop (n: u64 = 2) {
+        let candidate = "${bare}_${n}"
+        if !taken.contains(candidate) && !reserved.contains(candidate) { break candidate }
+        continue(n + 1)
+    }
+}
+
 /// The function that writes down the answer of the operation `op` for its waiters:
-/// `answer_of_describe_table`.
+/// `answer_of_describe_table`, unless a waiter is called that (`OpDef.view_name`).
 priv fn view_fn(op: str) -> str {
     let base: str = if op.starts_with("r#") { op[2..].clone() } else { op.clone() }
     "answer_of_${base}"
@@ -2494,11 +2533,20 @@ priv fn plan_as(model: Model, source: str, name_space: str) -> Plan fails { Erro
     let fn_names: Set<str> = []
     // `@derive(aws.Client)` writes `fn {T}.api`.
     let _ = fn_names.insert("api")
+    // The names of the other forms of the operations are theirs before any operation is
+    // named: `get_object_stream` is the form of `GetObject` that hands its payload over as it
+    // arrives, whether or not the model has an operation `GetObjectStream`, and whichever
+    // came first. The operation of the model is the one that takes a number behind its name
+    // (`get_object_stream_2`), so a model that gains such an operation renames nothing that
+    // was generated before. What decides is the model alone, not what the generator makes of
+    // it: a REST operation with a stream of bytes in its answer has its `_stream`, one with a
+    // stream of bytes in its input its `_upload`.
+    let variant_names = reserved_variants(model, op_ats, rest)
     let error_ids: Set<str> = []
     let error_ats: Vec<u64> = []
     for k in 0..op_ats.len() {
         let op = model.shapes[op_ats[k]]
-        let name = unique_snake(field_name(op.name), fn_names)
+        let name = unique_operation(field_name(op.name), fn_names, variant_names)
         let _ = fn_names.insert(name.clone())
         let error_names: Vec<str> = []
         if reasons[k].is_empty() {
@@ -2584,14 +2632,17 @@ priv fn plan_as(model: Model, source: str, name_space: str) -> Plan fails { Erro
         ops.push(planned)
     }
     listed_copies_marked(traits.sdk_id, protocol, ops)?
-    // The waiters are named once every operation is: the function that writes an answer down
-    // for them takes its name first.
+    // The waiters are named first, among themselves, and the private function that writes an
+    // answer down for them after: it is the one that takes a number behind its name should a
+    // waiter be called as it is, so a model that gains an operation renames no waiter.
     let waiter_names: Set<str> = []
-    for o in ops {
-        let _ = waiter_names.insert(view_fn(o.name))
-    }
     for k in 0..ops.len() {
         plan_waiters(model, structs, names, model.shapes[op_ats[k]], service_shape.errors, protocol == "awsQuery", mut waiter_names, mut ops[k])
+    }
+    for op in mut ops {
+        let name = unique_snake(view_fn(op.name), waiter_names)
+        let _ = waiter_names.insert(name.clone())
+        op.view_name = name
     }
     // The operation that tells where the others go is known once every name is.
     let finder = ""
@@ -2625,8 +2676,8 @@ priv fn plan_as(model: Model, source: str, name_space: str) -> Plan fails { Erro
     }
 
     // An operation of a REST service whose answer has a stream of bytes for its payload is
-    // there a second time, to hand the payload over as it arrives. The variants are named
-    // once every operation has its name, so that none takes the name of an operation.
+    // there a second time, to hand the payload over as it arrives. The names of the variants
+    // were kept for them before the operations were named (`reserved_variants`).
     let whole_ops = ops
     ops = []
     for k in 0..whole_ops.len() {

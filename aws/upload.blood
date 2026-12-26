@@ -1,7 +1,9 @@
 namespace aws
 
-/// What an upload says of the body it is about to write.
-pub struct UploadOptions {
+/// What an upload says of the body it is about to write: the second parameter of the
+/// `_upload` form of an operation (`S3.put_object_upload(input, aws.BodyOptions { length:
+/// .Some(n) })`). Not the options of a transfer, which are `aws.s3transfer.UploadOptions`.
+pub struct BodyOptions {
     /// How many bytes the body has. With it the request says its length, which Amazon S3 and
     /// most services want; without it the body goes out in chunks, which few take. An input
     /// that has a member for the `Content-Length` header says it there as well: either is
@@ -44,7 +46,7 @@ priv const MOST_KEPT: u64 = MOST_AT_ONCE
 /// ```blood
 /// let upload = aws.s3.S3.put_object_upload(
 ///     aws.s3.PutObjectRequest { bucket: "logs", key: "2026.gz" },
-///     aws.UploadOptions { length: .Some(size) },
+///     aws.BodyOptions { length: .Some(size) },
 /// )?
 /// defer upload.close()
 /// loop {
@@ -98,7 +100,7 @@ priv fn upload_misuse(request: Request, message: str) -> Error {
 /// caller's.
 ///
 /// `unsigned` says that the service takes a body its signature does not cover.
-pub fn Upload.begin<O>(request: Request, options: UploadOptions, unsigned: bool) -> Upload<O> needs { Call } fails { Error } {
+pub fn Upload.begin<O>(request: Request, options: BodyOptions, unsigned: bool) -> Upload<O> needs { Call } fails { Error } {
     let req = request.clone()
     if !req.body.is_empty() {
         fail upload_misuse(req, "the input holds ${req.body.len()} bytes of body, and the body of an upload is what is written to it: leave that member unset")

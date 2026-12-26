@@ -377,6 +377,40 @@ test "the other restXml services wrap the error in ErrorResponse" {
     assert e.status == 400
 }
 
+test "every name of a status is a constant of aws.error, in every protocol" {
+    let named: Vec<(u16, str)> = [
+        (301, aws.error.MOVED_PERMANENTLY), (304, aws.error.NOT_MODIFIED), (400, aws.error.BAD_REQUEST),
+        (401, aws.error.UNAUTHORIZED), (403, aws.error.FORBIDDEN), (404, aws.error.NOT_FOUND),
+        (405, aws.error.METHOD_NOT_ALLOWED), (409, aws.error.CONFLICT), (412, aws.error.PRECONDITION_FAILED),
+        (416, aws.error.REQUESTED_RANGE_NOT_SATISFIABLE), (429, aws.error.TOO_MANY_REQUESTS),
+        (500, aws.error.INTERNAL_SERVER_ERROR), (501, aws.error.NOT_IMPLEMENTED), (502, aws.error.BAD_GATEWAY),
+        (503, aws.error.SERVICE_UNAVAILABLE), (504, aws.error.GATEWAY_TIMEOUT), (418, aws.error.UNKNOWN_ERROR),
+        (599, aws.error.UNKNOWN_ERROR),
+    ]
+    assert named.len() == 18
+    for protocol in ["restXml", "awsQuery", "ec2Query", "restJson1", "awsJson1_0", "awsJson1_1", "rpcv2Cbor"] {
+        for pair in named {
+            let e = aws.internal.error_of(protocol, HttpResponse { status: pair.0 })
+            // A service error, matched with `is` and never with `failed_as`.
+            assert e.kind == .Service && e.code == pair.1 && e.status == pair.0
+            assert e.is(pair.1) && !e.failed_as(pair.1)
+        }
+    }
+    // The values are what they were before they had constants.
+    assert aws.error.NOT_FOUND == "NotFound" && aws.error.FORBIDDEN == "Forbidden" && aws.error.PRECONDITION_FAILED == "PreconditionFailed"
+    assert aws.error.NOT_MODIFIED == "NotModified" && aws.error.MOVED_PERMANENTLY == "MovedPermanently" && aws.error.BAD_REQUEST == "BadRequest"
+    assert aws.error.UNAUTHORIZED == "Unauthorized" && aws.error.METHOD_NOT_ALLOWED == "MethodNotAllowed" && aws.error.CONFLICT == "Conflict"
+    assert aws.error.REQUESTED_RANGE_NOT_SATISFIABLE == "RequestedRangeNotSatisfiable" && aws.error.TOO_MANY_REQUESTS == "TooManyRequests"
+    assert aws.error.INTERNAL_SERVER_ERROR == "InternalServerError" && aws.error.NOT_IMPLEMENTED == "NotImplemented" && aws.error.BAD_GATEWAY == "BadGateway"
+    assert aws.error.SERVICE_UNAVAILABLE == "ServiceUnavailable" && aws.error.GATEWAY_TIMEOUT == "GatewayTimeout" && aws.error.UNKNOWN_ERROR == "UnknownError"
+    // An error that ends a stream of events without a code is the last of them.
+    assert aws.internal.event_error("", "m", "r").is(aws.error.UNKNOWN_ERROR)
+    assert aws.internal.event_exception("restJson1", "", 0, [], "r").is(aws.error.UNKNOWN_ERROR)
+    // A code the service sent is that code, whatever the status.
+    let coded = aws.internal.error_of("restXml", HttpResponse { status: 404, body: std.bytes.of_str("<Error><Code>NoSuchKey</Code></Error>") })
+    assert coded.is("NoSuchKey") && !coded.is(aws.error.NOT_FOUND)
+}
+
 test "an error without a document is named by its status" {
     // What a HEAD request gets: Amazon S3's model calls a missing object `NotFound`.
     let missing = aws.internal.error_of("restXml", HttpResponse { status: 404, headers: [Header { name: "x-amz-request-id", value: "R3" }] })

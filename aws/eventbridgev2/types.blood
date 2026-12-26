@@ -652,6 +652,7 @@ impl aws.Cbor for EventSourceConfiguration {
     }
 
     fn from_cbor(v: aws.cbor.Value) -> EventSourceConfiguration fails { aws.Error } {
+        aws.internal.cbor_union_one(v)?
         if aws.internal.get_cbor_opt<AwsServiceEventsSourceConfiguration>(v, "AwsServiceEventsConfiguration")? is .Some(m) { return .AwsServiceEventsConfiguration(m) }
         if aws.internal.get_cbor_opt<PartnerEventsSourceConfiguration>(v, "PartnerEventsConfiguration")? is .Some(m) { return .PartnerEventsConfiguration(m) }
         if aws.internal.get_cbor_opt<WebhookEventsSourceConfiguration>(v, "WebhookEventsConfiguration")? is .Some(m) { return .WebhookEventsConfiguration(m) }
@@ -2003,6 +2004,7 @@ impl aws.Cbor for WebhookAuthConfiguration {
     }
 
     fn from_cbor(v: aws.cbor.Value) -> WebhookAuthConfiguration fails { aws.Error } {
+        aws.internal.cbor_union_one(v)?
         if aws.internal.get_cbor_opt<WebhookStaticTokenAuthConfiguration>(v, "StaticTokenAuthConfiguration")? is .Some(m) { return .StaticTokenAuthConfiguration(m) }
         if aws.internal.get_cbor_opt<WebhookBasicHttpAuthConfiguration>(v, "BasicHttpAuthConfiguration")? is .Some(m) { return .BasicHttpAuthConfiguration(m) }
         if aws.internal.get_cbor_opt<WebhookHmacAuthConfiguration>(v, "HmacAuthConfiguration")? is .Some(m) { return .HmacAuthConfiguration(m) }
@@ -2058,6 +2060,7 @@ impl aws.Cbor for WebhookCredential {
     }
 
     fn from_cbor(v: aws.cbor.Value) -> WebhookCredential fails { aws.Error } {
+        aws.internal.cbor_union_one(v)?
         if aws.internal.get_cbor_opt<str>(v, "StaticTokenSecretValue")? is .Some(m) { return .StaticTokenSecretValue(m) }
         if aws.internal.get_cbor_opt<str>(v, "BasicHttpPassword")? is .Some(m) { return .BasicHttpPassword(m) }
         if aws.internal.get_cbor_opt<str>(v, "HmacSecretValue")? is .Some(m) { return .HmacSecretValue(m) }

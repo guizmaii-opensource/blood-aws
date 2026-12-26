@@ -5,6 +5,10 @@ namespace aws
 /// The request must already carry its `host` header. A signer owns its credentials: the CRT
 /// layer in `aws.crt` resolves and uses them in C; `Signer.SigV4` asks `CredentialsProvider`.
 pub shareable service Signer {
+    /// `req` signed with Signature Version 4 for `signing_region` and `signing_name`: the
+    /// request with `x-amz-date`, the hash of its body, the session token where the
+    /// credentials have one, and `authorization`. The body is hashed unless `req.payload`
+    /// says what the signature says of it.
     fn sign(req: HttpRequest, signing_region: str, signing_name: str) -> HttpRequest fails { Error }
 
     /// The account of the credentials this signer signs with, where they say it
@@ -52,7 +56,7 @@ pub shareable service Signer {
         }
     }
 
-    /// Signs one event of a request whose body is a stream of events
+    /// Support. Signs one event of a request whose body is a stream of events
     /// (`HttpRequest.payload` is `aws.STREAMING_EVENTS`), and returns the message that goes
     /// out: `message`, which is an encoded event-stream message or nothing at all, inside a
     /// message that carries the time and the signature. `prior` is the signature before this
@@ -93,6 +97,8 @@ pub shareable service Signer {
 pub struct Presigned {
     /// `GET`, `PUT`: the URL is good for this method only.
     pub method: str
+    /// The URL to send the request to, with the signature in its query string. A secret for
+    /// as long as it is good.
     pub url: str
     /// The headers the signature covers besides `host`: the request is refused unless it is
     /// sent with each of them, as it is here. Empty for most requests, and then the URL is all
@@ -651,10 +657,24 @@ pub fn same_key(creds: aws.Credentials, key_id: str) fails { aws.Error } {
     }
 }
 
+/// How many bytes a signed event is longer than the message it carries: the frame of the
+/// message around it (12 bytes before, 4 after) and its two headers, `:date` (a timestamp, 15
+/// bytes) and `:chunk-signature` (32 bytes of signature, 52 in all). The message that goes
+/// out has the limit of every message, `aws.eventstream.MAX_MESSAGE`, so the event inside
+/// it may be this much shorter and no longer: `aws.Duplex.send` refuses a longer one before
+/// it is signed, with the words it has for any event that is too long.
+pub const SIGNED_EVENT_OVERHEAD: u64 = 83
+
 /// Signs one event as of `now`, using `creds`: what `Signer.sign_event` does. The signature is
 /// over the one before it (`prior`), the time, and `message`, with the key of the day of `now`.
+///
+/// A `message` that would make the signed event longer than a message may be
+/// (`SIGNED_EVENT_OVERHEAD`) is refused before anything is signed.
 pub fn sign_event(prior: str, message: [u8], creds: aws.Credentials, signing_region: str, signing_name: str, now: std.time.Timestamp) -> aws.EventSigned fails { aws.Error } {
     if prior.is_empty() { fail bad("an event is signed after the signature before it, and there is none: the request of the stream is signed first") }
+    if message.len() + SIGNED_EVENT_OVERHEAD > aws.eventstream.MAX_MESSAGE {
+        fail bad("the event is too large to send: ${aws.eventstream.over_long(message.len() + SIGNED_EVENT_OVERHEAD)}")
+    }
     if now.ns < 0 { fail bad("the clock says a time before 1970") }
     let amz_date = std.time.format_civil(std.time.utc(now), "%Y%m%dT%H%M%SZ")
     let date = amz_date[0..8].clone()
@@ -682,7 +702,7 @@ pub fn sign_event(prior: str, message: [u8], creds: aws.Credentials, signing_reg
         payload: message.to_vec(),
     }
     let bytes = try { aws.eventstream.encode(outer)? } catch {
-        aws.eventstream.TooLarge { .. } => fail bad("the event is larger than a message of an event stream may be"),
+        aws.eventstream.TooLarge { what } => fail bad("the event is too large to send: ${what}"),
     }
     aws.EventSigned { bytes, signature: std.enc.hex_str(signature) }
 }

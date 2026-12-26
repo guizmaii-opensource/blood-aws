@@ -8,4 +8,6 @@
 /// with the AWS Common Runtime C libraries.
 namespace aws
 
+/// The version of this package, as its releases are tagged without the `v`: what the client
+/// says of itself in the `user-agent` of every request.
 pub const VERSION: str = "0.7.0"

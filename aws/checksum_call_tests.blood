@@ -54,22 +54,22 @@ priv shareable service Sums {
     fn put_required_only(input: SumPut) fails { Error }
 
     @aws.op(name: "Put", method: "PUT", uri: "/things/{Key}", checksum_algorithm: "x-amz-sdk-checksum-algorithm")
-    fn put_upload(input: SumPut, options: UploadOptions) -> Upload<NoOutput> fails { Error }
+    fn put_upload(input: SumPut, options: BodyOptions) -> Upload<NoOutput> fails { Error }
 
     // The same three, for a body the signature does not cover, as Amazon S3 takes it: the
     // body a checksum can come behind.
     @aws.op(name: "Put", method: "PUT", uri: "/things/{Key}", checksum_algorithm: "x-amz-sdk-checksum-algorithm", unsigned_payload: true)
-    fn put_unsigned_upload(input: SumPut, options: UploadOptions) -> Upload<NoOutput> fails { Error }
+    fn put_unsigned_upload(input: SumPut, options: BodyOptions) -> Upload<NoOutput> fails { Error }
 
     @aws.op(name: "PutRequired", method: "PUT", uri: "/things/{Key}?required", checksum: true, checksum_algorithm: "x-amz-sdk-checksum-algorithm", unsigned_payload: true)
-    fn put_required_upload(input: SumPut, options: UploadOptions) -> Upload<NoOutput> fails { Error }
+    fn put_required_upload(input: SumPut, options: BodyOptions) -> Upload<NoOutput> fails { Error }
 
     @aws.op(name: "PutRequiredOnly", method: "PUT", uri: "/things/{Key}?required", checksum: true, unsigned_payload: true)
-    fn put_required_only_upload(input: SumPut, options: UploadOptions) -> Upload<NoOutput> fails { Error }
+    fn put_required_only_upload(input: SumPut, options: BodyOptions) -> Upload<NoOutput> fails { Error }
 
     // An operation whose model says nothing of a checksum.
     @aws.op(name: "PutPlain", method: "PUT", uri: "/things/{Key}?plain", unsigned_payload: true)
-    fn put_plain_upload(input: SumPut, options: UploadOptions) -> Upload<NoOutput> fails { Error }
+    fn put_plain_upload(input: SumPut, options: BodyOptions) -> Upload<NoOutput> fails { Error }
 
     @aws.op(name: "Get", method: "GET", uri: "/things/{Key}", checksum_mode: "x-amz-checksum-mode", checksum_answers: "CRC64NVME CRC32 XXHASH64 SHA256")
     fn get(input: SumGet) -> SumGot fails { Error }
@@ -231,14 +231,14 @@ test "a body that is written piece by piece and goes out whole after all has its
     // This transport takes a body whole, so the upload sends it whole at the end, when the
     // body is at hand: with the checksum a request that is sent whole is given.
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumNet(HttpResponse { status: 200 }, 0), Call.Live(sum_config()), Sums.Live } {
-        let upload = Sums.put_upload(SumPut { key: "a" }, UploadOptions {})?
+        let upload = Sums.put_upload(SumPut { key: "a" }, BodyOptions {})?
         defer upload.close()
         upload.write(std.bytes.of_str("hello"))?
         let _ = upload.finish_response()?
         // The algorithm the caller names, and the one a service requires.
-        sum_upload(SumPut { key: "a", algorithm: .Some("sha256") }, UploadOptions {}, ["hel", "lo"], 1)?
-        sum_upload(SumPut { key: "a" }, UploadOptions {}, ["hello"], 3)?
-        sum_upload(SumPut { key: "a", crc32: .Some("mine") }, UploadOptions {}, ["hello"], 1)?
+        sum_upload(SumPut { key: "a", algorithm: .Some("sha256") }, BodyOptions {}, ["hel", "lo"], 1)?
+        sum_upload(SumPut { key: "a" }, BodyOptions {}, ["hello"], 3)?
+        sum_upload(SumPut { key: "a", crc32: .Some("mine") }, BodyOptions {}, ["hello"], 1)?
         let sent = SumCtl.sent()
         assert std.text.from_utf8_lossy(sent[0].body) == "hello"
         assert sum_said(sent[0]) == "x-amz-sdk-checksum-algorithm: CRC32 | x-amz-checksum-crc32: NhCmhg=="
@@ -248,8 +248,8 @@ test "a body that is written piece by piece and goes out whole after all has its
         assert sum_said(sent[3]) == "x-amz-checksum-crc32: mine"
     }
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumNet(HttpResponse { status: 200 }, 0), Call.Live(sum_required_only()), Sums.Live } {
-        sum_upload(SumPut { key: "a" }, UploadOptions {}, ["hello"], 1)?
-        sum_upload(SumPut { key: "a" }, UploadOptions {}, ["hello"], 2)?
+        sum_upload(SumPut { key: "a" }, BodyOptions {}, ["hello"], 1)?
+        sum_upload(SumPut { key: "a" }, BodyOptions {}, ["hello"], 2)?
         assert sum_said(SumCtl.sent()[0]) == ""
         assert sum_said(SumCtl.sent()[1]) == "x-amz-sdk-checksum-algorithm: CRC32 | x-amz-checksum-crc32: NhCmhg=="
     }
@@ -350,7 +350,7 @@ priv layer SumTaker(status: u16, cut_after: u64): Transport, SumTakerCtl {
 /// Uploads `pieces` with one of the operations of `Sums`: 0 the one that takes a checksum, 1
 /// the same with a body its signature covers, 2 the one that requires a checksum, 3 the one
 /// that requires one and has no member to name its algorithm in, 4 the one that takes none.
-priv fn sum_upload(input: SumPut, options: UploadOptions, pieces: Vec<str>, which: u64) needs { Sums, Call } fails { Error } {
+priv fn sum_upload(input: SumPut, options: BodyOptions, pieces: Vec<str>, which: u64) needs { Sums, Call } fails { Error } {
     let upload = if which == 0 {
         Sums.put_unsigned_upload(input, options)?
     } else if which == 1 {
@@ -381,7 +381,7 @@ priv fn sum_framed(req: HttpRequest, body: Vec<u8>) -> str {
 }
 
 /// `sum_upload`, and then `sum_framed` of what the transport was given.
-priv fn sum_wire(input: SumPut, options: UploadOptions, pieces: Vec<str>, which: u64) -> str needs { Sums, Call, SumTakerCtl } fails { Error } {
+priv fn sum_wire(input: SumPut, options: BodyOptions, pieces: Vec<str>, which: u64) -> str needs { Sums, Call, SumTakerCtl } fails { Error } {
     sum_upload(input, options, pieces, which)?
     let begun = SumTakerCtl.begun()
     sum_framed(begun[begun.len() - 1], SumTakerCtl.body())
@@ -394,7 +394,7 @@ priv const HELLO_WORLD_CHUNKS: str = "5\r\nhello\r\n5\r\nworld\r\n0\r\nx-amz-che
 
 test "a body that is written piece by piece ends with its checksum, in the chunks and with the headers the AWS SDKs send" {
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumTaker(200, 0), Call.Live(sum_config()), Sums.Live } {
-        sum_upload(SumPut { key: "a" }, UploadOptions { length: .Some(10) }, ["hello", "world"], 0)?
+        sum_upload(SumPut { key: "a" }, BodyOptions { length: .Some(10) }, ["hello", "world"], 0)?
         let begun = SumTakerCtl.begun()
         assert begun.len() == 1 && begun[0].body.is_empty()
         // The bytes handed to the transport, which sends them in the chunks of HTTP: no
@@ -419,14 +419,14 @@ test "a body that is written piece by piece ends with its checksum, in the chunk
 }
 
 /// A `Call.Live` with the settings `config` over a transport that takes pieces.
-priv fn sum_trailed(config: Config, input: SumPut, options: UploadOptions, pieces: Vec<str>, which: u64) -> str needs { Signer, std.sys.Random, std.sys.Clock } fails { Error } {
+priv fn sum_trailed(config: Config, input: SumPut, options: BodyOptions, pieces: Vec<str>, which: u64) -> str needs { Signer, std.sys.Random, std.sys.Clock } fails { Error } {
     provide { SumTaker(200, 0), Call.Live(config), Sums.Live } {
         sum_wire(input, options, pieces, which)?
     }
 }
 
 /// The failure of an upload with the settings `config` that is refused before it is begun.
-priv fn sum_refused(config: Config, input: SumPut, options: UploadOptions, which: u64) -> Error needs { Signer, std.sys.Random, std.sys.Clock } {
+priv fn sum_refused(config: Config, input: SumPut, options: BodyOptions, which: u64) -> Error needs { Signer, std.sys.Random, std.sys.Clock } {
     provide { SumTaker(200, 0), Call.Live(config), Sums.Live } {
         let out = try sum_upload(input, options, ["hello", "world"], which)
         assert SumTakerCtl.begun().is_empty()
@@ -440,7 +440,7 @@ priv fn sum_refused(config: Config, input: SumPut, options: UploadOptions, which
 test "which body ends with a checksum: the settings, the algorithm a caller names, and what a service requires" {
     // Each line is what botocore 1.45.8 sends for the same `PutObject` (its
     // `Transfer-Encoding: chunked` is the transport's here).
-    let ten = UploadOptions { length: .Some(10) }
+    let ten = BodyOptions { length: .Some(10) }
     let crc32 = "content-encoding: aws-chunked | x-amz-trailer: x-amz-checksum-crc32 | x-amz-decoded-content-length: 10 | x-amz-content-sha256: STREAMING-UNSIGNED-PAYLOAD-TRAILER | x-amz-sdk-checksum-algorithm: CRC32 | ${HELLO_WORLD_CHUNKS}"
     let plain = "content-length: 10 | x-amz-content-sha256: UNSIGNED-PAYLOAD | helloworld"
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4 } {
@@ -463,9 +463,9 @@ test "which body ends with a checksum: the settings, the algorithm a caller name
         }
         // An encoding the body has already stays in front, and a body of no bytes has a checksum.
         assert sum_trailed(sum_config(), SumPut { key: "a", encoding: .Some("gzip") }, ten, ["hello", "world"], 0)? == "content-encoding: gzip,aws-chunked | x-amz-trailer: x-amz-checksum-crc32 | x-amz-decoded-content-length: 10 | x-amz-content-sha256: STREAMING-UNSIGNED-PAYLOAD-TRAILER | x-amz-sdk-checksum-algorithm: CRC32 | ${HELLO_WORLD_CHUNKS}"
-        assert sum_trailed(sum_config(), SumPut { key: "a" }, UploadOptions { length: .Some(0) }, [], 0)? == "content-encoding: aws-chunked | x-amz-trailer: x-amz-checksum-crc32 | x-amz-decoded-content-length: 0 | x-amz-content-sha256: STREAMING-UNSIGNED-PAYLOAD-TRAILER | x-amz-sdk-checksum-algorithm: CRC32 | 0\r\nx-amz-checksum-crc32:AAAAAA==\r\n\r\n"
+        assert sum_trailed(sum_config(), SumPut { key: "a" }, BodyOptions { length: .Some(0) }, [], 0)? == "content-encoding: aws-chunked | x-amz-trailer: x-amz-checksum-crc32 | x-amz-decoded-content-length: 0 | x-amz-content-sha256: STREAMING-UNSIGNED-PAYLOAD-TRAILER | x-amz-sdk-checksum-algorithm: CRC32 | 0\r\nx-amz-checksum-crc32:AAAAAA==\r\n\r\n"
         // A body whose length nobody said says none, in either header, as botocore's.
-        assert sum_trailed(sum_config(), SumPut { key: "a" }, UploadOptions {}, ["hello", "world"], 0)? == "content-encoding: aws-chunked | x-amz-trailer: x-amz-checksum-crc32 | x-amz-content-sha256: STREAMING-UNSIGNED-PAYLOAD-TRAILER | x-amz-sdk-checksum-algorithm: CRC32 | ${HELLO_WORLD_CHUNKS}"
+        assert sum_trailed(sum_config(), SumPut { key: "a" }, BodyOptions {}, ["hello", "world"], 0)? == "content-encoding: aws-chunked | x-amz-trailer: x-amz-checksum-crc32 | x-amz-content-sha256: STREAMING-UNSIGNED-PAYLOAD-TRAILER | x-amz-sdk-checksum-algorithm: CRC32 | ${HELLO_WORLD_CHUNKS}"
 
         // An algorithm this client does not compute is refused before anything is begun.
         provide { SumTaker(200, 0), Call.Live(sum_config()), Sums.Live } {
@@ -479,7 +479,7 @@ test "which body ends with a checksum: the settings, the algorithm a caller name
 }
 
 test "a body ends with a checksum only where its signature does not cover it, and only over TLS" {
-    let ten = UploadOptions { length: .Some(10) }
+    let ten = BodyOptions { length: .Some(10) }
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4 } {
         // Over plain HTTP no checksum comes behind the body. The one nobody asked for is left
         // out, and the body goes out as it is written, with no word of a checksum.
@@ -505,7 +505,7 @@ test "a body ends with a checksum only where its signature does not cover it, an
         // A body whose SHA-256 the caller gave is covered by the signature: it goes out as it
         // is written, for an operation whose body is signed and for one whose body need not be.
         let hash = std.enc.hex_str(std.crypto.sha256("helloworld"))
-        let hashed = UploadOptions { length: .Some(10), sha256: hash.clone() }
+        let hashed = BodyOptions { length: .Some(10), sha256: hash.clone() }
         assert sum_trailed(sum_config(), SumPut { key: "a" }, hashed, ["hello", "world"], 1)? == "content-length: 10 | helloworld"
         assert sum_trailed(sum_config(), SumPut { key: "a" }, hashed, ["hello", "world"], 0)? == "content-length: 10 | helloworld"
         assert sum_trailed(sum_config(), SumPut { key: "a", crc32: .Some("mine") }, hashed, ["hello", "world"], 2)? == "content-length: 10 | x-amz-checksum-crc32: mine | helloworld"
@@ -564,7 +564,7 @@ test "an algorithm this client does not compute is the same failure wherever it 
 test "the chunks of a body are the pieces that are written, and a piece of no bytes is none" {
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumTaker(200, 0), Call.Live(sum_config()), Sums.Live } {
         // 300 bytes are 12c in hex, as botocore writes it.
-        let upload = Sums.put_unsigned_upload(SumPut { key: "a" }, UploadOptions {})?
+        let upload = Sums.put_unsigned_upload(SumPut { key: "a" }, BodyOptions {})?
         defer upload.close()
         let piece = std.Vec.filled<u8>(300, 97u8)
         upload.write(piece)?
@@ -602,7 +602,7 @@ test "the largest piece an upload hands on fits the window of a transport with t
 test "an upload that the service ends early is sent no checksum, and one that is given up leaves none behind" {
     // The transport takes 12 bytes and then answers 403: the second chunk is refused.
     provide { std.sys.Random.Fixed, std.sys.Clock.Test, CredentialsProvider.Static(sum_creds()), Signer.SigV4, SumTaker(403, 12), Call.Live(sum_config()), Sums.Live } {
-        let out = try sum_upload(SumPut { key: "a" }, UploadOptions {}, ["hello", "world", "again"], 0)
+        let out = try sum_upload(SumPut { key: "a" }, BodyOptions {}, ["hello", "world", "again"], 0)
         assert out is .Err(e) && e.kind == .Service && e.status == 403 && e.request_id == "sum-2"
         // The first chunk, and nothing behind it: neither the rest nor the trailer.
         assert std.text.from_utf8_lossy(SumTakerCtl.body()) == "5\r\nhello\r\n"

@@ -56,7 +56,8 @@ test "the far ends of a timestamp are told from a date, and seconds are counted"
     // 9999-12-31T23:59:59Z and 0001-01-01T00:00:00Z.
     assert is_far_future(from_epoch_seconds(253_402_300_799)) && is_far_past(from_epoch_seconds(-62_135_596_800))
     assert epoch_seconds(tt(TT_QUARTER)) == 1_700_000_000
-    assert epoch_seconds(tt(-1_500_000_000)) == -1
+    // Rounded down, before the epoch too: the second an instant is in.
+    assert epoch_seconds(tt(-1_500_000_000)) == -2 && epoch_seconds(tt(-1)) == -1 && epoch_seconds(tt(-1_000_000_000)) == -1
     // What std writes for the ends is what the library writes for them.
     assert std.time.format_rfc3339(tt(std.i64.MAX)) == "2262-04-11T23:47:16.854775807Z"
 }

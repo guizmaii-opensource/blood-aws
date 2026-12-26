@@ -102,7 +102,7 @@ pub trait op {}
 /// structure without its event stream, and the call goes over HTTP/2.
 ///
 /// And an operation of a REST service can take its body as it comes. It then has a second
-/// parameter, an `aws.UploadOptions`, and returns `aws.Upload<O>`: the request goes out with
+/// parameter, an `aws.BodyOptions`, and returns `aws.Upload<O>`: the request goes out with
 /// what the input says, the bytes are written to the upload, and `finish` gives the output
 /// `O`, or `aws.NoOutput` for an operation that has none. `@aws.op(unsigned_payload: true)`
 /// says that the service takes such a body without a signature over it.
@@ -377,7 +377,7 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
         let upload_of = std.meta.instance_item(s, out_ty, "aws.Upload")
         if upload_of is .Some(_) {
             if op.sig.params.len() != 2 {
-                fail refused(op_name, "an operation whose body is written as it comes takes its input structure and an `aws.UploadOptions`")
+                fail refused(op_name, "an operation whose body is written as it comes takes its input structure and an `aws.BodyOptions`")
             }
             if !rest { fail refused(op_name, "`aws.Upload` is the payload of a REST request: an ${protocol} service has none") }
         } else if op.sig.params.len() > 1 {

@@ -426,9 +426,9 @@ pub shareable service Depot {
     /// input says, the bytes are written to the upload piece by piece and are not kept in memory,
     /// and `finish` gives the answer. `body` stays out of the input, and the upload has to be
     /// closed. The service checks the body against the signature of the request, so
-    /// `aws.UploadOptions.sha256` says the SHA-256 of the whole body before the first byte.
+    /// `aws.BodyOptions.sha256` says the SHA-256 of the whole body before the first byte.
     @aws.op(name: "PutCrate", method: "PUT", uri: "/{Depot}/{Key+}")
-    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.put_crate_upload") }
+    fn put_crate_upload(input: PutCrateRequest, options: aws.BodyOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.depot.Depot.put_crate_upload") }
 
     // skipped: PutIndex: its input member `Index` is a map in the body's root element whose entries have names of their own
 
@@ -644,6 +644,7 @@ impl aws.Xml for RuleFilter {
     }
 
     fn from_xml(node: aws.xml.Node) -> RuleFilter fails { aws.Error } {
+        aws.internal.xml_union_one(node)?
         if aws.internal.get_xml_opt<str>(node, "Prefix")? is .Some(m) { return .Prefix(m) }
         if aws.internal.get_xml_opt<Label>(node, "Label")? is .Some(m) { return .Label(m) }
         if aws.internal.get_xml_opt<Unit>(node, "Everything")? is .Some(m) { return .Everything(m) }

@@ -113,13 +113,14 @@ impl std.Json for AsyncInvokeOutputDataConfig {
         let out: AsyncInvokeOutputDataConfig = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "s3OutputDataConfig" => out = .S3OutputDataConfig(aws.internal.json_value<AsyncInvokeS3OutputDataConfig>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -279,14 +280,15 @@ impl std.Json for AudioSource {
         let out: AudioSource = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "bytes" => out = .Bytes(aws.internal.json_value<aws.Blob>(bytes, mut at, depth, key)?),
                 "s3Location" => out = .S3Location(aws.internal.json_value<S3Location>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -398,13 +400,14 @@ impl std.Json for CitationGeneratedContent {
         let out: CitationGeneratedContent = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -464,8 +467,9 @@ impl std.Json for CitationLocation {
         let out: CitationLocation = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "web" => out = .Web(aws.internal.json_value<WebLocation>(bytes, mut at, depth, key)?),
                 "documentChar" => out = .DocumentChar(aws.internal.json_value<DocumentCharLocation>(bytes, mut at, depth, key)?),
@@ -474,7 +478,7 @@ impl std.Json for CitationLocation {
                 "searchResultLocation" => out = .SearchResultLocation(aws.internal.json_value<SearchResultLocation>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -519,13 +523,14 @@ impl std.Json for CitationSourceContent {
         let out: CitationSourceContent = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -675,8 +680,9 @@ impl std.Json for ContentBlock {
         let out: ContentBlock = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 "image" => out = .Image(aws.internal.json_value<ImageBlock>(bytes, mut at, depth, key)?),
@@ -694,7 +700,7 @@ impl std.Json for ContentBlock {
                 "toolRemoval" => out = .ToolRemoval(aws.internal.json_value<ToolRemovalBlock>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -756,8 +762,9 @@ impl std.Json for ContentBlockDelta {
         let out: ContentBlockDelta = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 "toolUse" => out = .ToolUse(aws.internal.json_value<ToolUseBlockDelta>(bytes, mut at, depth, key)?),
@@ -767,7 +774,7 @@ impl std.Json for ContentBlockDelta {
                 "image" => out = .Image(aws.internal.json_value<ImageBlockDelta>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -828,15 +835,16 @@ impl std.Json for ContentBlockStart {
         let out: ContentBlockStart = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "toolUse" => out = .ToolUse(aws.internal.json_value<ToolUseBlockStart>(bytes, mut at, depth, key)?),
                 "toolResult" => out = .ToolResult(aws.internal.json_value<ToolResultBlockStart>(bytes, mut at, depth, key)?),
                 "image" => out = .Image(aws.internal.json_value<ImageBlockStart>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -907,13 +915,14 @@ impl std.Json for ConverseOutput {
         let out: ConverseOutput = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "message" => out = .Message(aws.internal.json_value<Message>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -1255,14 +1264,15 @@ impl std.Json for CountTokensInput {
         let out: CountTokensInput = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "invokeModel" => out = .InvokeModel(aws.internal.json_value<InvokeModelTokensRequest>(bytes, mut at, depth, key)?),
                 "converse" => out = .Converse(aws.internal.json_value<ConverseTokensRequest>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -1380,13 +1390,14 @@ impl std.Json for DocumentContentBlock {
         let out: DocumentContentBlock = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -1457,8 +1468,9 @@ impl std.Json for DocumentSource {
         let out: DocumentSource = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "bytes" => out = .Bytes(aws.internal.json_value<aws.Blob>(bytes, mut at, depth, key)?),
                 "s3Location" => out = .S3Location(aws.internal.json_value<S3Location>(bytes, mut at, depth, key)?),
@@ -1466,7 +1478,7 @@ impl std.Json for DocumentSource {
                 "content" => out = .Content(aws.internal.json_value<Vec<DocumentContentBlock>>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -1627,8 +1639,9 @@ impl std.Json for GuardrailAutomatedReasoningFinding {
         let out: GuardrailAutomatedReasoningFinding = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "valid" => out = .Valid(aws.internal.json_value<GuardrailAutomatedReasoningValidFinding>(bytes, mut at, depth, key)?),
                 "invalid" => out = .Invalid(aws.internal.json_value<GuardrailAutomatedReasoningInvalidFinding>(bytes, mut at, depth, key)?),
@@ -1639,7 +1652,7 @@ impl std.Json for GuardrailAutomatedReasoningFinding {
                 "noTranslations" => out = .NoTranslations(aws.internal.json_value<GuardrailAutomatedReasoningNoTranslationsFinding>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -1925,13 +1938,14 @@ impl std.Json for GuardrailChecksContentBlock {
         let out: GuardrailChecksContentBlock = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -2286,14 +2300,15 @@ impl std.Json for GuardrailContentBlock {
         let out: GuardrailContentBlock = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<GuardrailTextBlock>(bytes, mut at, depth, key)?),
                 "image" => out = .Image(aws.internal.json_value<GuardrailImageBlock>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -2435,14 +2450,15 @@ impl std.Json for GuardrailConverseContentBlock {
         let out: GuardrailConverseContentBlock = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<GuardrailConverseTextBlock>(bytes, mut at, depth, key)?),
                 "image" => out = .Image(aws.internal.json_value<GuardrailConverseImageBlock>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -2497,13 +2513,14 @@ impl std.Json for GuardrailConverseImageSource {
         let out: GuardrailConverseImageSource = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "bytes" => out = .Bytes(aws.internal.json_value<aws.Blob>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -2608,13 +2625,14 @@ impl std.Json for GuardrailImageSource {
         let out: GuardrailImageSource = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "bytes" => out = .Bytes(aws.internal.json_value<aws.Blob>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -2911,14 +2929,15 @@ impl std.Json for ImageSource {
         let out: ImageSource = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "bytes" => out = .Bytes(aws.internal.json_value<aws.Blob>(bytes, mut at, depth, key)?),
                 "s3Location" => out = .S3Location(aws.internal.json_value<S3Location>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -3420,13 +3439,14 @@ impl std.Json for OutputFormatStructure {
         let out: OutputFormatStructure = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "jsonSchema" => out = .JsonSchema(aws.internal.json_value<JsonSchemaDefinition>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -3496,13 +3516,14 @@ impl std.Json for PromptVariableValues {
         let out: PromptVariableValues = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -3552,14 +3573,15 @@ impl std.Json for ReasoningContentBlock {
         let out: ReasoningContentBlock = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "reasoningText" => out = .ReasoningText(aws.internal.json_value<ReasoningTextBlock>(bytes, mut at, depth, key)?),
                 "redactedContent" => out = .RedactedContent(aws.internal.json_value<aws.Blob>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -3614,15 +3636,16 @@ impl std.Json for ReasoningContentBlockDelta {
         let out: ReasoningContentBlockDelta = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 "redactedContent" => out = .RedactedContent(aws.internal.json_value<aws.Blob>(bytes, mut at, depth, key)?),
                 "signature" => out = .Signature(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -3857,15 +3880,16 @@ impl std.Json for SystemContentBlock {
         let out: SystemContentBlock = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 "guardContent" => out = .GuardContent(aws.internal.json_value<GuardrailConverseContentBlock>(bytes, mut at, depth, key)?),
                 "cachePoint" => out = .CachePoint(aws.internal.json_value<CachePointBlock>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -3968,15 +3992,16 @@ impl std.Json for Tool {
         let out: Tool = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "toolSpec" => out = .ToolSpec(aws.internal.json_value<ToolSpecification>(bytes, mut at, depth, key)?),
                 "systemTool" => out = .SystemTool(aws.internal.json_value<SystemTool>(bytes, mut at, depth, key)?),
                 "cachePoint" => out = .CachePoint(aws.internal.json_value<CachePointBlock>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -4039,15 +4064,16 @@ impl std.Json for ToolChoice {
         let out: ToolChoice = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "auto" => out = .Auto(aws.internal.json_value<AutoToolChoice>(bytes, mut at, depth, key)?),
                 "any" => out = .Any(aws.internal.json_value<AnyToolChoice>(bytes, mut at, depth, key)?),
                 "tool" => out = .Tool(aws.internal.json_value<SpecificToolChoice>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -4104,13 +4130,14 @@ impl std.Json for ToolInputSchema {
         let out: ToolInputSchema = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "json" => out = .Json(aws.internal.json_value<std.json.Value>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -4202,14 +4229,15 @@ impl std.Json for ToolResultBlockDelta {
         let out: ToolResultBlockDelta = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
                 "json" => out = .Json(aws.internal.json_value<std.json.Value>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -4284,8 +4312,9 @@ impl std.Json for ToolResultContentBlock {
         let out: ToolResultContentBlock = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "json" => out = .Json(aws.internal.json_value<std.json.Value>(bytes, mut at, depth, key)?),
                 "text" => out = .Text(aws.internal.json_value<str>(bytes, mut at, depth, key)?),
@@ -4295,7 +4324,7 @@ impl std.Json for ToolResultContentBlock {
                 "searchResult" => out = .SearchResult(aws.internal.json_value<SearchResultBlock>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }
@@ -4423,14 +4452,15 @@ impl std.Json for VideoSource {
         let out: VideoSource = .Unknown(aws.UnknownMember {})
         aws.internal.json_open(bytes, mut at, depth)?
         let first = true
+        let members: u64 = 0
         loop {
-            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            let .Some(key) = aws.internal.json_union_member(bytes, mut at, mut first, mut members, depth)? else { break }
             match key {
                 "bytes" => out = .Bytes(aws.internal.json_value<aws.Blob>(bytes, mut at, depth, key)?),
                 "s3Location" => out = .S3Location(aws.internal.json_value<S3Location>(bytes, mut at, depth, key)?),
                 _ => {
                     aws.internal.json_skip(bytes, mut at, depth)?
-                    if out is .Unknown(member) && member.is_unset() { out = .Unknown(aws.UnknownMember { name: key }) }
+                    out = .Unknown(aws.UnknownMember { name: key })
                 },
             }
         }

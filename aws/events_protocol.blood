@@ -217,7 +217,7 @@ priv fn exception_message(protocol: str, payload: [u8]) -> str {
 /// is the status the model gives the error, 0 where it gives none: the failure is one another
 /// try can get past when that status says so, as it would had the error been the response.
 pub fn event_exception(protocol: str, code: str, modeled: u16, payload: [u8], request_id: str) -> aws.Error {
-    let name = if code.is_empty() { "UnknownError" } else { code.clone() }
+    let name = if code.is_empty() { aws.error.UNKNOWN_ERROR } else { code.clone() }
     aws.Error {
         kind: .Service,
         code: name.clone(),
@@ -232,7 +232,7 @@ pub fn event_exception(protocol: str, code: str, modeled: u16, payload: [u8], re
 /// The failure a stream ends with when the service sends an error the model does not have
 /// (`:message-type: error`), which says its code and its message in headers.
 pub fn event_error(code: str, message: str, request_id: str) -> aws.Error {
-    let name = if code.is_empty() { "UnknownError" } else { code.clone() }
+    let name = if code.is_empty() { aws.error.UNKNOWN_ERROR } else { code.clone() }
     aws.Error {
         kind: .Service,
         code: name.clone(),

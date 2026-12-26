@@ -1,10 +1,14 @@
 namespace aws
 
-/// Support. The events of one operation that a program sends: the members of the union the
-/// stream of its input is in the model. The generator writes one `impl` for each such union;
-/// nothing here is meant to be written by hand.
+/// The events of one operation that a program sends: the members of the union the stream of
+/// its input is in the model. The bound of `aws.Duplex.send`.
+///
+/// The trait is promised to exist, as that bound: a generated union of sent events has it, and
+/// a signature may name it. Its method is support, what the generator writes one `impl` of
+/// for each such union: it may change in a minor version, and nothing here is meant to be
+/// written or called by hand.
 pub trait EventInput {
-    /// The message that carries the event: its name and what its payload is in the headers,
+    /// Support. The message that carries the event: its name and what its payload is in the headers,
     /// with the members the model puts there (`smithy.api#eventHeader`), and the payload as
     /// the protocol of the service writes it.
     fn to_message(event: Self) -> aws.eventstream.Message fails { Error }
@@ -169,6 +173,11 @@ priv fn duplex_write<I, O, E>(mut d: Duplex<I, O, E>, message: Vec<u8>) needs { 
 /// After a failure the sending is over: an event that went out in part, or not at all, breaks
 /// the order the events are signed in, so every later `send` is refused. The answer can still
 /// be read.
+///
+/// An event that is too large to send is refused before anything of it is signed or goes out,
+/// as `InvalidRequest`, and the next event can still be sent: its message may be
+/// `aws.eventstream.MAX_MESSAGE` bytes, and 83 bytes less in a call that is signed, whose
+/// events travel inside a message that carries their signature.
 pub fn Duplex.send<I: EventInput, O, E>(mut d: Duplex<I, O, E>, event: I) needs { Call } fails { Error } {
     if d.ending { fail duplex_misuse(d.request, "its events were ended before: nothing more is sent") }
     let message = I.to_message(event)?
@@ -178,6 +187,13 @@ pub fn Duplex.send<I: EventInput, O, E>(mut d: Duplex<I, O, E>, event: I) needs 
     }
     let bytes = try { aws.eventstream.encode(message)? } catch {
         aws.eventstream.TooLarge { what } => fail duplex_misuse(d.request, "the event is too large to send: ${what}"),
+    }
+    // A signed event goes out inside a message that carries the time and the signature, and
+    // that message has the limit too: an event that would pass it is refused here, as one
+    // that is too long by itself is, before it is signed, so the order of the signatures holds.
+    let framed = bytes.len() + aws.sigv4.SIGNED_EVENT_OVERHEAD
+    if !d.chain.prior.is_empty() && framed > aws.eventstream.MAX_MESSAGE {
+        fail duplex_misuse(d.request, "the event is too large to send: ${aws.eventstream.over_long(framed)}")
     }
     duplex_write<I, O, E>(mut d, bytes)?
     d.sent += 1

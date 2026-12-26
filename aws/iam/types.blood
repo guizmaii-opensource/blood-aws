@@ -6858,6 +6858,7 @@ impl aws.Xml for WorkloadIdentityOutboundSignerConfiguration {
     }
 
     fn from_xml(node: aws.xml.Node) -> WorkloadIdentityOutboundSignerConfiguration fails { aws.Error } {
+        aws.internal.xml_union_one(node)?
         if aws.internal.get_xml_opt<WorkloadIdentityPrivateCa>(node, "X509")? is .Some(m) { return .X509(m) }
         .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
@@ -6892,6 +6893,7 @@ impl aws.Xml for WorkloadIdentityOutboundSignerDetailConfiguration {
     }
 
     fn from_xml(node: aws.xml.Node) -> WorkloadIdentityOutboundSignerDetailConfiguration fails { aws.Error } {
+        aws.internal.xml_union_one(node)?
         if aws.internal.get_xml_opt<WorkloadIdentityPrivateCa>(node, "X509")? is .Some(m) { return .X509(m) }
         if aws.internal.get_xml_opt<WorkloadIdentityJwtSignerConfiguration>(node, "Jwt")? is .Some(m) { return .Jwt(m) }
         .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })

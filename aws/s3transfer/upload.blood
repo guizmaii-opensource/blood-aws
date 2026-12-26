@@ -17,11 +17,14 @@ pub struct Uploaded {
     /// The ETag of the object. Of a multipart upload it is no MD5 of the body: it ends in `-`
     /// and the number of the parts.
     pub etag: Option<str> = .None
+    /// The version the object was stored as, in a bucket that keeps versions.
     pub version_id: Option<str> = .None
     /// How many bytes the body had.
     pub size: u64 = 0
     /// How many parts the body went up in. 0: it went in one `PutObject`.
     pub parts: u64 = 0
+    /// The answer of Amazon S3 that says the object is stored, whole: which one it is depends
+    /// on how the body went up.
     pub answer: UploadAnswer
 }
 
@@ -386,7 +389,7 @@ priv fn in_parts(
 /// that got no answer, unless it is the cancellation of the scope, which nothing is sent
 /// after.
 priv fn outcome_unknown(e: aws.Error) -> bool {
-    no_such_upload(e) || (e.kind == .Transport && e.code != aws.error.CANCELLED)
+    no_such_upload(e) || (e.kind == .Transport && !e.failed_as(aws.error.CANCELLED))
 }
 
 /// `e`, the failure of a completion that leaves open what became of the upload, with a

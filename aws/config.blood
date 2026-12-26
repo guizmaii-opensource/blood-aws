@@ -206,7 +206,11 @@ priv fn service_built_ins(config: Config, bucket: str, mut built_ins: Vec<aws.ru
 /// since 2025, of which the first is their default.
 @derive(Copy, Eq)
 pub enum Checksums {
+    /// Wherever the operation can carry one: a request body gets a checksum where the
+    /// operation takes one, and an answer is asked for its checksum where the operation can
+    /// state one. The default.
     WhenSupported
+    /// Only where the service refuses a request without one, or the caller asked for it.
     WhenRequired
 }
 

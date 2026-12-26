@@ -50,12 +50,14 @@ test "fuzz time.public: seconds and instants are turned into each other without 
             }
             let mirrored = from_epoch_seconds(std.i64.saturating_sub(0, seconds))
             run.check(seconds == std.i64.MIN || is_far_future(t) == is_far_past(mirrored), "${seconds} s and their negative are not as far")
-            // An instant: its seconds are within a second of it, towards the epoch.
+            // An instant: its seconds are the last whole second at or before it, before the
+            // epoch too. One within a second of the first a timestamp holds has no such
+            // second in the range, and its seconds turn back into the first.
             let at = std.time.Timestamp { ns }
             let whole = epoch_seconds(at)
-            run.check(whole == ns / FT_SECOND, "${ns} ns are ${whole} s")
+            run.check(whole == std.i64.div_floor(ns, FT_SECOND), "${ns} ns are ${whole} s")
             let back = from_epoch_seconds(whole).ns
-            run.check(if ns >= 0 { back <= ns && ns - back < FT_SECOND } else { back >= ns && back - ns < FT_SECOND }, "${ns} ns are ${whole} s, which are ${back} ns")
+            run.check(back <= ns && ns - back < FT_SECOND, "${ns} ns are ${whole} s, which are ${back} ns")
             run.check(is_far_future(at) == (ns == std.i64.MAX) && is_far_past(at) == (ns == std.i64.MIN), "${ns} ns are taken for an end of the range, or not for the one they are")
             // The forms: the same instant in and out, alone, in an option, a list and a map.
             let time: aws.internal.WireTime = aws.internal.Wire.of(at)

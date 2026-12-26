@@ -2149,6 +2149,7 @@ impl aws.Xml for JobManifestGenerator {
     }
 
     fn from_xml(node: aws.xml.Node) -> JobManifestGenerator fails { aws.Error } {
+        aws.internal.xml_union_one(node)?
         if aws.internal.get_xml_opt<S3JobManifestGenerator>(node, "S3JobManifestGenerator")? is .Some(m) { return .S3JobManifestGenerator(m) }
         .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }
@@ -3285,6 +3286,7 @@ impl aws.Xml for ObjectEncryptionFilter {
     }
 
     fn from_xml(node: aws.xml.Node) -> ObjectEncryptionFilter fails { aws.Error } {
+        aws.internal.xml_union_one(node)?
         if aws.internal.get_xml_opt<SSES3Filter>(node, "SSE-S3")? is .Some(m) { return .SSES3(m) }
         if aws.internal.get_xml_opt<SSEKMSFilter>(node, "SSE-KMS")? is .Some(m) { return .SSEKMS(m) }
         if aws.internal.get_xml_opt<DSSEKMSFilter>(node, "DSSE-KMS")? is .Some(m) { return .DSSEKMS(m) }
@@ -3367,6 +3369,7 @@ impl aws.Xml for ObjectLambdaContentTransformation {
     }
 
     fn from_xml(node: aws.xml.Node) -> ObjectLambdaContentTransformation fails { aws.Error } {
+        aws.internal.xml_union_one(node)?
         if aws.internal.get_xml_opt<AwsLambdaTransformation>(node, "AwsLambda")? is .Some(m) { return .AwsLambda(m) }
         .Unknown(aws.UnknownMember { name: aws.internal.xml_union_child(node) })
     }

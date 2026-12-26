@@ -651,7 +651,7 @@ pub shareable service S3 {
     ///
     /// Errors: `EncryptionTypeMismatch`, `InvalidRequest`, `InvalidWriteOffset`, `TooManyParts`.
     @aws.op(name: "PutObject", method: "PUT", uri: "/{Bucket}/{Key+}?x-id=PutObject", bucket: "Bucket", checksum_algorithm: "x-amz-sdk-checksum-algorithm")
-    fn put_object_upload(input: PutObjectRequest, options: aws.UploadOptions) -> aws.Upload<PutObjectOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.s3.S3.put_object_upload") }
+    fn put_object_upload(input: PutObjectRequest, options: aws.BodyOptions) -> aws.Upload<PutObjectOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.s3.S3.put_object_upload") }
 
     /// Uses the acl subresource to set the access control list (ACL) permissions for a new or
     /// existing object in an S3 bucket. You must have the WRITE_ACP permission to set the ACL of an
@@ -684,7 +684,7 @@ pub shareable service S3 {
     /// Errors: `AnnotationLimitExceeded`, `AnnotationNameTooLong`, `InvalidAnnotationName`,
     /// `InvalidRequest`, `NoSuchBucket`, `NoSuchKey`, `UnsupportedMediaType`.
     @aws.op(name: "PutObjectAnnotation", method: "PUT", uri: "/{Bucket}/{Key+}?annotation", bucket: "Bucket", checksum_algorithm: "x-amz-sdk-checksum-algorithm")
-    fn put_object_annotation_upload(input: PutObjectAnnotationRequest, options: aws.UploadOptions) -> aws.Upload<PutObjectAnnotationOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.s3.S3.put_object_annotation_upload") }
+    fn put_object_annotation_upload(input: PutObjectAnnotationRequest, options: aws.BodyOptions) -> aws.Upload<PutObjectAnnotationOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.s3.S3.put_object_annotation_upload") }
 
     /// Applies a legal hold configuration to the specified object. For more information, see
     /// Locking Objects.
@@ -783,7 +783,7 @@ pub shareable service S3 {
     /// and `finish` gives the answer. `body` stays out of the input, and the upload has to be
     /// closed.
     @aws.op(name: "UploadPart", method: "PUT", uri: "/{Bucket}/{Key+}?x-id=UploadPart", bucket: "Bucket", checksum_algorithm: "x-amz-sdk-checksum-algorithm")
-    fn upload_part_upload(input: UploadPartRequest, options: aws.UploadOptions) -> aws.Upload<UploadPartOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.s3.S3.upload_part_upload") }
+    fn upload_part_upload(input: UploadPartRequest, options: aws.BodyOptions) -> aws.Upload<UploadPartOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.s3.S3.upload_part_upload") }
 
     /// Uploads a part by copying data from an existing object as data source. To specify the data
     /// source, you add the request header x-amz-copy-source in your request. To specify a byte
@@ -809,5 +809,5 @@ pub shareable service S3 {
     /// kept in memory, and `finish` gives the answer. `body` stays out of the input, and the upload
     /// has to be closed.
     @aws.op(name: "WriteGetObjectResponse", method: "POST", uri: "/WriteGetObjectResponse", host_prefix: "{RequestRoute}.", unsigned_payload: true)
-    fn write_get_object_response_upload(input: WriteGetObjectResponseRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.s3.S3.write_get_object_response_upload") }
+    fn write_get_object_response_upload(input: WriteGetObjectResponseRequest, options: aws.BodyOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided("aws.s3.S3.write_get_object_response_upload") }
 }

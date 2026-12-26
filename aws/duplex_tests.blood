@@ -224,6 +224,67 @@ test "a call that goes both ways sends its events signed, each after the one bef
     }
 }
 
+/// A chunk of `n` bytes.
+priv fn long_chunk(n: u64) -> EvSay {
+    .Chunk(EvChunk { bytes: .Some(Blob { bytes: std.Vec.filled<u8>(n, 7u8) }) })
+}
+
+test "a signed event that would pass the limit of a message is refused before it is signed, as one too long by itself" {
+    // What the message of a chunk has around its payload, and what a signature adds to it.
+    let around = encoded(aws.eventstream.Message.event("chunk", "application/octet-stream", [])).len()
+    assert aws.sigv4.SIGNED_EVENT_OVERHEAD == 83
+    let most_signed = aws.eventstream.MAX_MESSAGE - aws.sigv4.SIGNED_EVENT_OVERHEAD - around
+    let over = "Demo Talk: the event is too large to send: the message is 25296913 bytes, more than the 25296912 a message may have"
+    provide {
+        std.sys.Random.Fixed,
+        std.sys.Clock.Test,
+        CredentialsProvider.Static(talk_creds()),
+        Signer.SigV4,
+        Talker(200, tape_of_ticks(), 0),
+        Call.Live(Config { region_name: "eu-west-1" }),
+    } {
+        let call = talk(AUTH_SIGV4)?
+        defer call.close()
+        // One byte over: refused, nothing written, and the signatures are in order after it.
+        let refused = try call.send(long_chunk(most_signed + 1))
+        assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.INVALID_REQUEST && e.message == over
+        assert call.sent() == 0 && TalkerCtl.written().is_empty()
+        // At the bound: the message that goes out is as long as a message may be.
+        call.send(long_chunk(most_signed))?
+        assert call.sent() == 1 && TalkerCtl.written().len() == aws.eventstream.MAX_MESSAGE
+        let sent = messages_in(TalkerCtl.written())
+        assert sent.len() == 1 && sent[0].headers.len() == 2 && sent[0].payload.len() == most_signed + around
+        // And it was signed after the request, not after anything the refusal left behind.
+        let aws.eventstream.Value.Timestamp { millis } = sent[0].headers[0].value else { fail Error { kind: .Config, code: "Test", message: "no date" } }
+        let aws.eventstream.Value.Bytes { value } = sent[0].headers[1].value else { fail Error { kind: .Config, code: "Test", message: "no signature" } }
+        let again = aws.sigv4.sign_event(aws.sigv4.signature_of(TalkerCtl.begun()[0]), sent[0].payload, talk_creds(), "eu-west-1", "demo", std.time.Timestamp { ns: millis * 1_000_000 })?
+        assert again.signature == std.enc.hex_str(value) && again.bytes.len() == aws.eventstream.MAX_MESSAGE
+    }
+    // A call that is not signed has the whole of a message for its event, and says the same of
+    // one that is too long.
+    provide {
+        std.sys.Random.Fixed,
+        std.sys.Clock.Test,
+        CredentialsProvider.Static(talk_creds()),
+        Signer.SigV4,
+        Talker(200, tape_of_ticks(), 0),
+        Call.Live(Config { region_name: "eu-west-1" }),
+        Call.Bearer("demo", "t0ken"),
+    } {
+        let call = talk(AUTH_SIGV4)?
+        defer call.close()
+        let most = aws.eventstream.MAX_MESSAGE - around
+        let refused = try call.send(long_chunk(most + 1))
+        assert refused is .Err(e) && e.kind == .Config && e.code == aws.error.INVALID_REQUEST && e.message == over
+        call.send(long_chunk(most))?
+        assert call.sent() == 1 && TalkerCtl.written().len() == aws.eventstream.MAX_MESSAGE
+    }
+    // The signer itself refuses with the same words, for whoever asks it without `aws.Duplex`.
+    let long: Vec<u8> = std.Vec.filled<u8>(aws.eventstream.MAX_MESSAGE - 82, 0u8)
+    let direct = try aws.sigv4.sign_event(std.text.repeat("a", 64), long, talk_creds(), "eu-west-1", "demo", std.time.Timestamp { ns: 0 })
+    assert direct is .Err(e) && e.kind == .Signing && e.code == aws.error.INVALID_REQUEST && e.message == "the event is too large to send: the message is 25296913 bytes, more than the 25296912 a message may have"
+}
+
 test "the events of a call that is not signed go out as they are" {
     provide {
         std.sys.Random.Fixed,

@@ -21851,7 +21851,7 @@ pub struct EbsCardInfo {
     pub baseline_bandwidth_in_mbps: Option<i32> = .None
     /// The baseline throughput performance for the EBS card, in MBps.
     @aws.Xml(name: "baselineThroughputInMBps")
-    pub baseline_throughput_in_m_bps: Option<f64> = .None
+    pub baseline_throughput_in_mbps: Option<f64> = .None
     /// The baseline IOPS performance for the EBS card.
     @aws.Xml(name: "baselineIops")
     pub baseline_iops: Option<i32> = .None
@@ -21860,7 +21860,7 @@ pub struct EbsCardInfo {
     pub maximum_bandwidth_in_mbps: Option<i32> = .None
     /// The maximum throughput performance for the EBS card, in MBps.
     @aws.Xml(name: "maximumThroughputInMBps")
-    pub maximum_throughput_in_m_bps: Option<f64> = .None
+    pub maximum_throughput_in_mbps: Option<f64> = .None
     /// The maximum IOPS performance for the EBS card.
     @aws.Xml(name: "maximumIops")
     pub maximum_iops: Option<i32> = .None
@@ -21960,7 +21960,7 @@ pub struct EbsOptimizedInfo {
     pub baseline_bandwidth_in_mbps: Option<i32> = .None
     /// The baseline throughput performance for an EBS-optimized instance type, in MB/s.
     @aws.Xml(name: "baselineThroughputInMBps")
-    pub baseline_throughput_in_m_bps: Option<f64> = .None
+    pub baseline_throughput_in_mbps: Option<f64> = .None
     /// The baseline input/output storage operations per seconds for an EBS-optimized instance type.
     @aws.Xml(name: "baselineIops")
     pub baseline_iops: Option<i32> = .None
@@ -21969,7 +21969,7 @@ pub struct EbsOptimizedInfo {
     pub maximum_bandwidth_in_mbps: Option<i32> = .None
     /// The maximum throughput performance for an EBS-optimized instance type, in MB/s.
     @aws.Xml(name: "maximumThroughputInMBps")
-    pub maximum_throughput_in_m_bps: Option<f64> = .None
+    pub maximum_throughput_in_mbps: Option<f64> = .None
     /// The maximum input/output storage operations per second for an EBS-optimized instance type.
     @aws.Xml(name: "maximumIops")
     pub maximum_iops: Option<i32> = .None

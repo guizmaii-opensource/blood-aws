@@ -21,7 +21,7 @@ test "an operation whose payload is a stream of bytes is there once more, to tak
 
     // A client that is written out calls what the derive would.
     let written = render_service_as(p, false)
-    assert written.contains("    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } {\n        aws.internal.call_rest_upload<PutCrateRequest, aws.NoOutput>(Depot.api(), aws.RestOp { name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", host_prefix: \"\", bucket: \"\", checksum: false }, input, options)?\n    }\n")
+    assert written.contains("    fn put_crate_upload(input: PutCrateRequest, options: aws.BodyOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } {\n        aws.internal.call_rest_upload<PutCrateRequest, aws.NoOutput>(Depot.api(), aws.RestOp { name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\", host_prefix: \"\", bucket: \"\", checksum: false }, input, options)?\n    }\n")
     assert written.contains("        aws.internal.call_rest_unit<PutCrateRequest>(Depot.api(), aws.RestOp { name: \"PutCrate\"")
 }
 
@@ -40,7 +40,7 @@ test "an operation says when the service takes its body without a signature over
     /// and `finish` gives the answer. `body` stays out of the input, and the upload has to be
     /// closed.
     @aws.op(name: "PutCrate", method: "PUT", uri: "/{Depot}/{Key+}", unsigned_payload: true)
-    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided("put_crate_upload") }
+    fn put_crate_upload(input: PutCrateRequest, options: aws.BodyOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error } { fail aws.internal.not_provided("put_crate_upload") }
 "#
     assert render_service_as(p, false).contains("checksum: false, unsigned_payload: true }, input, options)?")
 }
@@ -51,14 +51,14 @@ test "an upload to a service that signs like Amazon S3 asks for no hash, and one
     let p = plan_text(text).ok() ?? empty_plan()
     let variant = op_named(p, "put_crate_upload")
     assert variant.unhashed && !variant.unsigned_payload && variant.output == "GetPlaceOutput"
-    assert render_op(variant).ends_with("    /// closed.\n    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\")\n    fn put_crate_upload(input: PutCrateRequest, options: aws.UploadOptions) -> aws.Upload<GetPlaceOutput> fails { aws.Error } { fail aws.internal.not_provided(\"put_crate_upload\") }\n")
+    assert render_op(variant).ends_with("    /// closed.\n    @aws.op(name: \"PutCrate\", method: \"PUT\", uri: \"/{Depot}/{Key+}\")\n    fn put_crate_upload(input: PutCrateRequest, options: aws.BodyOptions) -> aws.Upload<GetPlaceOutput> fails { aws.Error } { fail aws.internal.not_provided(\"put_crate_upload\") }\n")
     assert render_service_as(p, false).contains("aws.internal.call_rest_upload<PutCrateRequest, GetPlaceOutput>(Depot.api(), ")
 }
 
-test "the upload variant of an operation takes no name an operation has" {
+test "the upload form of an operation keeps its name when the model has an operation called that" {
     let p = plan_text(xml_with("com.example#Transform", "com.example#PutCrateUpload")).ok() ?? empty_plan()
-    assert the_op(p, "PutCrateUpload").name == "put_crate_upload" && the_op(p, "PutCrateUpload").sends_whole == ""
-    let variant = op_named(p, "put_crate_upload_2")
+    let variant = op_named(p, "put_crate_upload")
     assert variant.wire == "PutCrate" && variant.sends_whole == "put_crate"
-    assert the_op(p, "PutCrate").uploaded == "put_crate_upload_2"
+    assert the_op(p, "PutCrate").uploaded == "put_crate_upload"
+    assert the_op(p, "PutCrateUpload").name == "put_crate_upload_2" && the_op(p, "PutCrateUpload").sends_whole == ""
 }

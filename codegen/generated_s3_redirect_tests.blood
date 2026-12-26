@@ -675,7 +675,7 @@ test "a URL is presigned for the region that is remembered for its bucket, and p
 
 /// What an upload of `hello` under `key` to the bucket came to: `ok`, or the code of its error.
 priv fn uploaded_elsewhere(key: str) -> str needs { aws.s3.S3, aws.Call } {
-    let begun = try aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: ELSEWHERE_BUCKET, key: key.clone() }, aws.UploadOptions { length: .Some(5) })
+    let begun = try aws.s3.S3.put_object_upload(aws.s3.PutObjectRequest { bucket: ELSEWHERE_BUCKET, key: key.clone() }, aws.BodyOptions { length: .Some(5) })
     let upload = match begun {
         .Ok(upload) => upload,
         .Err(e) => return e.code,

@@ -54,7 +54,7 @@ priv fn timed_out(what: str, outcome: Result<(), aws.Error>, polls: u64) needs {
     match outcome {
         .Ok(_) => fail examples.unexpected("${what}: the wait ended as if it were there"),
         .Err(e) => {
-            if e.kind != .Wait || e.code != aws.error.WAITER_TIMEOUT { fail e.clone() }
+            if !e.failed_as(aws.error.WAITER_TIMEOUT) { fail e.clone() }
             examples.say("${what}: ${e.code} after ${polls} calls, as expected: ${e.message}")
         },
     }

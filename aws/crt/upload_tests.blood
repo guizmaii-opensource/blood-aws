@@ -149,14 +149,14 @@ priv shareable service KeepDemo {
     fn keep(input: KeepAsk) -> Kept fails { aws.Error }
 
     @aws.op(name: "Keep", method: "PUT", uri: "/{Shelf}/{Name}", unsigned_payload: true)
-    fn keep_upload(input: KeepAsk, options: aws.UploadOptions) -> aws.Upload<Kept> fails { aws.Error }
+    fn keep_upload(input: KeepAsk, options: aws.BodyOptions) -> aws.Upload<Kept> fails { aws.Error }
 
     @aws.op(name: "Drop", method: "PUT", uri: "/{Shelf}/{Name}?drop", unsigned_payload: true)
-    fn drop_upload(input: KeepAsk, options: aws.UploadOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error }
+    fn drop_upload(input: KeepAsk, options: aws.BodyOptions) -> aws.Upload<aws.NoOutput> fails { aws.Error }
 
     // An operation that takes a checksum of its body, as `PutObject` of Amazon S3 does.
     @aws.op(name: "KeepSummed", method: "PUT", uri: "/{Shelf}/{Name}?summed", checksum_algorithm: "x-amz-sdk-checksum-algorithm", unsigned_payload: true)
-    fn keep_summed_upload(input: KeepAsk, options: aws.UploadOptions) -> aws.Upload<Kept> fails { aws.Error }
+    fn keep_summed_upload(input: KeepAsk, options: aws.BodyOptions) -> aws.Upload<Kept> fails { aws.Error }
 }
 
 /// `size` bytes that say where they are: a byte that went missing or came twice shows.
@@ -169,7 +169,7 @@ priv fn filler(size: u64) -> Vec<u8> {
 }
 
 /// Uploads `size` bytes in pieces of `piece` and says what the service stored and echoed.
-priv fn keep_in_pieces(size: u64, piece: u64, options: aws.UploadOptions) -> (str, Vec<u8>) needs { KeepDemo, aws.Call } fails { aws.Error } {
+priv fn keep_in_pieces(size: u64, piece: u64, options: aws.BodyOptions) -> (str, Vec<u8>) needs { KeepDemo, aws.Call } fails { aws.Error } {
     let upload = KeepDemo.keep_upload(KeepAsk { shelf: "logs", name: "a.txt", kind: .Some("text") }, options)?
     defer upload.close()
     let bytes = filler(size)
@@ -201,7 +201,7 @@ test "a client uploads megabytes through aws.Call and the CRT, a piece at a time
         let size: u64 = 3_000_000
         provide { aws.Call.Live(config), KeepDemo.Live } {
             let outcome = scope {
-                let client: std.tasks.Task<(str, Vec<u8>), aws.Error> = fork { keep_in_pieces(size, 100_000, aws.UploadOptions { length: .Some(size) })? }
+                let client: std.tasks.Task<(str, Vec<u8>), aws.Error> = fork { keep_in_pieces(size, 100_000, aws.BodyOptions { length: .Some(size) })? }
                 assert serve_upload(listener, false)
                 std.tasks.Task.join(move client)
             }
@@ -224,7 +224,7 @@ test "a client uploads megabytes through aws.Call and the CRT, a piece at a time
 }
 
 priv fn refused_upload(size: u64) -> str needs { KeepDemo, aws.Call } fails { aws.Error } {
-    let upload = KeepDemo.drop_upload(KeepAsk { shelf: "logs", name: "a.txt" }, aws.UploadOptions { length: .Some(size) })?
+    let upload = KeepDemo.drop_upload(KeepAsk { shelf: "logs", name: "a.txt" }, aws.BodyOptions { length: .Some(size) })?
     defer upload.close()
     let piece = filler(100_000)
     loop {
@@ -318,7 +318,7 @@ priv layer ToLoopback(port: u16): aws.Transport needs { aws.Transport } {
 
 /// Uploads `hello` and `world` to the operation that takes a checksum and returns the request
 /// as the server read it.
-priv fn keep_summed(options: aws.UploadOptions) -> str needs { KeepDemo, aws.Call } fails { aws.Error } {
+priv fn keep_summed(options: aws.BodyOptions) -> str needs { KeepDemo, aws.Call } fails { aws.Error } {
     let upload = KeepDemo.keep_summed_upload(KeepAsk { shelf: "logs", name: "a.txt" }, options)?
     defer upload.close()
     upload.write(std.bytes.of_str("hello"))?
@@ -343,7 +343,7 @@ test "a body that ends with its checksum goes through the CRT in chunks, with th
         let port: u16 = std.sys.Net.local_port(listener)?
         provide { ToLoopback(port), aws.Call.Live(aws.Config { region_name: "us-east-1", endpoint_url: OVER_TLS }), KeepDemo.Live } {
             let outcome = scope {
-                let client: std.tasks.Task<str, aws.Error> = fork { keep_summed(aws.UploadOptions { length: .Some(10) })? }
+                let client: std.tasks.Task<str, aws.Error> = fork { keep_summed(aws.BodyOptions { length: .Some(10) })? }
                 assert serve_upload(listener, false)
                 std.tasks.Task.join(move client)
             }

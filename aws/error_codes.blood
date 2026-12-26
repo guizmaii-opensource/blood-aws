@@ -1,7 +1,17 @@
-/// The codes of the errors this client makes itself: what `aws.Error.code` holds when the
-/// failure is not an answer of the service (`ErrorKind.Service`, whose codes are the service's
-/// and are in the `error` namespace of each generated package, `aws.sqs.error`). The runtime,
-/// `aws.crt` and `aws.s3transfer` make these and no others, and compare with these constants.
+/// The codes this client gives an error itself, in two sections.
+///
+/// The first and long one: what `aws.Error.code` holds when the failure is not an answer of
+/// the service, so of every kind but `ErrorKind.Service`. The runtime, `aws.crt` and
+/// `aws.s3transfer` make these and no others for such a failure, and compare with these
+/// constants. A program asks for one with `Error.failed_as`:
+/// `e.failed_as(aws.error.TIMEOUT)`. `Error.is` is never true for them: it asks for an error
+/// response.
+///
+/// The second, at the end of the file: the names this client gives an error response of the
+/// service that carries no code, from its HTTP status (`NOT_FOUND`, `FORBIDDEN`). Those are
+/// `ErrorKind.Service` like every error response, and a program asks for one with `Error.is`:
+/// `e.is(aws.error.NOT_FOUND)`. Every other code of an error response is the service's, and
+/// its constants are in the `error` namespace of each generated package (`aws.sqs.error`).
 ///
 /// A constant is named after its value: `aws.error.TIMEOUT` is `"Timeout"`. Each comment
 /// starts with the kind the error has (`aws.ErrorKind`) and says which promise the code has:
@@ -15,7 +25,8 @@
 /// every other one by its kind.
 ///
 /// ```blood
-/// let quiet = e.kind == .Transport && e.code == aws.error.TIMEOUT
+/// let quiet = e.failed_as(aws.error.TIMEOUT)
+/// let absent = e.is(aws.error.NOT_FOUND)
 /// ```
 namespace aws.error
 
@@ -261,3 +272,72 @@ pub const NO_ETAG: str = "NoETag"
 /// Diagnostic. `Serialization`: `aws.s3transfer`: `CreateMultipartUpload` answered without an
 /// upload id.
 pub const NO_UPLOAD_ID: str = "NoUploadId"
+
+// The names of an error response that carries no code.
+//
+// These are service-kind codes (`ErrorKind.Service`), unlike every constant above: the service
+// answered with an error status and sent no code with it, in a body or in a header, so the
+// client names the error after the HTTP status. It is what the answer to a `HEAD` request
+// gives, which has no body: a missing object of Amazon S3 is `NotFound`, one the caller may
+// not see `Forbidden`, a failed `If-Match` `PreconditionFailed`. A program matches them with
+// `e.is(...)`, as it matches a code the service sent: `e.is(aws.error.NOT_FOUND)`. An error
+// that ends a stream of events without a code is `UnknownError` as well.
+//
+// The name of a status stays what it is for the whole of a major version. An error response
+// that carries a code has that code and none of these, whatever its status.
+
+/// Stable. `Service`: HTTP 301 without a code.
+pub const MOVED_PERMANENTLY: str = "MovedPermanently"
+
+/// Stable. `Service`: HTTP 304 without a code: the answer to a conditional request whose
+/// condition (`If-None-Match`, `If-Modified-Since`) says the caller has the current state.
+pub const NOT_MODIFIED: str = "NotModified"
+
+/// Stable. `Service`: HTTP 400 without a code.
+pub const BAD_REQUEST: str = "BadRequest"
+
+/// Stable. `Service`: HTTP 401 without a code.
+pub const UNAUTHORIZED: str = "Unauthorized"
+
+/// Stable. `Service`: HTTP 403 without a code: what Amazon S3 answers a `HeadObject` or
+/// `HeadBucket` with that the caller is not allowed.
+pub const FORBIDDEN: str = "Forbidden"
+
+/// Stable. `Service`: HTTP 404 without a code: what Amazon S3 answers a `HeadObject` or
+/// `HeadBucket` with for an object or a bucket that is not there.
+pub const NOT_FOUND: str = "NotFound"
+
+/// Stable. `Service`: HTTP 405 without a code.
+pub const METHOD_NOT_ALLOWED: str = "MethodNotAllowed"
+
+/// Stable. `Service`: HTTP 409 without a code.
+pub const CONFLICT: str = "Conflict"
+
+/// Stable. `Service`: HTTP 412 without a code: a condition of the request (`If-Match`,
+/// `If-Unmodified-Since`) did not hold.
+pub const PRECONDITION_FAILED: str = "PreconditionFailed"
+
+/// Stable. `Service`: HTTP 416 without a code: the range asked for is outside the object.
+pub const REQUESTED_RANGE_NOT_SATISFIABLE: str = "RequestedRangeNotSatisfiable"
+
+/// Stable. `Service`: HTTP 429 without a code. Retryable.
+pub const TOO_MANY_REQUESTS: str = "TooManyRequests"
+
+/// Stable. `Service`: HTTP 500 without a code. Retryable.
+pub const INTERNAL_SERVER_ERROR: str = "InternalServerError"
+
+/// Stable. `Service`: HTTP 501 without a code.
+pub const NOT_IMPLEMENTED: str = "NotImplemented"
+
+/// Stable. `Service`: HTTP 502 without a code. Retryable.
+pub const BAD_GATEWAY: str = "BadGateway"
+
+/// Stable. `Service`: HTTP 503 without a code. Retryable.
+pub const SERVICE_UNAVAILABLE: str = "ServiceUnavailable"
+
+/// Stable. `Service`: HTTP 504 without a code. Retryable.
+pub const GATEWAY_TIMEOUT: str = "GatewayTimeout"
+
+/// Stable. `Service`: an error response of any other status without a code, or an error that
+/// ends a stream of events without one.
+pub const UNKNOWN_ERROR: str = "UnknownError"

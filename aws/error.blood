@@ -20,6 +20,7 @@ pub enum ErrorKind {
     Wait
 }
 
+/// The kind in lower case, as `Error.describe` writes it: `service`, `transport`.
 pub fn ErrorKind.name(k: ErrorKind) -> str {
     match k {
         .Service => "service",
@@ -35,13 +36,24 @@ pub fn ErrorKind.name(k: ErrorKind) -> str {
 /// The failure of an AWS call. Every generated operation `fails { aws.Error }`.
 ///
 /// `code` is the service's error code with its namespace stripped (`QueueDoesNotExist`,
-/// `ResourceNotFoundException`) or a client-side code (`Timeout`, `NoCredentials`).
+/// `ResourceNotFoundException`) or a client-side code (`Timeout`, `NoCredentials`). `is`
+/// asks for the first, `failed_as` for the second.
 pub struct Error {
+    /// Where the call went wrong. `.Service` is an error response of the service; every
+    /// other kind is a failure made on this side.
     pub kind: ErrorKind
+    /// What went wrong, as a name a program compares with. Of a `.Service` error: the code the
+    /// service sent, a constant of the `error` namespace of its package
+    /// (`aws.sqs.error.QUEUE_DOES_NOT_EXIST`), or, when it sent none, the name of the HTTP
+    /// status (`aws.error.NOT_FOUND`). Of any other kind: one of the client's own codes, a
+    /// constant of `aws.error` (`aws.error.TIMEOUT`).
     pub code: str
+    /// What went wrong, for a person: the service's message, or this client's. Not for a
+    /// program to compare with.
     pub message: str
     /// HTTP status of the error response; 0 when there was none.
     pub status: u16 = 0
+    /// The id the service gave the request, for its support; empty when it gave none.
     pub request_id: str = ""
     /// Whether sending the same request again can succeed.
     pub retryable: bool = false
@@ -73,7 +85,25 @@ pub fn Error.describe(e: Error) -> str {
     s
 }
 
-/// Whether `e` is the service error named `code`.
+/// Whether `e` is the service error named `code`: an error response of the service
+/// (`kind` is `.Service`) with that code. The form for the codes of a service
+/// (`e.is(aws.sqs.error.QUEUE_DOES_NOT_EXIST)`) and for the names this client gives an error
+/// response that carries no code (`e.is(aws.error.NOT_FOUND)`).
+///
+/// Never true for a failure made on this side: `e.is(aws.error.TIMEOUT)` is always false,
+/// and `failed_as` is the form for those codes.
 pub fn Error.is(e: Error, code: str) -> bool {
     e.kind == .Service && e.code == code
+}
+
+/// Whether `e` is the failure of this client named `code`: one that is no error response of
+/// the service (`kind` is not `.Service`) and has that code. The form for the client's own
+/// codes of `aws.error` (`e.failed_as(aws.error.TIMEOUT)`,
+/// `e.failed_as(aws.error.WAITER_TIMEOUT)`).
+///
+/// Never true for an error response, whatever code the service sent: a service may have an
+/// error called as one of the client's codes is (`InvalidInput`, `InvalidRequest`), and `is`
+/// is the form for those.
+pub fn Error.failed_as(e: Error, code: str) -> bool {
+    e.kind != .Service && e.code == code
 }

@@ -539,7 +539,7 @@ test "the SDK strategies hand an open response, an upload and a call that goes b
         Call.Retry(RetryPolicy {}),
         Call.Retry.Adaptive(RetryPolicy {}),
     } {
-        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, UploadOptions {}, ["abc"])
+        let out = try store("s3", false, StoreAsk { bucket: "logs", key: "a" }, BodyOptions {}, ["abc"])
         assert out is .Err(e) && e.kind == .Service && e.status == 503 && e.retryable
         assert TakerCtl.begun().len() == 1 && TakerCtl.finished() == 1
         // An upload carries neither of the headers of a try: the layers did not touch it.
