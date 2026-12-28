@@ -45,12 +45,12 @@ set -eu
 # prints the commit (for an annotated tag, on the line that ends in ^{}).
 LIBS='
 aws-lc|https://github.com/aws/aws-lc|v5.19.0|99ba05918ab9a80159d7404f8aefc2c21fb668ed
-s2n-tls|https://github.com/aws/s2n-tls|v1.7.16|a2b91239cc587b818c4d44b6a369410be27350f1
+s2n-tls|https://github.com/aws/s2n-tls|v1.7.17|64cc836e9ad9c5178582c964e35b608c478e0501
 aws-c-common|https://github.com/awslabs/aws-c-common|v1.0.8|0bd1085c424a3040bb7061f34a9f66f0d8f0ab8c
 aws-c-cal|https://github.com/awslabs/aws-c-cal|v1.0.0|2441187f3bdbe0f0fe7fa5dd1736be98227ad556
 aws-c-io|https://github.com/awslabs/aws-c-io|v1.1.5|a7f60214f6ab6201f882569ece32fbe02446b22f
 aws-c-compression|https://github.com/awslabs/aws-c-compression|v1.0.0|891312c058e69a4d55f569f79dde1ee221982532
-aws-c-http|https://github.com/awslabs/aws-c-http|v1.3.2|d73ecbe0fa253af42d74a349c077c6406d2edaf0
+aws-c-http|https://github.com/awslabs/aws-c-http|v1.3.3|8aa5c68b2c662d694de322d5440a35b45cfe5172
 aws-c-sdkutils|https://github.com/awslabs/aws-c-sdkutils|v1.0.1|66a79c011dbe057fcc6e9620f93a52c2c29843e8
 aws-c-auth|https://github.com/awslabs/aws-c-auth|v1.2.1|24bae874ee6964b56f1ccc9aac6cae220f699907
 '

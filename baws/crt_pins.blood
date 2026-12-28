@@ -6,12 +6,12 @@ namespace baws
 /// `library:` lines. An archive holds those of them its system needs.
 priv const CRT_LIBRARIES: [(str, str, str); 9] = [
     ("aws-lc", "v5.19.0", "99ba05918ab9a80159d7404f8aefc2c21fb668ed"),
-    ("s2n-tls", "v1.7.16", "a2b91239cc587b818c4d44b6a369410be27350f1"),
+    ("s2n-tls", "v1.7.17", "64cc836e9ad9c5178582c964e35b608c478e0501"),
     ("aws-c-common", "v1.0.8", "0bd1085c424a3040bb7061f34a9f66f0d8f0ab8c"),
     ("aws-c-cal", "v1.0.0", "2441187f3bdbe0f0fe7fa5dd1736be98227ad556"),
     ("aws-c-io", "v1.1.5", "a7f60214f6ab6201f882569ece32fbe02446b22f"),
     ("aws-c-compression", "v1.0.0", "891312c058e69a4d55f569f79dde1ee221982532"),
-    ("aws-c-http", "v1.3.2", "d73ecbe0fa253af42d74a349c077c6406d2edaf0"),
+    ("aws-c-http", "v1.3.3", "8aa5c68b2c662d694de322d5440a35b45cfe5172"),
     ("aws-c-sdkutils", "v1.0.1", "66a79c011dbe057fcc6e9620f93a52c2c29843e8"),
     ("aws-c-auth", "v1.2.1", "24bae874ee6964b56f1ccc9aac6cae220f699907"),
 ]
@@ -24,4 +24,4 @@ priv const CRT_PATCHES: [(str, str); 1] = [
 
 /// The SHA-256 of scripts/build-crt.sh, which builds them: what the manifest says in its
 /// `build-script:` line. The same libraries built by another script are another CRT.
-priv const CRT_BUILD_SCRIPT: str = "72739950e48a18d98ecdb4e936547e93bc20eb9ab21e8151b9ca916bc57d7d71"
+priv const CRT_BUILD_SCRIPT: str = "9ca5daa1064a6783635d02f857d43379dc8c05966246ec8938eeca1dfd0b24d6"

@@ -5,6 +5,25 @@
       "note": "",
       "libraries": [
         { "name": "aws-lc", "repository": "https://github.com/aws/aws-lc", "tag": "v5.19.0", "commit": "99ba05918ab9a80159d7404f8aefc2c21fb668ed" },
+        { "name": "s2n-tls", "repository": "https://github.com/aws/s2n-tls", "tag": "v1.7.17", "commit": "64cc836e9ad9c5178582c964e35b608c478e0501" },
+        { "name": "aws-c-common", "repository": "https://github.com/awslabs/aws-c-common", "tag": "v1.0.8", "commit": "0bd1085c424a3040bb7061f34a9f66f0d8f0ab8c" },
+        { "name": "aws-c-cal", "repository": "https://github.com/awslabs/aws-c-cal", "tag": "v1.0.0", "commit": "2441187f3bdbe0f0fe7fa5dd1736be98227ad556" },
+        { "name": "aws-c-io", "repository": "https://github.com/awslabs/aws-c-io", "tag": "v1.1.5", "commit": "a7f60214f6ab6201f882569ece32fbe02446b22f" },
+        { "name": "aws-c-compression", "repository": "https://github.com/awslabs/aws-c-compression", "tag": "v1.0.0", "commit": "891312c058e69a4d55f569f79dde1ee221982532" },
+        { "name": "aws-c-http", "repository": "https://github.com/awslabs/aws-c-http", "tag": "v1.3.3", "commit": "8aa5c68b2c662d694de322d5440a35b45cfe5172" },
+        { "name": "aws-c-sdkutils", "repository": "https://github.com/awslabs/aws-c-sdkutils", "tag": "v1.0.1", "commit": "66a79c011dbe057fcc6e9620f93a52c2c29843e8" },
+        { "name": "aws-c-auth", "repository": "https://github.com/awslabs/aws-c-auth", "tag": "v1.2.1", "commit": "24bae874ee6964b56f1ccc9aac6cae220f699907" }
+      ],
+      "patches": [
+        { "path": "aws/crt/patches/aws-c-http/shutdown-without-a-stream.patch", "sha256": "36b8f3acc342fe37ec18a4c882ae6ac07d4efaca17fa0b11dfee09f3b999b922" }
+      ],
+      "build_script": "9ca5daa1064a6783635d02f857d43379dc8c05966246ec8938eeca1dfd0b24d6",
+      "releases": []
+    },
+    {
+      "note": "",
+      "libraries": [
+        { "name": "aws-lc", "repository": "https://github.com/aws/aws-lc", "tag": "v5.19.0", "commit": "99ba05918ab9a80159d7404f8aefc2c21fb668ed" },
         { "name": "s2n-tls", "repository": "https://github.com/aws/s2n-tls", "tag": "v1.7.16", "commit": "a2b91239cc587b818c4d44b6a369410be27350f1" },
         { "name": "aws-c-common", "repository": "https://github.com/awslabs/aws-c-common", "tag": "v1.0.8", "commit": "0bd1085c424a3040bb7061f34a9f66f0d8f0ab8c" },
         { "name": "aws-c-cal", "repository": "https://github.com/awslabs/aws-c-cal", "tag": "v1.0.0", "commit": "2441187f3bdbe0f0fe7fa5dd1736be98227ad556" },
