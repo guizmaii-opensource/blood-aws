@@ -13,7 +13,7 @@
 # and when it is good, change COMMIT below in the same change.
 set -eu
 
-COMMIT=2db75858fb106a3570a7f936172e785c7b2f12c1
+COMMIT=8dd97016602c01c886e2753ed5f295812168ec99
 REPO=https://github.com/aws/api-models-aws
 
 [ "$#" -ge 1 ] || { echo "usage: scripts/fetch-models.sh DIR [SERVICE...]" >&2; exit 2; }

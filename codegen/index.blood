@@ -4,14 +4,14 @@ namespace aws.codegen
 /// The commit of https://github.com/aws/api-models-aws that `add` fetches a model at unless
 /// it is told another, and that `MODELS_INDEX` describes: the `COMMIT` of
 /// `scripts/fetch-models.sh`, from which the checked-in packages are generated.
-priv const MODELS_COMMIT: str = "2db75858fb106a3570a7f936172e785c7b2f12c1"
+priv const MODELS_COMMIT: str = "8dd97016602c01c886e2753ed5f295812168ec99"
 
 /// One line a service of that commit, in the order of their directories, with a tab
 /// between the fields: the directory under `models/`, the API version, the sdkId, the title,
 /// the id of the service shape, the endpoint prefix, the name requests are signed for and
 /// the ARN namespace, each empty where the model has none, and the size in bytes and the
 /// SHA-256 of the model file.
-priv const MODELS_INDEX: [str; 457] = [
+priv const MODELS_INDEX: [str; 458] = [
     "abuse-signal\t2026-01-12\tAbuse Signal\tAWS Abuse Signal API\tcom.amazonaws.abusesignal#AbuseReportApi\tabuse\tabuse\tabuse\t71099\ta2d7c4c9be98858a34b4308ffa7d12001dd0bb02351ebabd28b828c7c7f4c8d1",
     "accessanalyzer\t2019-11-01\tAccessAnalyzer\tAccess Analyzer\tcom.amazonaws.accessanalyzer#AccessAnalyzer\t\taccess-analyzer\taccess-analyzer\t363553\t076f59239b4b449e4851a8d7ce81e3a3f2d938a82fd290662102d870b2ed4042",
     "account\t2021-02-01\tAccount\tAWS Account\tcom.amazonaws.account#Account\t\taccount\taccount\t162409\taa5e1da95d8f4cba72acab9da92c80549f829aeb2c7851c1dfe209cf7d84eb90",
@@ -21,7 +21,7 @@ priv const MODELS_INDEX: [str; 457] = [
     "acm-pca\t2017-08-22\tACM PCA\tAWS Certificate Manager Private Certificate Authority\tcom.amazonaws.acmpca#ACMPrivateCA\tacm-pca\tacm-pca\tacm-pca\t270312\td30c06f5efcb3eb04adb2503125d8f7abbd6416a438b069a315706b4a1ebfd58",
     "agent-discovery\t2022-07-26\tAgent Discovery\tAgent Discovery\tcom.amazonaws.agentdiscovery#BelfryGlobalDP\t\tagent-discovery\tagent-discovery\t49572\t9d4c63b2c2548dade4e810e9668cca209de805aec697c04c03137c660f880272",
     "agent-registry\t2025-12-01\tAgent Registry\tAgent Registry\tcom.amazonaws.agentregistry#AgentRegistry\tagent-registry\tagent-registry\tagent-registry\t76719\t38a35676dcb8925ccfef22ff428208d440f829fdce076023a3c0a661bc97f693",
-    "agent-registry-control\t2025-12-01\tAgent Registry Control\tAgent Registry Control\tcom.amazonaws.agentregistrycontrol#AgentRegistryControl\tagent-registry-control\tagent-registry\tagent-registry\t344056\t91899b8500e47e6c1f084323c6168ac4a23675fd85d451b19e1a851abf080298",
+    "agent-registry-control\t2025-12-01\tAgent Registry Control\tAgent Registry Control\tcom.amazonaws.agentregistrycontrol#AgentRegistryControl\tagent-registry-control\tagent-registry\tagent-registry\t344618\t10ec5439735a477bab7150501b9bf795642e5709b4a927ca8f12aede40dc6a08",
     "aiops\t2018-05-10\tAIOps\tAWS AI Ops\tcom.amazonaws.aiops#AIOps\t\taiops\taiops\t88161\t86516ac92e1004e5978dc9d5b4c89adaf16756608910e2bc4a183dc996fb6cc3",
     "amp\t2020-08-01\tamp\tAmazon Prometheus Service\tcom.amazonaws.amp#AmazonPrometheusService\t\taps\taps\t292220\taf69bd18c1189f3b66fea5233054074002c4ed7f98a8bf21bfe3365ae6c0a807",
     "amplify\t2017-07-25\tAmplify\tAWS Amplify\tcom.amazonaws.amplify#Amplify\tamplify\tamplify\tamplify\t261752\t9033c233888c2fb8bd4bdf91d86a14933c5b046e89daf13680c126b5ea73a77d",
@@ -126,7 +126,7 @@ priv const MODELS_INDEX: [str; 457] = [
     "compute-optimizer\t2019-11-01\tCompute Optimizer\tAWS Compute Optimizer\tcom.amazonaws.computeoptimizer#ComputeOptimizerService\tcompute-optimizer\tcompute-optimizer\tcompute-optimizer\t647648\t77a426ebac4b1c31ca22d887b407c4b8addec83622ecafedf9cd46286689b6ca",
     "compute-optimizer-automation\t2025-09-22\tCompute Optimizer Automation\tCompute Optimizer Automation\tcom.amazonaws.computeoptimizerautomation#ComputeOptimizerAutomationService\taco-automation\taco-automation\tcompute-optimizer\t238423\ta58992cc8616ea7d36f6cda74f5bfc12b8bc26297def270da3880171c3611548",
     "config-service\t2014-11-12\tConfig Service\tAWS Config\tcom.amazonaws.configservice#StarlingDoveService\tconfig\tconfig\tconfig\t872591\t18c37f27ad142f2e237c48f37199322d5c17600afbe33ec8698d82f7f545b074",
-    "connect\t2017-08-08\tConnect\tAmazon Connect Service\tcom.amazonaws.connect#AmazonConnectService\tconnect\tconnect\tconnect\t3103335\td1c1cf9b4cc7fb4acc277dcb2b88fb21b7d985d38cb5f119c29c06fde18fc8cd",
+    "connect\t2017-08-08\tConnect\tAmazon Connect Service\tcom.amazonaws.connect#AmazonConnectService\tconnect\tconnect\tconnect\t3110431\t0943220bc985c90a735d52158bdf4689d4ca4e7c3d57bc862dd4503cd57f7292",
     "connect-contact-lens\t2020-08-21\tConnect Contact Lens\tAmazon Connect Contact Lens\tcom.amazonaws.connectcontactlens#AmazonConnectContactLens\tcontact-lens\tconnect\tconnect\t78062\tc8e77f41ed8fbe7a520b27a148ea95eb9adfb03d3ead5b89a9da8cd170176551",
     "connectcampaigns\t2021-01-30\tConnectCampaigns\tAmazonConnectCampaignService\tcom.amazonaws.connectcampaigns#AmazonConnectCampaignService\t\tconnect-campaigns\tconnect-campaigns\t104641\t40e4834e444a2b5bda2c9950b39ba690d871aa628c696764865e6292530363c1",
     "connectcampaignsv2\t2024-04-23\tConnectCampaignsV2\tAmazonConnectCampaignServiceV2\tcom.amazonaws.connectcampaignsv2#AmazonConnectCampaignServiceV2\t\tconnect-campaigns\tconnect-campaigns\t199311\t2d4c577ba07dde3ad171573a1cd4f68b2c7b18cc1cab4d60de0775d6ed8a17bc",
@@ -251,6 +251,7 @@ priv const MODELS_INDEX: [str; 457] = [
     "kinesis-video-media\t2017-09-30\tKinesis Video Media\tAmazon Kinesis Video Streams Media\tcom.amazonaws.kinesisvideomedia#AWSAcuityInletService\tkinesisvideo\tkinesisvideo\tkinesisvideo\t53004\t37b8c64ca0114965c908970565e4cede49fa27dbdc52657c8104f6c2e7d3df4a",
     "kinesis-video-signaling\t2019-12-04\tKinesis Video Signaling\tAmazon Kinesis Video Signaling Channels\tcom.amazonaws.kinesisvideosignaling#AWSAcuitySignalingService\tkinesisvideo\tkinesisvideo\tkinesisvideo\t49138\tc51d410883c1cf17cb6aa7f064785bdd5f19d654768a7bfc18d64d0c6f4b074a",
     "kinesis-video-webrtc-storage\t2018-05-10\tKinesis Video WebRTC Storage\tAmazon Kinesis Video WebRTC Storage\tcom.amazonaws.kinesisvideowebrtcstorage#AWSAcuityRoutingServiceLambda\tkinesisvideo\tkinesisvideo\tkinesisvideo\t39814\t1f0b9c181b693343b9bc449d7ef35869294dc7c3bf82cfef228af5eb1f7b4f21",
+    "kiro-admin\t2025-01-12\tKiro Admin\tKiro Admin\tcom.amazonaws.kiroadmin#KiroControlPlaneQDeveloperService\tq\tq\tq\t132594\t2b147d0a5c5a982e757d3283c01b1d3870eb31fa7080cb3544ab398e5bd945ba",
     "kms\t2014-11-01\tKMS\tAWS Key Management Service\tcom.amazonaws.kms#TrentService\tkms\tkms\tkms\t837383\td3903b1a6918d1f78728a3aaa0d0469defb6035454ff9911311205bc82c998b9",
     "lakeformation\t2017-03-31\tLakeFormation\tAWS Lake Formation\tcom.amazonaws.lakeformation#AWSLakeFormation\tlakeformation\tlakeformation\tlakeformation\t407378\tda67f3c8070ffbf61b08b9fa09a22562b8f61b06fd92a22b32379700fa87df23",
     "lambda\t2015-03-31\tLambda\tAWS Lambda\tcom.amazonaws.lambda#AWSGirApiService\tlambda\tlambda\tlambda\t1134671\t75228807ee5eaa1396208280f79e2c433ac0398797b153bef7e560e2e41dc8a7",
@@ -282,8 +283,8 @@ priv const MODELS_INDEX: [str; 457] = [
     "marketplace-metering\t2016-01-14\tMarketplace Metering\tAWSMarketplace Metering\tcom.amazonaws.marketplacemetering#AWSMPMeteringService\tmetering.marketplace\taws-marketplace\taws-marketplace\t114433\tb3b812942638556b5ed839aad776efb9f8b9d8b58264d9ae2e7d1708fef00c7e",
     "marketplace-reporting\t2018-05-10\tMarketplace Reporting\tAWS Marketplace Reporting Service\tcom.amazonaws.marketplacereporting#AWSMarketplaceReporting\treporting-marketplace\taws-marketplace\taws-marketplace\t89878\tcf8839e0e303f84851d1c24c989c4e377e9b4f582938ec634c83efdd1c59dcf0",
     "mediaconnect\t2018-11-14\tMediaConnect\tAWS MediaConnect\tcom.amazonaws.mediaconnect#MediaConnect\t\tmediaconnect\tmediaconnect\t974614\t11c5c8002a9204d8b799cda9d1f320fcc70a608d61a928d966547a375fdeccc8",
-    "mediaconvert\t2017-08-29\tMediaConvert\tAWS Elemental MediaConvert\tcom.amazonaws.mediaconvert#MediaConvert\tmediaconvert\tmediaconvert\tmediaconvert\t1664153\t29a45fded2d3401d752846f6c5e22bc258cf47513d3e2da694dffeb1a13567f7",
-    "medialive\t2017-10-14\tMediaLive\tAWS Elemental MediaLive\tcom.amazonaws.medialive#MediaLive\tmedialive\tmedialive\tmedialive\t1596763\tb649dd24615029a75eb99efb86f66fcb8773ca25248c3df6a09c30a15cd946d6",
+    "mediaconvert\t2017-08-29\tMediaConvert\tAWS Elemental MediaConvert\tcom.amazonaws.mediaconvert#MediaConvert\tmediaconvert\tmediaconvert\tmediaconvert\t1690141\t444c9dbdae189721ae18991670d164fb5e4099f987ca8db70d9c5ddcb817565a",
+    "medialive\t2017-10-14\tMediaLive\tAWS Elemental MediaLive\tcom.amazonaws.medialive#MediaLive\tmedialive\tmedialive\tmedialive\t1612726\t6ab84ffc8f077bc6d97bdbad2246c3303ad74436895d57b97f26fd9fb3302fa5",
     "mediapackage\t2017-10-12\tMediaPackage\tAWS Elemental MediaPackage\tcom.amazonaws.mediapackage#MediaPackage\tmediapackage\tmediapackage\tmediapackage\t178369\t4d43c7b611ea16967351b4627ff0d028751174cac77d09b2c9813ca3b4aad09e",
     "mediapackage-vod\t2018-11-07\tMediaPackage Vod\tAWS Elemental MediaPackage VOD\tcom.amazonaws.mediapackagevod#MediaPackageVod\tmediapackage-vod\tmediapackage-vod\tmediapackage-vod\t132313\t4ee5951cc62b0d975cf5a99069766f94202c4e84e92b9566ba6fa5bd433681b9",
     "mediapackagev2\t2022-12-25\tMediaPackageV2\tAWS Elemental MediaPackage v2\tcom.amazonaws.mediapackagev2#mediapackagev2\tmediapackagev2\tmediapackagev2\tmediapackagev2\t478513\tac2aa64b88f6bd4c66ada6033faf88820d7c43734919a7d40e5bd88d80c477c7",
@@ -384,7 +385,7 @@ priv const MODELS_INDEX: [str; 457] = [
     "s3outposts\t2017-07-25\tS3Outposts\tAmazon S3 on Outposts\tcom.amazonaws.s3outposts#S3Outposts\ts3-outposts\ts3-outposts\ts3-outposts\t68416\t9c33e601b82011a098c244694b6794d41cace53241b62c9b0e67d0a0f21af916",
     "s3tables\t2018-05-10\tS3Tables\tAmazon S3 Tables\tcom.amazonaws.s3tables#S3TableBuckets\t\ts3tables\ts3tables\t437490\t7898306b2e31ea3e5b56cba8015fc12652ca06eebc0d43817c120582c3358cb3",
     "s3vectors\t2025-07-15\tS3Vectors\tAmazon S3 Vectors\tcom.amazonaws.s3vectors#S3Vectors\ts3vectors\ts3vectors\ts3vectors\t142599\t4306eb5b5ec4f468416c94747c3ea6d0aa83e5be731a94f01201ef569f7a4a11",
-    "sagemaker\t2017-07-24\tSageMaker\tAmazon SageMaker Service\tcom.amazonaws.sagemaker#SageMaker\tapi.sagemaker\tsagemaker\tsagemaker\t4320525\t1fb81d04ef7b2886602624651d7f9215125d89e076d08dab5ff008d15507887f",
+    "sagemaker\t2017-07-24\tSageMaker\tAmazon SageMaker Service\tcom.amazonaws.sagemaker#SageMaker\tapi.sagemaker\tsagemaker\tsagemaker\t4321169\t6d4e5da637b20fdfe217ac4b604e539a8a44c6bbb39babf62d0c322f87a37797",
     "sagemaker-a2i-runtime\t2019-11-07\tSageMaker A2I Runtime\tAmazon Augmented AI Runtime\tcom.amazonaws.sagemakera2iruntime#AmazonSageMakerA2IRuntime\ta2i-runtime.sagemaker\tsagemaker\tsagemaker\t57816\t789d98a957f9fc8aaecdf2fc8b0e07086699cfdd261b8c2b0843e3e571b163db",
     "sagemaker-edge\t2020-09-23\tSagemaker Edge\tAmazon Sagemaker Edge Manager\tcom.amazonaws.sagemakeredge#AmazonSageMakerEdge\tedge.sagemaker\tsagemaker\tsagemaker\t52200\t0de256a0ce6de6395d34a2af18fbf6907f83cf460ac21907ed687a4d5a62aea3",
     "sagemaker-featurestore-runtime\t2020-07-01\tSageMaker FeatureStore Runtime\tAmazon SageMaker Feature Store Runtime\tcom.amazonaws.sagemakerfeaturestoreruntime#AmazonSageMakerFeatureStoreRuntime\tfeaturestore-runtime.sagemaker\tsagemaker\tsagemaker\t86366\te06ac753993fd310a2e39e2698f0d02391b1a2d0071bfc46b4b3292eb6c53ac2",
@@ -464,7 +465,7 @@ priv const MODELS_INDEX: [str; 457] = [
     "workdocs\t2016-05-01\tWorkDocs\tAmazon WorkDocs\tcom.amazonaws.workdocs#AWSGorillaBoyService\tworkdocs\tworkdocs\tworkdocs\t274575\t27c384a4572c5c91edb6cb3b0ebaf4cc4d2925c1d13fe7888491d2bcdac48346",
     "workmail\t2017-10-01\tWorkMail\tAmazon WorkMail\tcom.amazonaws.workmail#WorkMailService\tworkmail\tworkmail\tworkmail\t404565\t6fffab8ab53d0d48f70e9e59196903007a0bdfdb5b2d58b4e1ae9a7590cbcac5",
     "workmailmessageflow\t2019-05-01\tWorkMailMessageFlow\tAmazon WorkMail Message Flow\tcom.amazonaws.workmailmessageflow#GiraffeMessageInTransitService\tworkmailmessageflow\tworkmailmessageflow\tworkmailmessageflow\t40325\t00d1825c6459586b58cf2b34b7d0b478042adf98bc6f1055066ad5434563b147",
-    "workspaces\t2015-04-08\tWorkSpaces\tAmazon WorkSpaces\tcom.amazonaws.workspaces#WorkspacesService\tworkspaces\tworkspaces\tworkspaces\t760713\t492201933822961607634d2d174466631c1ccaa32bdc9351ea73b24da8867577",
+    "workspaces\t2015-04-08\tWorkSpaces\tAmazon WorkSpaces\tcom.amazonaws.workspaces#WorkspacesService\tworkspaces\tworkspaces\tworkspaces\t766410\tecf39da5fce159e24b22392e725c0fd9a2474c99681ddef329783903df162de1",
     "workspaces-instances\t2022-07-26\tWorkspaces Instances\tAmazon Workspaces Instances\tcom.amazonaws.workspacesinstances#EUCMIFrontendAPIService\t\tworkspaces-instances\tworkspaces-instances\t138622\t4bc7339bd6888ac8e0bfc748f868f87980eb6bbb6e76f334051c2b66141a6b81",
     "workspaces-thin-client\t2023-08-22\tWorkSpaces Thin Client\tAmazon WorkSpaces Thin Client\tcom.amazonaws.workspacesthinclient#ThinClient\t\tthinclient\tthinclient\t126920\tf409dc3c9482647c41493862676f78c5d4b675b0dd23e5733abf9cfd1894b62c",
     "workspaces-web\t2020-07-08\tWorkSpaces Web\tAmazon WorkSpaces Web\tcom.amazonaws.workspacesweb#AWSErmineControlPlaneService\tworkspaces-web\tworkspaces-web\tworkspaces-web\t404268\t77098e3a28a21f6ec6cdef6c4772da2d1a84b1d542ff721a21c01549cfa3b6cc",

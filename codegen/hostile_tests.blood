@@ -250,7 +250,7 @@ test "the line a run prints has no control character of the model" {
     assert generate(PLAIN_MODEL, "plain.json")?.summary == "aws.plain: service Plain (Plain 2020-01-01), protocol awsJson1_0, 1 operation, 3 structures, 1 enum, 1 error, 0 skipped"
 }
 
-priv const UNCHECKED: str = "was not checked against the catalog: the size and the SHA-256 it has are those of the models at commit 2db75858fb106a3570a7f936172e785c7b2f12c1\n"
+priv const UNCHECKED: str = "was not checked against the catalog: the size and the SHA-256 it has are those of the models at commit 8dd97016602c01c886e2753ed5f295812168ec99\n"
 
 test "add writes the client of a model file, and says that nothing checked the model" {
     let (code, out, err) = added(PLAIN_MODEL, ["--model", "/m/plain.json"])

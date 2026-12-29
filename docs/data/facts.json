@@ -2,7 +2,7 @@
   "//": "The one place for numbers on the website that no program settles: each was measured by hand, and says where. Everything else is computed: from the sources when the site is built (docs/scripts/lib/repo.mjs), from the models and the generated workspace (docs/data/coverage.json, written by docs/scripts/coverage.mjs) and from the endpoint conformance program (docs/data/conformance.json, written by docs/scripts/conformance.mjs). Change a number here and every page that quotes it follows.",
   "models": {
     "//": "The date of the commit of https://github.com/aws/api-models-aws that scripts/fetch-models.sh pins.",
-    "date": "2026-12-23"
+    "date": "2026-12-28"
   },
   "timings": {
     "//": "As docs/research.md and README.md report them.",

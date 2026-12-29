@@ -1,14 +1,14 @@
 {
   "//": "Written by docs/scripts/conformance.mjs from what aws.conformance.main printed. Do not edit.",
-  "tests": 29738,
-  "passed": 29738,
-  "model_tests": 14869,
-  "models": 457,
-  "package_tests": 14869,
-  "packages": 457,
-  "services_asked": 457,
-  "services_reaching_every_operation": 457,
-  "operations_asked": 20849,
+  "tests": 29778,
+  "passed": 29778,
+  "model_tests": 14889,
+  "models": 458,
+  "package_tests": 14889,
+  "packages": 458,
+  "services_asked": 458,
+  "services_reaching_every_operation": 458,
+  "operations_asked": 20866,
   "input_needed": [
     {
       "service": "cloudfront-keyvaluestore",

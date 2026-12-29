@@ -310,11 +310,11 @@ test "the models are fetched from an https address with a host, or from a direct
 }
 
 test "a commit is named by its full id" {
-    assert is_commit_id("2db75858fb106a3570a7f936172e785c7b2f12c1")
+    assert is_commit_id("8dd97016602c01c886e2753ed5f295812168ec99")
     assert !is_commit_id("b62fee3")
     assert !is_commit_id("main")
     assert !is_commit_id("B62FEE37DB08DAA9E8155B8217B59C755BF40EA0")
-    assert !is_commit_id("2db75858fb106a3570a7f936172e785c7b2f12c1a")
+    assert !is_commit_id("8dd97016602c01c886e2753ed5f295812168ec99a")
     assert !is_commit_id("")
 }
 
@@ -355,7 +355,7 @@ test "the catalog that is shipped is whole" {
         }
         assert shape_id_fault(e.shape) == ""
     }
-    assert entries.len() == 457
+    assert entries.len() == 458
     assert !is_lower_hex("6220989E60A1E42047AE7C09262C43B6D7D600FE4AEF2FE07ED8E828FA4025C1", 64)
     assert !is_lower_hex("zz20989e60a1e42047ae7c09262c43b6d7d600fe4aef2fe07ed8e828fa4025c1", 64)
     assert !is_lower_hex("6220989e", 64)
@@ -366,7 +366,7 @@ test "the catalog that is shipped is whole" {
 
 test "every service of the catalog is found by its directory, its sdkId and its package" {
     let entries = catalog()?
-    assert entries.len() == 457
+    assert entries.len() == 458
     // The two whose sdkId, written in several words as it is, is also the title of their
     // second version: such a name is said to be both.
     let both: u64 = 0
