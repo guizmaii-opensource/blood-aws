@@ -11,7 +11,7 @@
 // less the one for `http`, which the program here depends on directly.
 Workspace {
     members: ["aws", "aws/crt", "aws/sqs", "aws/dynamodb", "aws/lambda_runtime", "aws/xray", "aws/xraytest", "aws/xray_sampler", "otel", "metrics", "otlp", "example"]
-    toolchain: "0.0.25"
+    toolchain: "0.0.26"
     grants: [
         Grant { via: ["otel", "http", "schedule"], caps: [.Clock] }
         Grant { via: ["otel", "http", "tls"], caps: [.Fs] }

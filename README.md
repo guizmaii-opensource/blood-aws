@@ -17,7 +17,7 @@
   <a href="https://github.com/guizmaii-opensource/blood-aws/actions/workflows/ci.yml"><img src="https://github.com/guizmaii-opensource/blood-aws/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/guizmaii-opensource/blood-aws/actions/workflows/website.yml"><img src="https://github.com/guizmaii-opensource/blood-aws/actions/workflows/website.yml/badge.svg?branch=main" alt="Website"></a>
   <a href="https://github.com/guizmaii-opensource/blood-aws/releases/latest"><img src="https://img.shields.io/github/v/release/guizmaii-opensource/blood-aws?color=dc1f3a" alt="Latest release"></a>
-  <a href="https://github.com/anomalyco/blood"><img src="https://img.shields.io/badge/Blood-0.0.25-dc1f3a" alt="Blood 0.0.25"></a>
+  <a href="https://github.com/anomalyco/blood"><img src="https://img.shields.io/badge/Blood-0.0.26-dc1f3a" alt="Blood 0.0.26"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue" alt="License: Apache 2.0"></a>
 </p>
 
@@ -291,9 +291,9 @@ glibc) or macOS 15 (arm64), `curl`, and Clang 16 or newer. [`baws`][site-baws] i
 command-line tool, written in Blood.
 
 ```sh
-# 1. Blood 0.0.25
+# 1. Blood 0.0.26
 curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
-sh install.sh --version 0.0.25
+sh install.sh --version 0.0.26
 export PATH="$HOME/.blood/bin:$PATH"
 
 # 2. baws: the bootstrap of the release, into ~/.local/bin
@@ -305,7 +305,7 @@ curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/guizmaii
 baws crt install --version v1.6.0
 
 # 4. A project: the runtime, the binding to the CRT, and one line for each service
-blood new app && cd app && blood toolchain use 0.0.25
+blood new app && cd app && blood toolchain use 0.0.26
 REPO=github:guizmaii-opensource/blood-aws@v1.6.0
 blood pkg add $REPO --path aws     --caps Clock,Env,Random
 blood pkg add $REPO --path aws/crt --name aws.crt --caps Clock,Env,Random --allow-ffi

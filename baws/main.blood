@@ -50,7 +50,7 @@ priv const USAGE: str = "usage: baws add SERVICE [--project DIR] [--out DIR] [--
 
 /// The Blood this release is written for: the `toolchain` of the repository's
 /// `workspace.blood`. `scripts/check-add-client.sh` holds the two together.
-priv const BLOOD: str = "0.0.25"
+priv const BLOOD: str = "0.0.26"
 
 priv const EXIT_OK: u8 = 0
 /// Something could not be read, built or run; for `doctor`, something is to be mended.
