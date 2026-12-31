@@ -1,3 +1,5 @@
+[![BloodPkg](https://bloodpkg.org/badge/guizmaii-opensource/blood-aws.svg)](https://bloodpkg.org/pkg/guizmaii-opensource/blood-aws/)
+
 <div align="center">
 
 <a href="https://guizmaii-opensource.github.io/blood-aws/">
