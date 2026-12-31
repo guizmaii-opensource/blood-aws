@@ -4,7 +4,7 @@ namespace aws.codegen
 /// The commit of https://github.com/aws/api-models-aws that `add` fetches a model at unless
 /// it is told another, and that `MODELS_INDEX` describes: the `COMMIT` of
 /// `scripts/fetch-models.sh`, from which the checked-in packages are generated.
-priv const MODELS_COMMIT: str = "001b8a0b7536dd0d3d64bc9c0eb0197d04968dec"
+priv const MODELS_COMMIT: str = "88ab1a994561feb7bb5b19a15c159646b392e552"
 
 /// One line a service of that commit, in the order of their directories, with a tab
 /// between the fields: the directory under `models/`, the API version, the sdkId, the title,
@@ -70,7 +70,7 @@ priv const MODELS_INDEX: [str; 458] = [
     "bedrock-agent\t2023-06-05\tBedrock Agent\tAgents for Amazon Bedrock\tcom.amazonaws.bedrockagent#AmazonBedrockAgentBuildTimeLambda\tbedrock-agent\tbedrock\tbedrock\t883683\t43cabb227243b0f3f3300205773cf1be5902ac1ac08a54a1dfc008be9664ced3",
     "bedrock-agent-runtime\t2023-07-26\tBedrock Agent Runtime\tAgents for Amazon Bedrock Runtime\tcom.amazonaws.bedrockagentruntime#AmazonBedrockAgentRunTimeService\tbedrock-agent-runtime\tbedrock\tbedrock\t683375\t3095ebe9cbba029571ce90aaf1321fb11cfb68c5ec53959c358422d6a44f0bac",
     "bedrock-agentcore\t2024-02-28\tBedrock AgentCore\tAmazon Bedrock AgentCore\tcom.amazonaws.bedrockagentcore#AmazonBedrockAgentCore\tbedrock-agentcore\tbedrock-agentcore\tbedrock-agentcore\t992579\t096f92b22542e2425c13c66e5d4920548f02d2aa457dd8353755688a6ed42980",
-    "bedrock-agentcore-control\t2023-06-05\tBedrock AgentCore Control\tAmazon Bedrock AgentCore Control\tcom.amazonaws.bedrockagentcorecontrol#AmazonBedrockAgentCoreControl\tbedrock-agentcore-control\tbedrock-agentcore\tbedrock-agentcore\t1812730\t12212754460b125b6df19b1b03654087f6da87fe3f31c35727439045ce701c16",
+    "bedrock-agentcore-control\t2023-06-05\tBedrock AgentCore Control\tAmazon Bedrock AgentCore Control\tcom.amazonaws.bedrockagentcorecontrol#AmazonBedrockAgentCoreControl\tbedrock-agentcore-control\tbedrock-agentcore\tbedrock-agentcore\t1815222\tfed5b640a912d5c45524874d61352640657e482c3474f01948f36bb672ac06d3",
     "bedrock-data-automation\t2023-07-26\tBedrock Data Automation\tData Automation for Amazon Bedrock\tcom.amazonaws.bedrockdataautomation#AmazonBedrockKeystoneBuildTimeService\tbedrock-data-automation\tbedrock\tbedrock\t210885\t57a9478257e596708233bf3e7b1113a6df8e1dcd0016380aff8a615c867be128",
     "bedrock-data-automation-runtime\t2024-06-13\tBedrock Data Automation Runtime\tRuntime for Amazon Bedrock Data Automation\tcom.amazonaws.bedrockdataautomationruntime#AmazonBedrockKeystoneRuntimeService\tbedrock-data-automation-runtime\tbedrock\tbedrock\t70546\tb5a42b81083e2d1a1dae9dd13ed25535fc534b2c7cbcf47111428fe0ee33824e",
     "bedrock-runtime\t2023-09-30\tBedrock Runtime\tAmazon Bedrock Runtime\tcom.amazonaws.bedrockruntime#AmazonBedrockFrontendService\tbedrock-runtime\tbedrock\t\t352764\t20750c03ff63c794aa066265b1f9ee8e6207462461e51e3d6e8f91661d16b86a",
@@ -126,7 +126,7 @@ priv const MODELS_INDEX: [str; 458] = [
     "compute-optimizer\t2019-11-01\tCompute Optimizer\tAWS Compute Optimizer\tcom.amazonaws.computeoptimizer#ComputeOptimizerService\tcompute-optimizer\tcompute-optimizer\tcompute-optimizer\t647648\t77a426ebac4b1c31ca22d887b407c4b8addec83622ecafedf9cd46286689b6ca",
     "compute-optimizer-automation\t2025-09-22\tCompute Optimizer Automation\tCompute Optimizer Automation\tcom.amazonaws.computeoptimizerautomation#ComputeOptimizerAutomationService\taco-automation\taco-automation\tcompute-optimizer\t238423\ta58992cc8616ea7d36f6cda74f5bfc12b8bc26297def270da3880171c3611548",
     "config-service\t2014-11-12\tConfig Service\tAWS Config\tcom.amazonaws.configservice#StarlingDoveService\tconfig\tconfig\tconfig\t872591\t18c37f27ad142f2e237c48f37199322d5c17600afbe33ec8698d82f7f545b074",
-    "connect\t2017-08-08\tConnect\tAmazon Connect Service\tcom.amazonaws.connect#AmazonConnectService\tconnect\tconnect\tconnect\t3148913\t06fd18fd1af2090777000a4ab918261fb9754152f1737f01356a842cc933a20a",
+    "connect\t2017-08-08\tConnect\tAmazon Connect Service\tcom.amazonaws.connect#AmazonConnectService\tconnect\tconnect\tconnect\t3164698\t5f105d92d9e8d7a3f45c6f05d6d7140f22a2dc898924e034ff67720881c356fd",
     "connect-contact-lens\t2020-08-21\tConnect Contact Lens\tAmazon Connect Contact Lens\tcom.amazonaws.connectcontactlens#AmazonConnectContactLens\tcontact-lens\tconnect\tconnect\t78062\tc8e77f41ed8fbe7a520b27a148ea95eb9adfb03d3ead5b89a9da8cd170176551",
     "connectcampaigns\t2021-01-30\tConnectCampaigns\tAmazonConnectCampaignService\tcom.amazonaws.connectcampaigns#AmazonConnectCampaignService\t\tconnect-campaigns\tconnect-campaigns\t104641\t40e4834e444a2b5bda2c9950b39ba690d871aa628c696764865e6292530363c1",
     "connectcampaignsv2\t2024-04-23\tConnectCampaignsV2\tAmazonConnectCampaignServiceV2\tcom.amazonaws.connectcampaignsv2#AmazonConnectCampaignServiceV2\t\tconnect-campaigns\tconnect-campaigns\t199311\t2d4c577ba07dde3ad171573a1cd4f68b2c7b18cc1cab4d60de0775d6ed8a17bc",
@@ -183,7 +183,7 @@ priv const MODELS_INDEX: [str; 458] = [
     "elb-proxy\t2026-11-20\tELB Proxy\tElastic Load Balancing for Envoy\tcom.amazonaws.elbproxy#ELBProxy\telb-proxy\telasticloadbalancing\telasticloadbalancing\t142875\t4269d64050c8b110589ce40bb54680cf6cbc25396152d886897faa357c4b5e68",
     "elementalinference\t2018-11-14\tElementalInference\tAWS Elemental Inference\tcom.amazonaws.elementalinference#ElementalInference\t\telemental-inference\telemental-inference\t310896\t876ac075fd2d7e295d46adc85132186d01645026c35b5d2de0949023e7f7d89d",
     "emr\t2009-03-31\tEMR\tAmazon EMR\tcom.amazonaws.emr#ElasticMapReduce\telasticmapreduce\telasticmapreduce\telasticmapreduce\t551757\te9d72801c63d87fb1e63be151d5cc8dbfd463322c3e681771ae8fbd741eaa7ae",
-    "emr-containers\t2020-10-01\tEMR containers\tAmazon EMR Containers\tcom.amazonaws.emrcontainers#AwsChicagoWebService\temr-containers\temr-containers\temr-containers\t196980\t3d67e333baf4e137313e9db29a5623c9014932f637eae834d8ad10cf1bbf7ae7",
+    "emr-containers\t2020-10-01\tEMR containers\tAmazon EMR Containers\tcom.amazonaws.emrcontainers#AwsChicagoWebService\temr-containers\temr-containers\temr-containers\t197714\t3c1801d39cf3cd7779193bf08d18c88416c2a72f3f8d2c7642213f8a49ab2410",
     "emr-serverless\t2021-07-13\tEMR Serverless\tEMR Serverless\tcom.amazonaws.emrserverless#AwsToledoWebService\t\temr-serverless\temr-serverless\t202518\t1bfae136de0d873c76aa0365a85fafefb12bea7f64a6cad37eb2c8216c80a3a5",
     "endusermessaging\t2026-09-21\tEndUserMessaging\tAWS End User Messaging\tcom.amazonaws.endusermessaging#EndUserMessaging\tend-user-messaging\tend-user-messaging\tend-user-messaging\t266503\t56a1458559a23fd31027c93aa9d13071dab5d5b90ad4a7040f9ce14368b42ba3",
     "entityresolution\t2018-05-10\tEntityResolution\tAWS EntityResolution\tcom.amazonaws.entityresolution#AWSVeniceService\t\tentityresolution\tentityresolution\t283815\tdd59315e6bb76673dc5be3935c55aa2b785821b056b3bc5637eee5baaed1c7fd",
@@ -385,7 +385,7 @@ priv const MODELS_INDEX: [str; 458] = [
     "s3outposts\t2017-07-25\tS3Outposts\tAmazon S3 on Outposts\tcom.amazonaws.s3outposts#S3Outposts\ts3-outposts\ts3-outposts\ts3-outposts\t68416\t9c33e601b82011a098c244694b6794d41cace53241b62c9b0e67d0a0f21af916",
     "s3tables\t2018-05-10\tS3Tables\tAmazon S3 Tables\tcom.amazonaws.s3tables#S3TableBuckets\t\ts3tables\ts3tables\t437490\t7898306b2e31ea3e5b56cba8015fc12652ca06eebc0d43817c120582c3358cb3",
     "s3vectors\t2025-07-15\tS3Vectors\tAmazon S3 Vectors\tcom.amazonaws.s3vectors#S3Vectors\ts3vectors\ts3vectors\ts3vectors\t142599\t4306eb5b5ec4f468416c94747c3ea6d0aa83e5be731a94f01201ef569f7a4a11",
-    "sagemaker\t2017-07-24\tSageMaker\tAmazon SageMaker Service\tcom.amazonaws.sagemaker#SageMaker\tapi.sagemaker\tsagemaker\tsagemaker\t4321169\t6d4e5da637b20fdfe217ac4b604e539a8a44c6bbb39babf62d0c322f87a37797",
+    "sagemaker\t2017-07-24\tSageMaker\tAmazon SageMaker Service\tcom.amazonaws.sagemaker#SageMaker\tapi.sagemaker\tsagemaker\tsagemaker\t4325754\t6ff86dd1b0939e4978a713b087b4fc7cc35e3f062ae8c42209aee2e9657968b1",
     "sagemaker-a2i-runtime\t2019-11-07\tSageMaker A2I Runtime\tAmazon Augmented AI Runtime\tcom.amazonaws.sagemakera2iruntime#AmazonSageMakerA2IRuntime\ta2i-runtime.sagemaker\tsagemaker\tsagemaker\t57816\t789d98a957f9fc8aaecdf2fc8b0e07086699cfdd261b8c2b0843e3e571b163db",
     "sagemaker-edge\t2020-09-23\tSagemaker Edge\tAmazon Sagemaker Edge Manager\tcom.amazonaws.sagemakeredge#AmazonSageMakerEdge\tedge.sagemaker\tsagemaker\tsagemaker\t52200\t0de256a0ce6de6395d34a2af18fbf6907f83cf460ac21907ed687a4d5a62aea3",
     "sagemaker-featurestore-runtime\t2020-07-01\tSageMaker FeatureStore Runtime\tAmazon SageMaker Feature Store Runtime\tcom.amazonaws.sagemakerfeaturestoreruntime#AmazonSageMakerFeatureStoreRuntime\tfeaturestore-runtime.sagemaker\tsagemaker\tsagemaker\t86366\te06ac753993fd310a2e39e2698f0d02391b1a2d0071bfc46b4b3292eb6c53ac2",

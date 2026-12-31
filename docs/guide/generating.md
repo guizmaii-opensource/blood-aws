@@ -207,7 +207,7 @@ and the SHA-256 of the model are not checked. The client says so too, in
 on standard error says so, before anything is made of the model:
 
 ```text
-aws.codegen: kms-2014-11-01.json was not checked against the catalog: the size and the SHA-256 it has are those of the models at commit 001b8a0b7536dd0d3d64bc9c0eb0197d04968dec
+aws.codegen: kms-2014-11-01.json was not checked against the catalog: the size and the SHA-256 it has are those of the models at commit 88ab1a994561feb7bb5b19a15c159646b392e552
 ```
 
 The download is `curl`'s, so the proxy and certificate settings of the environment apply

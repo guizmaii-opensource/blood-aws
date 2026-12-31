@@ -295,13 +295,13 @@ priv fn note_text(args: Vec<str>, origin: str) -> str {
 }
 
 test "a model that is not checked against the catalog is said to be unchecked" {
-    let said = "was not checked against the catalog: the size and the SHA-256 it has are those of the models at commit 001b8a0b7536dd0d3d64bc9c0eb0197d04968dec"
+    let said = "was not checked against the catalog: the size and the SHA-256 it has are those of the models at commit 88ab1a994561feb7bb5b19a15c159646b392e552"
     assert note_text(["kinesis", "--model", "k.json"], "k.json") == "k.json ${said}"
     assert note_text(["kinesis", "--models", "checkout/models"], "checkout/models/kinesis/service/2013-12-02/kinesis-2013-12-02.json") == "checkout/models/kinesis/service/2013-12-02/kinesis-2013-12-02.json ${said}"
     assert note_text(["kinesis", "--models-commit", "0123456789abcdef0123456789abcdef01234567"], "https://example.com/k.json") == "https://example.com/k.json ${said}"
     // At the pinned commit the size and the SHA-256 are checked, wherever it is fetched from.
     assert note_text(["kinesis"], "https://example.com/k.json") == ""
-    assert note_text(["kinesis", "--models-commit", "001b8a0b7536dd0d3d64bc9c0eb0197d04968dec"], "https://example.com/k.json") == ""
+    assert note_text(["kinesis", "--models-commit", "88ab1a994561feb7bb5b19a15c159646b392e552"], "https://example.com/k.json") == ""
     assert note_text(["kinesis", "--models-url", "https://mirror.example.com/models"], "https://example.com/k.json") == ""
 }
 

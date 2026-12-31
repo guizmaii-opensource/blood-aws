@@ -310,11 +310,11 @@ test "the models are fetched from an https address with a host, or from a direct
 }
 
 test "a commit is named by its full id" {
-    assert is_commit_id("001b8a0b7536dd0d3d64bc9c0eb0197d04968dec")
+    assert is_commit_id("88ab1a994561feb7bb5b19a15c159646b392e552")
     assert !is_commit_id("b62fee3")
     assert !is_commit_id("main")
     assert !is_commit_id("B62FEE37DB08DAA9E8155B8217B59C755BF40EA0")
-    assert !is_commit_id("001b8a0b7536dd0d3d64bc9c0eb0197d04968deca")
+    assert !is_commit_id("88ab1a994561feb7bb5b19a15c159646b392e552a")
     assert !is_commit_id("")
 }
 

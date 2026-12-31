@@ -17,5 +17,3 @@
 # release that carries them is a minor one, and its notes list them. The next update of the
 # models starts from the head alone: `scripts/watch-models.sh --apply` removes the lines,
 # since they are of an update the default branch has by then.
-required member became optional: aws.connect.GetMetricDataV2Request.end_time: std.time.Timestamp
-required member became optional: aws.connect.GetMetricDataV2Request.start_time: std.time.Timestamp

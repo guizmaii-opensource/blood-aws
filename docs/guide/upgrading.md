@@ -68,7 +68,7 @@ lacks a required value.
 
 ### The AWS models {#models-2-1-0}
 
-2.1.0 uses the AWS models of 29 December 2026, commit `001b8a0b7536dd0d3d64bc9c0eb0197d04968dec`. 2.0.0
+2.1.0 uses the AWS models of 29 December 2026, commit `88ab1a994561feb7bb5b19a15c159646b392e552`. 2.0.0
 used those of 28 December. There are still 458 services and 20,866 operations. Seven models changed, and
 none of them belongs to a checked-in client.
 
