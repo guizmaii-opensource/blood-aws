@@ -12,15 +12,15 @@ runtime for AWS Lambda and a test layer for each client, 1.4.0 adds telemetry, m
 Lambda and newer models of AWS, 1.5.0 adds what 1.4.0 left: signing for Amazon CloudFront,
 tokens for Amazon ElastiCache and Amazon MemoryDB, and the Lambda Extensions API, and 1.6.0 adds
 the Lambda Telemetry API, metrics over OTLP, a sampler by the rules of AWS X-Ray and test
-layers that script an upload. [1.7.0](#planned-1-7-0) follows Blood to 0.0.26 and is the release in
+layers that script an upload. [1.7.0](#170-planned-1-7-0) follows Blood to 0.0.26 and is the release in
 which the library was run against AWS itself. It is the last feature release that is planned:
-[after it](#after-1-7-0) the library is kept up, not grown. [1.7.1](#released-1-7-1) is the
+[after it](#after-1-7-0) the library is kept up, not grown. [1.7.1](#171-released-1-7-1) is the
 first release of that upkeep: a patch release, which fixes what a review of the code found
-after 1.7.0 and adds nothing. [1.8.0](#released-1-8-0) is the second: a minor release that
-follows Blood to 0.0.27, and adds nothing either. [1.8.1](#released-1-8-1) is the third: a
+after 1.7.0 and adds nothing. [1.8.0](#180-released-1-8-0) is the second: a minor release that
+follows Blood to 0.0.27, and adds nothing either. [1.8.1](#181-released-1-8-1) is the third: a
 patch release that follows Blood to 0.0.28, which asks nothing of a program.
-[2.0.0](#released-2-0-0) is a major release: it takes back every value the library made up, and breaks
-programs for it. [2.1.0](#released-2-1-0) is a minor release: it adds what four
+[2.0.0](#200-released-2-0-0) is a major release: it takes back every value the library made up, and breaks
+programs for it. [2.1.0](#210-released-2-1-0) is a minor release: it adds what four
 issues asked for, updates the models of AWS, and follows Blood to 0.0.29.
 [What remains](#what-remains) says what separates blood-aws from an SDK you would run in production
 without a second thought. Nothing to come has a date.
@@ -39,12 +39,12 @@ without a second thought. Nothing to come has a date.
 | 1.4.0 | Telemetry: a hook on every call, trace propagation, OpenTelemetry spans and metrics; more of Lambda: six more typed events and response streaming; the models of AWS of 23 December 2026 | <a :href="$facts.repository + '/issues/12'" target="_blank" rel="noreferrer">#12</a>, but for what moved to 1.5.0. Released. No program on 1.3.0 has anything to change, and an update of the models [changed seven declarations of generated clients](/guide/upgrading#models-1-4-0): [below](#released-1-4-0) |
 | 1.5.0 | What 1.4.0 left: a signer for Amazon CloudFront, tokens for Amazon ElastiCache and Amazon MemoryDB, the Lambda Extensions API and seven more typed events, checks written in Blood, CI on arm64 | Released, but for what moved to 1.6.0. No program on 1.4.0 has anything to change: [below](#released-1-5-0) |
 | 1.6.0 | The Lambda Telemetry and Logs APIs, the events that were left, test layers that script an upload, OpenTelemetry metrics over OTLP, X-Ray's sampling rules | Released, but for what moved to 1.7.0. No program on 1.5.0 has anything to change: [below](#released-1-6-0) |
-| 1.7.0 | Blood 0.0.26; proof on AWS itself, and what its runs found put right; `scripts/add-client.sh` removed; the models of AWS of 28 December 2026. The last feature release that is planned | Released, but for the sampler of X-Ray, which stays experimental. Each part of the proof has passed on AWS, over three runs, and five of them again in a fourth. A program moves to Blood 0.0.26 with it: [below](#planned-1-7-0) |
-| 1.7.1 | A patch release: what a review of the code found after 1.7.0, fixed. An upload after a write that failed, an internal extension of Lambda after `Connection: close`, which `Date` corrects the clock; the role that updated the stack of the proof on AWS removed from its template | Released. No public declaration added, changed or removed, and no program on 1.7.0 has anything to change. Nothing of it was run against AWS: [below](#released-1-7-1) |
-| 1.8.0 | Blood 0.0.27, and nothing else: no feature. A minor release, since a new Blood asks something of a program's source or manifest | Released. No public declaration added, changed or removed. Most programs change the pin of Blood and the tag; one with telemetry changes its manifest and one line. Nothing of it was run against AWS: [below](#released-1-8-0) |
-| 1.8.1 | Blood 0.0.28, and nothing else. A patch release, since this Blood asks nothing of a program's source or manifest | Released. No line of code changed, comments aside, and no public declaration added, changed or removed. A program changes the pin of Blood and the tag. Nothing of it was run against AWS: [below](#released-1-8-1) |
-| 2.0.0 | Nothing made up: a value that is missing or wrong is told to the program or fails by name. A major release | Released. Programs change, and generate their own clients again: [From 1.x to 2.0.0](/guide/upgrading#to-2-0-0), and [below](#released-2-0-0) |
-| 2.1.0 | More of what AWS sends a Lambda function, tumbling windows, retry settings from the environment, the models of AWS of 29 December 2026, and Blood 0.0.29. A minor release | This release. A program changes the pin of Blood and the tag, and [its code if it uses what Blood 0.0.29 changes](/guide/upgrading#blood-2-1-0). An update of the models [changed two declarations of the generated client of Amazon Connect](/guide/upgrading#models-2-1-0). [Sixteen of the seventeen parts of the proof](/project/aws-proof#ran-2-1-0) passed on AWS with its code, built with Blood 0.0.28: [From 2.0.0 to 2.1.0](/guide/upgrading#to-2-1-0), and [below](#released-2-1-0) |
+| 1.7.0 | Blood 0.0.26; proof on AWS itself, and what its runs found put right; `scripts/add-client.sh` removed; the models of AWS of 28 December 2026. The last feature release that is planned | Released, but for the sampler of X-Ray, which stays experimental. Each part of the proof has passed on AWS, over three runs, and five of them again in a fourth. A program moves to Blood 0.0.26 with it: [below](#170-planned-1-7-0) |
+| 1.7.1 | A patch release: what a review of the code found after 1.7.0, fixed. An upload after a write that failed, an internal extension of Lambda after `Connection: close`, which `Date` corrects the clock; the role that updated the stack of the proof on AWS removed from its template | Released. No public declaration added, changed or removed, and no program on 1.7.0 has anything to change. Nothing of it was run against AWS: [below](#171-released-1-7-1) |
+| 1.8.0 | Blood 0.0.27, and nothing else: no feature. A minor release, since a new Blood asks something of a program's source or manifest | Released. No public declaration added, changed or removed. Most programs change the pin of Blood and the tag; one with telemetry changes its manifest and one line. Nothing of it was run against AWS: [below](#180-released-1-8-0) |
+| 1.8.1 | Blood 0.0.28, and nothing else. A patch release, since this Blood asks nothing of a program's source or manifest | Released. No line of code changed, comments aside, and no public declaration added, changed or removed. A program changes the pin of Blood and the tag. Nothing of it was run against AWS: [below](#181-released-1-8-1) |
+| 2.0.0 | Nothing made up: a value that is missing or wrong is told to the program or fails by name. A major release | Released. Programs change, and generate their own clients again: [From 1.x to 2.0.0](/guide/upgrading#to-2-0-0), and [below](#200-released-2-0-0) |
+| 2.1.0 | More of what AWS sends a Lambda function, tumbling windows, retry settings from the environment, the models of AWS of 29 December 2026, and Blood 0.0.29. A minor release | This release. A program changes the pin of Blood and the tag, and [its code if it uses what Blood 0.0.29 changes](/guide/upgrading#blood-2-1-0). An update of the models [changed two declarations of the generated client of Amazon Connect](/guide/upgrading#models-2-1-0). [Sixteen of the seventeen parts of the proof](/project/aws-proof#ran-2-1-0) passed on AWS with its code, built with Blood 0.0.28: [From 2.0.0 to 2.1.0](/guide/upgrading#to-2-1-0), and [below](#210-released-2-1-0) |
 
 The plan has fewer releases than it had. The issues were written when this work was planned as more
 versions, and what was left moved up twice: 0.5.0 was released as one version where four were
@@ -262,8 +262,8 @@ after it. What follows is upkeep:
   it can refuse code the last one took: [When Blood moves](/project/compatibility#blood). A job
   looks at Blood's releases once a day, and opens a pull request that makes the move to a
   newer one, for CI to try and a person to finish: [`watch-blood.sh`](/reference/scripts#watch-blood).
-  [1.8.0](#released-1-8-0), for Blood 0.0.27, is the first such release. A new Blood that
-  takes every program as it is gets a patch release: [1.8.1](#released-1-8-1), for Blood
+  [1.8.0](#180-released-1-8-0), for Blood 0.0.27, is the first such release. A new Blood that
+  takes every program as it is gets a patch release: [1.8.1](#181-released-1-8-1), for Blood
   0.0.28.
 - **A release when AWS's models bring something worth having.** A job looks at
   [AWS's models](https://github.com/aws/api-models-aws) once a day and opens a pull request that
@@ -345,7 +345,7 @@ the two commands of `baws`.
   `aws.xray`, the thirteenth, and decides by them; `aws.otel.start_decided` starts a span by
   its decision: [Sampling by the rules of AWS X-Ray](/guide/telemetry#xray-sampling). It is
   held against the OpenTelemetry sampler for X-Ray, test by test, and **had not met X-Ray**
-  when 1.6.0 was released: it did in [1.7.0](#planned-1-7-0), in part. The package
+  when 1.6.0 was released: it did in [1.7.0](#170-planned-1-7-0), in part. The package
   is experimental, [outside the compatibility promise](/project/compatibility#xray-sampler).
   No sampling boost.
 - **`baws add otlp` and `baws add xray_sampler`** add the two packages to a project, as
@@ -355,7 +355,7 @@ the two commands of `baws`.
   shell of 1.4.0 for one release, and 1.5.0 was that release.
 
 What 1.6.0 leaves, of what was planned for it: proof on AWS itself, which needs an AWS
-account. It is the first item of [1.7.0](#planned-1-7-0).
+account. It is the first item of [1.7.0](#170-planned-1-7-0).
 
 ## Released in 1.5.0 {#released-1-5-0}
 
@@ -445,7 +445,7 @@ or before, but for the token of Amazon MemoryDB and the seven events.
 
 What 1.5.0 leaves, of what was planned for it: a run on AWS Lambda itself, which needs an AWS
 account. It was the first item of the plan for 1.6.0, with the rest of AWS, and is the first
-of [1.7.0](#planned-1-7-0).
+of [1.7.0](#170-planned-1-7-0).
 
 ## Released in 1.4.0 {#released-1-4-0}
 

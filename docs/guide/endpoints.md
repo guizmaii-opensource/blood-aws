@@ -67,7 +67,7 @@ There are more, each the name of a setting of the AWS SDKs:
 | `s3_use_arn_region` | `AWS_S3_USE_ARN_REGION` | [The settings of S3](#s3-settings) |
 | `s3_disable_multiregion_access_points` | `AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS` | [The settings of S3](#s3-settings) |
 | `s3_us_east_1_regional_endpoint` | `AWS_S3_US_EAST_1_REGIONAL_ENDPOINT`: `regional` or `legacy`, in lower case | [The settings of S3](#s3-settings). Any other word fails `from_env()` with `InvalidRegionalEndpoints` |
-| `sts_regional_endpoints` | `AWS_STS_REGIONAL_ENDPOINTS`: `regional` or `legacy`, in lower case | [STS](#sts-settings). Any other word fails `from_env()` with `InvalidRegionalEndpoints` |
+| `sts_regional_endpoints` | `AWS_STS_REGIONAL_ENDPOINTS`: `regional` or `legacy`, in lower case | [STS](#sts-sts-settings). Any other word fails `from_env()` with `InvalidRegionalEndpoints` |
 
 The rule sets of S3, S3 Control and STS bind the last eight, and the rule set of another service
 binds none of them.

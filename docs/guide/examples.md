@@ -8,8 +8,8 @@ description: The programs that run end to end against AWS Emulator in CI - what 
 The `examples` package holds {{ $facts.examples.length }} programs, each a whole `main` with its
 wiring. CI builds all of them and runs them against AWS Emulator on every push. One more program,
 [`kinesis`](#kinesis), is not in the package: CI generates its client and runs it there too. Nor is
-[`lambda_function`](#lambda-function), which is no client of AWS but a function for AWS Lambda,
-nor [`lambda_extension`](#lambda-extension), an extension that runs beside one.
+[`lambda_function`](#lambda_function), which is no client of AWS but a function for AWS Lambda,
+nor [`lambda_extension`](#lambda_extension), an extension that runs beside one.
 
 The first eleven show how the library is used. The six after them are there for what they prove:
 each has the emulator refuse or answer something a unit test can only script, and the last of them,
