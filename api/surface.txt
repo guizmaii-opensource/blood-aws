@@ -653,6 +653,7 @@ field aws.lambda_runtime.events.ApiGatewayProxyRequest.query_string_parameters: 
 field aws.lambda_runtime.events.ApiGatewayProxyRequest.request_context: ApiGatewayProxyRequestContext
 field aws.lambda_runtime.events.ApiGatewayProxyRequest.resource: str
 field aws.lambda_runtime.events.ApiGatewayProxyRequest.stage_variables: Option<Map<str, str>> = .None
+field aws.lambda_runtime.events.ApiGatewayProxyRequest.version: Option<str> = .None
 field aws.lambda_runtime.events.ApiGatewayProxyRequestContext.account_id: str
 field aws.lambda_runtime.events.ApiGatewayProxyRequestContext.api_id: str
 field aws.lambda_runtime.events.ApiGatewayProxyRequestContext.authorizer: Option<std.json.Value> = .None

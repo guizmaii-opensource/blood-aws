@@ -224,6 +224,15 @@ test "a batch of RabbitMQ is read by queue, with its headers" {
     refuses<RabbitMqBasicProperties>("{\"bodySize\":\"80\"}", "a whole number for RabbitMqBasicProperties.bodySize")
 }
 
+test "a DocumentDB update requires its description regardless of member order" {
+    refuses<DocumentDbChange>("{\"operationType\":\"update\"}", "DocumentDbChange.updateDescription, which is missing")
+    refuses<DocumentDbChange>("{\"updateDescription\":null,\"operationType\":\"update\"}", "DocumentDbChange.updateDescription, which is `null`")
+    let update: DocumentDbChange = std.json.decode("{\"updateDescription\":{},\"operationType\":\"update\"}")?
+    assert update.update_description is .Some(_)
+    let future: DocumentDbChange = std.json.decode("{\"operationType\":\"futureOperation\"}")?
+    assert future.operation_type == .Some("futureOperation") && future.update_description is .None
+}
+
 test "a batch of a change stream of DocumentDB is read, for each kind of change" {
     // docs.aws.amazon.com/lambda/latest/dg/with-documentdb.html, "Example Amazon DocumentDB event"
     let e: DocumentDbEvent = std.json.decode("{\"eventSourceArn\":\"arn:aws:rds:us-east-1:123456789012:cluster:canaryclusterb2a659a2-qo5tcmqkcl03\",\"events\":[{\"event\":{\"_id\":{\"_data\":\"0163eeb6e7000000090100000009000041e1\"},\"clusterTime\":{\"$$timestamp\":{\"t\":1676588775,\"i\":9}},\"documentKey\":{\"_id\":{\"$$oid\":\"63eeb6e7d418cd98afb1c1d7\"}},\"fullDocument\":{\"_id\":{\"$$oid\":\"63eeb6e7d418cd98afb1c1d7\"},\"anyField\":\"sampleValue\"},\"ns\":{\"db\":\"test_database\",\"coll\":\"test_collection\"},\"operationType\":\"insert\"}}],\"eventSource\":\"aws:docdb\"}")?

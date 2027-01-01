@@ -232,6 +232,7 @@ impl std.Json for ApiGatewayProxyRequest {
     fn to_json(x: Self, mut out: [u8], mut at: u64) {
         let more = false
         std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "version", x.version)
         aws.internal.json_member<str>(mut out, mut at, mut more, "resource", x.resource)
         aws.internal.json_member<str>(mut out, mut at, mut more, "path", x.path)
         aws.internal.json_member<str>(mut out, mut at, mut more, "httpMethod", x.http_method)
@@ -308,6 +309,10 @@ impl std.Json for ApiGatewayProxyRequest {
                 "isBase64Encoded" => {
                     aws.internal.json_once(mut seen, 11, found, key)?
                     out.is_base64_encoded = opt_flag_at(bytes, mut at, depth, "ApiGatewayProxyRequest.isBase64Encoded")?
+                },
+                "version" => {
+                    aws.internal.json_once(mut seen, 12, found, key)?
+                    out.version = opt_text_at(bytes, mut at, depth, "ApiGatewayProxyRequest.version")?
                 },
                 _ => aws.internal.json_skip(bytes, mut at, depth)?,
             }

@@ -592,7 +592,7 @@ pub struct DocumentDbChange {
     /// mapping asks for it (`FullDocument` is `UpdateLookup`).
     /// In the event: `fullDocument`.
     pub full_document: Option<std.json.Value> = .None
-    /// For an `update`: what it changed.
+    /// What an `update` changed. Required on read for `operationType: "update"` only.
     /// In the event: `updateDescription`.
     pub update_description: Option<DocumentDbUpdateDescription> = .None
     /// For a change made in a transaction: the id of its session.
