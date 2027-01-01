@@ -52,8 +52,8 @@ versions did not change.
 
 **The code of 2.1.0 has been run on AWS, with Blood 0.0.28 and with Blood 0.0.29.** Sixteen of the
 seventeen parts of [the proof](/project/aws-proof#ran-2-1-0) passed, all but `refresh`, which was not run.
-With Blood 0.0.29, the `telemetry` part failed twice before it passed four times, for a cause that is not
-known. No part tests what 2.1.0 adds: that is tested offline only.
+With Blood 0.0.29, the `telemetry` part failed once, for a cause that is not known, and then passed in five
+runs in a row. No part tests what 2.1.0 adds: that is tested offline only.
 
 ### What Blood 0.0.29 changes {#blood-2-1-0}
 

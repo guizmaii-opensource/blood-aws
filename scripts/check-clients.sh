@@ -68,8 +68,9 @@ for dir in "$out"/aws/*/; do
     fi
     seen=$((seen + 1))
 done
-if [ "$layers" = picked ] && [ "$with_layer" -eq 0 ]; then
-    echo "check-clients.sh: --test, and no client of shard $k/$n in $out has a test layer: generate them with scripts/generate.sh --all --test" >&2
+# Every client, not only some: the jobs that run this say "the test layers of all clients".
+if [ "$layers" = picked ] && [ "$with_layer" -ne "$picked" ]; then
+    echo "check-clients.sh: --test, and only $with_layer of the $picked clients of shard $k/$n in $out have a test layer: generate them with scripts/generate.sh --all --test" >&2
     exit 1
 fi
 # The pin is the one `generate.sh --all` gave the workspace: the Blood of the repository the

@@ -721,7 +721,7 @@ has to say:
 | An event of an HTTP API, with a name in its query | Status 200 and a greeting by that name, with the id of the invocation and a time left that is not 0 |
 | The same for the path the handler fails | The error of that invocation, with the handler's code as `errorType` |
 | An event that is no HTTP request | The error of that invocation, `InvalidEvent` |
-| An event of an HTTP API of 8,096 bytes, then one of 1,000,096 bytes | Status 200 and the event's name, byte for byte: the emulator sends an event over about 2 KB in chunks |
+| An event of an HTTP API of 8,518 bytes, then one of 1,000,518 bytes | Status 200 and the event's name, byte for byte: the emulator sends an event over about 2 KB in chunks |
 | An event of an HTTP API again | Status 200: the function went on, and the six events were answered by one process |
 | A SIGTERM, to the function while it waits | The function ends with the status 0, as the emulator's log says it |
 | An event, to a function started without the variable it needs | The failure to start, with its type and its message |
@@ -877,8 +877,8 @@ because nothing would have been checked.
 The package of a client's test layer is no client, and is not counted as one. A shard leaves the
 layers out, and `--test` checks the layer of each client it picks with that client: CI does both,
 in jobs of their own, because the layer of a large service takes minutes. Without a shard and
-without `--test`, everything the workspace holds is checked. `--test` on a shard none of whose
-clients has a layer is an error.
+without `--test`, everything the workspace holds is checked. `--test` on a shard with a client
+that has no layer is an error.
 
 ## `check-shim.sh` {#check-shim}
 

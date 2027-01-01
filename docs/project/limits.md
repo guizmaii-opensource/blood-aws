@@ -26,7 +26,7 @@ has [passed sixteen of the parts](/project/aws-proof#ran-2-0-0), over three runs
 and not in one: every part but `refresh`, so the renewal of credentials was seen with the code of
 1.7.0 alone. The same sixteen parts [passed with the code of 2.1.0](/project/aws-proof#ran-2-1-0), in one
 run of 31 December 2026, built with Blood 0.0.28. They ran again with Blood 0.0.29 on 1 January 2027:
-fifteen passed at once, and `telemetry` failed twice before it passed four times, for a cause that is not known.
+fifteen passed at once, and `telemetry` failed once, for a cause that is not known, and then passed in five runs in a row.
 No part uses what 2.1.0 adds, so that is tested offline only.
 
 So this page says of each thing one of two: that a part of the proof passed with it on AWS,
@@ -102,8 +102,8 @@ of the proof provokes one.
 
 [An external extension](/guide/lambda#extensions), new in 1.5.0, has met the same emulator:
 started from `/opt/extensions` beside a function, it registered, was told of two
-invocations and of the shutdown, and told the emulator of a failure to start, on x86-64. It has
-not run under QEMU for arm64. On AWS Lambda, in the part `lambda`, the program of a layer
+invocations and of the shutdown, and told the emulator of a failure to start, on x86-64 and on an arm64 runner. It has
+not run under QEMU. On AWS Lambda, in the part `lambda`, the program of a layer
 `baws lambda package --extension` writes was started beside the function, registered, and was
 told of the shutdown. That Lambda holds an invocation until the extension asks for its next
 event, and how much time it gives at a shutdown, no check of that part measures. The

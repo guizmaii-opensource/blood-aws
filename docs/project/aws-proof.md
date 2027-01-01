@@ -135,9 +135,9 @@ was not run. Unlike for 2.0.0, every part passed at a single commit.
 1 January 2027, at `d88b648`
 ([run 53078953735](https://github.com/guizmaii-opensource/blood-aws/actions/runs/53078953735)). Fifteen
 parts passed. `telemetry` failed: the collector accepted the two spans, and X-Ray showed no trace after
-five minutes. It failed the same way in a second run, then passed in four runs in a row
-([53087091799](https://github.com/guizmaii-opensource/blood-aws/actions/runs/53087091799) is the first).
-The cause of the two failures is not known: the spans the program exports are the same with both
+five minutes. It then passed in five runs in a row
+([53081637253](https://github.com/guizmaii-opensource/blood-aws/actions/runs/53081637253), at the same commit, is the first).
+The cause of the failure is not known: the spans the program exports are the same with both
 versions of Blood, apart from their ids and times. Since then, when X-Ray shows no trace, the part prints
 the log of the collector, which says what it sent to X-Ray.
 

@@ -101,7 +101,14 @@ jobs:
           fi
           # A branch can be named as a tag is: the tag has to be there, and for a run that
           # ended, at the commit of that run.
-          if ! gh api "repos/$GH_REPO/git/ref/tags/$name" --jq .ref > /dev/null; then
+          if ! gh api "repos/$GH_REPO/git/ref/tags/$name" --jq .ref > /dev/null 2> "$RUNNER_TEMP/asked"; then
+            cat "$RUNNER_TEMP/asked" >&2
+            # Only GitHub's own "not found" says that there is no tag. Anything else is no
+            # answer, and a release that could not be asked about is not one that was verified.
+            if ! grep -q 'HTTP 404' "$RUNNER_TEMP/asked"; then
+              echo "::error::GitHub did not say whether $GH_REPO has the tag $name: nothing was looked at"
+              exit 1
+            fi
             if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
               echo "::error::$GH_REPO has no tag $name"
               exit 1
