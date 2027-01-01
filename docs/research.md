@@ -1202,8 +1202,8 @@ them.
 - `aws-crt-ffi`: <https://github.com/awslabs/aws-crt-ffi>
 - SDKs generated from Smithy models over the CRT: <https://github.com/awslabs/aws-sdk-swift>
   with <https://github.com/smithy-lang/smithy-swift> and
-  <https://github.com/awslabs/aws-crt-swift>; <https://github.com/awslabs/aws-sdk-kotlin> with
-  <https://github.com/smithy-lang/smithy-kotlin> and <https://github.com/awslabs/aws-crt-kotlin>
+  <https://github.com/awslabs/aws-crt-swift>; <https://github.com/aws/aws-sdk-kotlin> with
+  <https://github.com/smithy-lang/smithy-kotlin> and <https://github.com/aws/aws-crt-kotlin>
 - AWS Emulator: <https://github.com/aws/aws-emulator> at `v1.0.1367` (its source, for what its
   EventBridge Scheduler requires), and its user guide,
   <https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html>
