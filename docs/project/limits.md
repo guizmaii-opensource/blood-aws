@@ -28,6 +28,7 @@ and not in one: every part but `refresh`, so the renewal of credentials was seen
 run of 31 December 2026, built with Blood 0.0.28. They ran again with Blood 0.0.29 on 1 January 2027:
 fifteen passed at once, and `telemetry` failed once, for a cause that is not known, and then passed in five runs in a row.
 No part uses what 2.1.0 adds, so that is tested offline only.
+Nothing of 2.2.0 has run on AWS yet.
 
 So this page says of each thing one of two: that a part of the proof passed with it on AWS,
 which is named; or that it has met an emulator or a scripted peer alone, and nothing of AWS.
@@ -201,7 +202,9 @@ here sends that answer.
 pages, of aws-lambda-go, of aws-lambda-rust-runtime and of Powertools for AWS Lambda. Where they
 rest on less: a change of Amazon DocumentDB other than an insert is read after
 aws-lambda-rust-runtime alone, since [AWS's page](https://docs.aws.amazon.com/lambda/latest/dg/with-documentdb.html)
-shows an insert and aws-lambda-go has no structure for the source; the event of the custom
+shows an insert and aws-lambda-go has no structure for the source. That an update always has its
+`updateDescription`, which 2.2.0 requires, rests on AWS's API reference, on the examples of the Amazon
+DocumentDB guide and on aws-lambda-rust-runtime: no page of AWS says "always". Also: the event of the custom
 e-mail and SMS senders of Cognito is read after AWS's pages and the two samples of Powertools,
 whose attributes are flags and not texts, and its code is not decrypted, which takes the AWS
 Encryption SDK; `enableSMSMFA` of the answer of the migrate user trigger is what [AWS
@@ -1339,7 +1342,7 @@ SQS](/project/testing#not-verified). Three things are different there:
   package root`. CI tried it with the CRT installed under the drive's root, and the link was turned
   down; it was not tried again on 0.0.26. So no place the CRT is put makes a program outside a clone link there. A package inside a
   clone of this repository links: the clone has `aws/crt/vendor`.
-  `scripts/install-crt.sh --prebuilt --version v2.1.0 --vendor` fills
+  `scripts/install-crt.sh --prebuilt --version v2.2.0 --vendor` fills
   that directory from the release's archive, in Git Bash, without CMake or a C build. That is the
   one use of the archive on Windows.
 - **The CRT rests on Windows's own TLS and cryptography**, Schannel and BCrypt, in place of s2n-tls

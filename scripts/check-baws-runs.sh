@@ -4,7 +4,7 @@
 # program has.
 #
 #   scripts/check-baws-runs.sh PROGRAM                # `version` is held against the checkout
-#   scripts/check-baws-runs.sh PROGRAM --tag v2.1.0   # and against the tag of a release
+#   scripts/check-baws-runs.sh PROGRAM --tag v2.2.0   # and against the tag of a release
 #
 # What is checked:
 #
@@ -12,8 +12,8 @@
 #     (aws/aws.blood), and `written for Blood N`, where N is the toolchain workspace.blood
 #     pins;
 #   - with --tag: X.Y.Z is also the version the tag names. A release is tagged `v` and that
-#     version, so `baws-v2.1.0-…` has to say `baws 2.1.0`; the tag of a rehearsal,
-#     v2.1.0-rc.1, is of the commit that is to become v2.1.0 and names the same version.
+#     version, so `baws-v2.2.0-…` has to say `baws 2.2.0`; the tag of a rehearsal,
+#     v2.2.0-rc.1, is of the commit that is to become v2.2.0 and names the same version.
 #     The release workflow runs this on every program before it signs one: a tag that the
 #     program does not name ends the release;
 #   - `PROGRAM list sqs` prints the line of Amazon SQS;
@@ -74,7 +74,7 @@ if [ -n "$tag" ]; then
   # As scripts/install-baws.sh reads a version; what follows the first `-` is the name of
   # a pre-release, which the program does not carry.
   if ! printf '%s\n' "$tag" | grep -E -q -x 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
-    echo "check-baws-runs.sh: --tag takes the tag of a release, as v2.1.0 or v2.1.0-rc.1: $tag is none" >&2
+    echo "check-baws-runs.sh: --tag takes the tag of a release, as v2.2.0 or v2.2.0-rc.1: $tag is none" >&2
     exit 2
   fi
   named=${tag#v}

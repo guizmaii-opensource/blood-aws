@@ -8,7 +8,7 @@
   "packages": 458,
   "services_asked": 458,
   "services_reaching_every_operation": 458,
-  "operations_asked": 20866,
+  "operations_asked": 20867,
   "input_needed": [
     {
       "service": "cloudfront-keyvaluestore",

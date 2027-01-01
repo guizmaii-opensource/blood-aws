@@ -672,7 +672,7 @@ priv fn left_of_0_0_25(grants: str, manifest: str) -> Vec<str> {
 /// project of Blood 0.0.26 with the four grants: with the grants changed and the pin moved,
 /// `add otel` adds `tls` and leaves `package.lock` at the tag of 0.0.27; with the pin still
 /// at 0.0.26, Blood refuses the manifest ("Grant has no field 'source'").
-priv const AFTER_0_0_26: str = "Then `blood toolchain use 0.0.29`, and this command again: it adds `tls` first, as a dependency with the capability `.Fs`, and moves `package.lock`.\nIn the program, the `provide` that has `http.ClientFetch` gets a layer of `tls.Tls` beside it: `tls.Unaudited`, the TLS the client used before, or `tls.Disabled` for a collector reached without TLS."
+priv const AFTER_0_0_26: str = "Then `blood toolchain use 0.0.30`, and this command again: it adds `tls` first, as a dependency with the capability `.Fs`, and moves `package.lock`.\nIn the program, the `provide` that has `http.ClientFetch` gets a layer of `tls.Tls` beside it: `tls.Unaudited`, the TLS the client used before, or `tls.Disabled` for a collector reached without TLS."
 
 /// What a project still has of Blood 0.0.26, and Blood 0.0.27 refuses: a grant that does not
 /// say where its package comes from (0.0.27: "Grant needs a field 'source'"), and the grant

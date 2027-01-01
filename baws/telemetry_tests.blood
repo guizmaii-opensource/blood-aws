@@ -370,11 +370,11 @@ test "a project that depends on tls and http itself is asked for the one grant o
 }
 
 /// The manifest of a project as `baws add otel metrics otlp` of 1.6.0 left it, on Blood 0.0.25.
-priv const MANIFEST_OF_1_6: str = "Package {\n    name: \"app\"\n    version: \"0.1.0\"\n    toolchain: \"0.0.25\"\n    grants: [\n        Grant { via: [\"otel\", \"http\"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }\n        Grant { via: [\"otel\", \"http\", \"schedule\"], caps: [.Clock] }\n        Grant { via: [\"otel\", \"http\", \"tls\"], caps: [.Fs] }\n        Grant { via: [\"otel\", \"http\", \"tls.io\"], caps: [.Fs, .Net] }\n    ]\n    deps: [Dep { name: \"otel\", source: .Blood, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler] }, Dep { name: \"metrics\", source: .Blood }, Dep { name: \"aws\", source: .Git { url: \"https://github.com/guizmaii-opensource/blood-aws.git\", tag: \"v2.1.0\", path: \"aws\" }, caps: [.Clock, .Env, .Random] }, Dep { name: \"aws.otlp\", source: .Git { url: \"https://github.com/guizmaii-opensource/blood-aws.git\", tag: \"v2.1.0\", path: \"telemetry/otlp\" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler] }]\n}\n"
+priv const MANIFEST_OF_1_6: str = "Package {\n    name: \"app\"\n    version: \"0.1.0\"\n    toolchain: \"0.0.25\"\n    grants: [\n        Grant { via: [\"otel\", \"http\"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }\n        Grant { via: [\"otel\", \"http\", \"schedule\"], caps: [.Clock] }\n        Grant { via: [\"otel\", \"http\", \"tls\"], caps: [.Fs] }\n        Grant { via: [\"otel\", \"http\", \"tls.io\"], caps: [.Fs, .Net] }\n    ]\n    deps: [Dep { name: \"otel\", source: .Blood, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler] }, Dep { name: \"metrics\", source: .Blood }, Dep { name: \"aws\", source: .Git { url: \"https://github.com/guizmaii-opensource/blood-aws.git\", tag: \"v2.2.0\", path: \"aws\" }, caps: [.Clock, .Env, .Random] }, Dep { name: \"aws.otlp\", source: .Git { url: \"https://github.com/guizmaii-opensource/blood-aws.git\", tag: \"v2.2.0\", path: \"telemetry/otlp\" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler] }]\n}\n"
 
 test "a project set up for Blood 0.0.25 is not added to: add otel and add otlp stop before Blood is asked, say each line to change, and change nothing" {
     provide { std.sim.SimDisk(), std.sys.SimFs, std.sys.Stdio.Capture, std.sys.Process.Test, std.sys.Env.Empty, std.sys.Random.Fixed, FakeTools(asking(APPROVAL)) } {
-        lay_out(lock_at_tag("2.1.0"))?
+        lay_out(lock_at_tag("2.2.0"))?
         std.sys.Fs.write_atomic("/p/package.blood", MANIFEST_OF_1_6)?
         let tries: Vec<Vec<str>> = [["add", "otel", "--project", "/p"], ["add", "otlp", "--project", "/p", "--no-check"], ["add", "otel", "metrics", "--project", "/p", "--dry-run"]]
         for args in tries {
@@ -396,7 +396,7 @@ test "a project set up for Blood 0.0.25 is not added to: add otel and add otlp s
     assert left_of_0_0_25("Package {\n    // ${grant}\n}\n", APP_MANIFEST).is_empty()
     let wide = "Package {\n    deps: [Dep { name: \"metrics\", source: .Blood }, Dep {\n        name: \"otel\"\n        source: .Blood\n        caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler]\n    }]\n}\n"
     assert left_of_0_0_25(wide, wide).len() == 1 && left_of_0_0_25(wide, wide)[0].starts_with("the capabilities of the dependency `otel`")
-    let now = "Package {\n${THREE_GRANTS}    deps: [Dep { name: \"http\", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }, Dep { name: \"otel\", source: .Blood, caps: [.Clock, .Env, .Random] }, Dep { name: \"otel.http\", source: .Blood, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }, Dep { name: \"aws.otlp\", source: .Git { url: \"u\", tag: \"v2.1.0\", path: \"telemetry/otlp\" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }]\n}\n"
+    let now = "Package {\n${THREE_GRANTS}    deps: [Dep { name: \"http\", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }, Dep { name: \"otel\", source: .Blood, caps: [.Clock, .Env, .Random] }, Dep { name: \"otel.http\", source: .Blood, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }, Dep { name: \"aws.otlp\", source: .Git { url: \"u\", tag: \"v2.2.0\", path: \"telemetry/otlp\" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }]\n}\n"
     assert left_of_0_0_25(now, now).is_empty()
     assert left_of_0_0_25(APP_MANIFEST, APP_MANIFEST).is_empty() && left_of_0_0_25(RUNTIME_MANIFEST, RUNTIME_MANIFEST).is_empty()
 }
@@ -414,7 +414,7 @@ test "a project set up for Blood 0.0.26 is not added to: add otel and add otlp s
             assert got.err.starts_with("baws: the project was set up for Blood 0.0.26, and Blood 0.0.27 refuses what that left in `/p/package.blood`. `add` adds, and rewrites no grant that is there. Nothing was changed. To be changed by hand first, as ${BLOOD_0_0_27_GUIDE} says:\n    the grant `Grant { via: [\"http\", \"schedule\"], caps: [.Clock] }`, which lacks `source: .Blood` after its `via`")
             assert std.text.contains(got.err, "\n    the grant `Grant { via: [\"http\", \"tls\"], caps: [.Fs] }`, to be removed: `add` makes `tls` a dependency of the project itself\n")
             // And what comes after the grants, so that the message is enough without the page.
-            assert got.err.ends_with("caps: [.Clock, .Env, .Fs, .Stdio] }`, which lacks `source: .Blood` after its `via` (or `source: .Git { url: \"...\" }` for a package that is not Blood's)\nThen `blood toolchain use 0.0.29`, and this command again: it adds `tls` first, as a dependency with the capability `.Fs`, and moves `package.lock`.\nIn the program, the `provide` that has `http.ClientFetch` gets a layer of `tls.Tls` beside it: `tls.Unaudited`, the TLS the client used before, or `tls.Disabled` for a collector reached without TLS.\n")
+            assert got.err.ends_with("caps: [.Clock, .Env, .Fs, .Stdio] }`, which lacks `source: .Blood` after its `via` (or `source: .Git { url: \"...\" }` for a package that is not Blood's)\nThen `blood toolchain use 0.0.30`, and this command again: it adds `tls` first, as a dependency with the capability `.Fs`, and moves `package.lock`.\nIn the program, the `provide` that has `http.ClientFetch` gets a layer of `tls.Tls` beside it: `tls.Unaudited`, the TLS the client used before, or `tls.Disabled` for a collector reached without TLS.\n")
             assert std.sys.Fs.read_text("/p/package.blood")? == MANIFEST_OF_1_7
         }
         assert ToolLog.calls().is_empty()
@@ -777,10 +777,10 @@ test "add --dry-run of all four names says every step once, and a project that h
         ()
     }
     // A client of X-Ray the project has, here one it generated itself, is not added again.
-    let source = TelemetrySource { address: "github:o/r", by: "--tag", revision: "v2.1.0", has_runtime: true, has_xray: true }
+    let source = TelemetrySource { address: "github:o/r", by: "--tag", revision: "v2.2.0", has_runtime: true, has_xray: true }
     let steps = telemetry_steps(TelemetryPlan { xray_sampler: true }, source)
     assert steps.len() == 1
-    assert steps[0].args == ["pkg", "add", "github:o/r", "--tag", "v2.1.0", "--path", "aws/xray_sampler", "--name", "aws.xray_sampler", "--caps", "Clock,Env,Random"]
-    let own = "Package {\n    name: \"app\"\n    deps: [Dep { name: \"aws\", source: .Git { url: \"u\", tag: \"v2.1.0\", path: \"aws\" } }, Dep { name: \"aws.xray\" }]\n}\n"
+    assert steps[0].args == ["pkg", "add", "github:o/r", "--tag", "v2.2.0", "--path", "aws/xray_sampler", "--name", "aws.xray_sampler", "--caps", "Clock,Env,Random"]
+    let own = "Package {\n    name: \"app\"\n    deps: [Dep { name: \"aws\", source: .Git { url: \"u\", tag: \"v2.2.0\", path: \"aws\" } }, Dep { name: \"aws.xray\" }]\n}\n"
     assert depends_on(own, "aws.xray") && !depends_on(RUNTIME_MANIFEST, "aws.xray")
 }

@@ -1,6 +1,6 @@
 ---
 title: Upgrading
-description: What a program has to change to move to each release of blood-aws, the most recent first - 2.1.0, 2.0.0, every release of 1.x, and the move from 0.7.0 to 1.0.0 - and what behaves differently without a line changing.
+description: What a program has to change to move to each release of blood-aws, the most recent first - 2.2.0, 2.1.0, 2.0.0, every release of 1.x, and the move from 0.7.0 to 1.0.0 - and what behaves differently without a line changing.
 ---
 
 # Upgrading
@@ -10,6 +10,7 @@ there up to the top.
 
 | Move | What you have to change |
 |---|---|
+| [From 2.1.0 to 2.2.0](#to-2-2-0) | The version of Blood, to 0.0.30. [Two things behave differently](#behaviour-2-2-0) |
 | [From 2.0.0 to 2.1.0](#to-2-1-0) | The version of Blood, to 0.0.29. Your code, only if it uses [what Blood 0.0.29 changes](#blood-2-1-0) or if you generate the client of Amazon Connect. [Seven things behave differently](#behaviour-2-1-0) |
 | [From 1.x to 2.0.0](#to-2-0-0) | Your code. This is a major version, and clients you generated must be generated again |
 | [From 1.8.0 to 1.8.1](#to-1-8-1) | The version of Blood, to 0.0.28 |
@@ -24,6 +25,71 @@ there up to the top.
 | [From 1.0.0 to 1.1.0](#to-1-1-0) | Nothing |
 | [From 0.7.0 to 1.0.0](#to-1-0-0) | Your code and your tests |
 | [From a release before 0.7.0](#before-0-7) | Your code, before the move to 1.0.0 |
+
+## From 2.1.0 to 2.2.0 {#to-2-2-0}
+
+2.2.0 adds one field to the API Gateway events, and makes one decoding rule of the Amazon DocumentDB
+events stricter. It also updates the AWS models, and moves the library from Blood 0.0.29 to Blood 0.0.30.
+A correct program on 2.1.0 compiles without changes to its code: <SourceLink path="api/surface.txt" />
+gained one line, and no existing line changed.
+
+1. Install Blood 0.0.30.
+2. In `package.blood`, change `v2.1.0` to `v2.2.0` for every blood-aws package.
+3. Run:
+
+```sh
+blood toolchain use 0.0.30
+blood pkg update
+blood check
+```
+
+4. Read [What behaves differently](#behaviour-2-2-0). The compiler does not report these changes.
+
+You do not need to generate your own clients again. You do not need to reinstall the CRT if you have the
+one from 1.7.0 or later: `aws/crt/shim.c` and the pinned versions did not change.
+
+**Nothing of 2.2.0 has run on AWS yet.** [Proof on AWS itself](/project/aws-proof#ran) lists what ran with
+the earlier releases.
+
+### What Blood 0.0.30 changes {#blood-2-2-0}
+
+Blood 0.0.30 does not change the public declarations of its standard library or of its packages. No
+source of blood-aws changed for it, except the Blood version that `baws` prints. Two changes can affect
+your project:
+
+| If | What to do |
+|---|---|
+| You build for Linux or macOS on arm64 | Install Clang 18 or newer, or Apple Clang 17 or newer. Blood 0.0.29 accepted Clang 16. Nothing changes on x86-64 |
+| Your code assigns a new value to a borrowed variable while a borrow taken from it is still in use, or returns a `view` of one | Blood 0.0.30 refuses it. Bind the new value to another variable, or `.clone()` the value |
+
+Blood 0.0.30 also refuses a project that is still pinned to an older Blood, until you run
+`blood toolchain use 0.0.30`: [Moving your project to Blood 0.0.30](/guide/your-project#blood-0-0-30).
+
+### What behaves differently {#behaviour-2-2-0}
+
+| What | 2.1.0 | 2.2.0 |
+|---|---|---|
+| A DocumentDB change whose `operationType` is `update`, with `updateDescription` missing or `null` | The event was decoded, and `update_description` was `.None` | The event fails with `InvalidEvent`. Every other operation still decodes without it |
+| An API Gateway proxy event (REST API, or payload format 1.0) with a top-level `version` that is not a string, or that appears twice | The member was ignored | The event fails with `InvalidEvent`. A missing or `null` `version` is `.None` |
+
+**Why `updateDescription` is required.** The AWS API reference says that both values of `FullDocument`
+send the changes of an update. All five update examples in the Amazon DocumentDB guide contain the field,
+and the AWS Lambda runtime for Rust requires it. No AWS page says that the field is always present. If a
+function of yours receives an update without it, please open an issue with the event.
+
+An event you wrote by hand for a test can fail now, if it is an update without `updateDescription`.
+
+### The AWS models {#models-2-2-0}
+
+2.2.0 uses the AWS models of 30 December 2026, commit `88ab1a994561feb7bb5b19a15c159646b392e552`. 2.1.0
+used those of 29 December. There are still 458 services, and 20,867 operations instead of 20,866. Four
+models changed: Bedrock AgentCore Control, Amazon Connect, EMR Containers and SageMaker. None of them
+belongs to a checked-in client. The update adds 22 declarations, and changes or removes none.
+
+### What is new {#new-2-2-0}
+
+- **`ApiGatewayProxyRequest.version`** contains the payload format of an HTTP API, `"1.0"`. It is `.None`
+  for a REST API: [What 2.2.0 adds to an event](/guide/lambda#events-2-2-0).
 
 ## From 2.0.0 to 2.1.0 {#to-2-1-0}
 

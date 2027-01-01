@@ -14,7 +14,7 @@
 // `source: .Blood`, which 0.0.27 asks of every grant.
 Workspace {
     members: ["aws", "aws/crt", "aws/sqs", "aws/dynamodb", "aws/lambda_runtime", "aws/xray", "aws/xraytest", "aws/xray_sampler", "otel", "metrics", "otlp", "example"]
-    toolchain: "0.0.29"
+    toolchain: "0.0.30"
     grants: [
         Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
         Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }

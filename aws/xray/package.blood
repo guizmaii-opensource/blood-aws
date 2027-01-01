@@ -2,7 +2,7 @@
 /// AWS X-Ray (`XRay`, API version 2016-04-12), generated from its Smithy model.
 Package {
     name: "aws.xray"
-    version: "2.1.0"
+    version: "2.2.0"
     caps: [.Clock, .Env, .Random]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }]
 }

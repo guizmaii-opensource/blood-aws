@@ -6,7 +6,7 @@
 /// scripts/check-telemetry.sh runs the program against two local stand-ins.
 Package {
     name: "telemetry.example"
-    version: "2.1.0"
+    version: "2.2.0"
     deps: [
         Dep { name: "aws", caps: [.Clock, .Env, .Random] }
         Dep { name: "aws.crt", allow_ffi: true, caps: [.Clock, .Env, .Random] }

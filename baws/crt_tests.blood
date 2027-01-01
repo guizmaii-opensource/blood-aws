@@ -574,7 +574,7 @@ test "crt install ends with 2 for a version that is none, a commit that is none,
         // A number with a zero in front is no number of a tag: `v09.9.9` is not `v9.9.9`.
         for bad in ["v9..", "v9", "9.0.0", "v1.2.3.4", "v1.2.x", "v1.0.0-", "v1.0.0+", "v1.0.0-a..b", "V1.0.0", "v1.0.0-rc.1+", "v01.2.3-", "v09.9.9", "v1.01.0", "v1.0.00", "v00.0.0-rc.1"] {
             let got = run_captured(["crt", "install", "--version", bad.clone(), "--from", "/rel", "--attestation", "skip"])
-            assert got.code == 2 && got.err == "baws: '${bad}' is not a version: write it as the tag is, v2.1.0 or v2.1.0-rc.1\n"
+            assert got.code == 2 && got.err == "baws: '${bad}' is not a version: write it as the tag is, v2.2.0 or v2.2.0-rc.1\n"
         }
         for bad in ["v1.2.3/..", "v1.0.0 x", "v1.0.0;id", "../v1.0.0", "v1.0.0_1"] {
             let got = run_captured(["crt", "install", "--version", bad.clone(), "--from", "/rel", "--attestation", "skip"])
@@ -641,7 +641,7 @@ test "crt install takes the version of the tag the project pins, and needs one w
         let named = run_captured(["crt", "install", "--project", "/p", "--version", "v9.9.9", "--from", "/rel", "--attestation", "skip"])
         assert named.code == 3 && std.text.contains(named.err, "names no blood-aws-crt-v9.9.9-linux-x86_64.tar.gz")
         // Pinned to a branch or to a commit, the project names no release.
-        let needed = "baws: --version is needed: the tag your project depends on, as in --version v2.1.0\n"
+        let needed = "baws: --version is needed: the tag your project depends on, as in --version v2.2.0\n"
         std.sys.Fs.write_atomic("/p/package.lock", lock_text("1.0.0", "      ref: \"refs/heads/main\"\n", COMMIT))?
         let branch = run_captured(["crt", "install", "--project", "/p", "--from", "/rel", "--attestation", "skip"])
         assert branch.code == 2 && branch.err == needed
@@ -839,7 +839,7 @@ test "crt verify asks gh what an install asks, about any archive, and installs n
         assert none.code == 2 && none.err == "baws: crt verify: no such file\n"
         assert run_captured(["crt", "verify", "/rel", "--version", V]).code == 2
         assert run_captured(["crt", "verify", "/rel/blood-aws-crt-v1.0.0-macos-arm64.tar.gz", "--version", "v1"]).code == 2
-        assert run_captured(["crt", "verify", "/rel/blood-aws-crt-v1.0.0-macos-arm64.tar.gz"]).err == "baws: --version is needed: the tag your project depends on, as in --version v2.1.0\n"
+        assert run_captured(["crt", "verify", "/rel/blood-aws-crt-v1.0.0-macos-arm64.tar.gz"]).err == "baws: --version is needed: the tag your project depends on, as in --version v2.2.0\n"
         ()
     }
     // A name of the current directory goes to gh behind `./`: it is taken for no option.

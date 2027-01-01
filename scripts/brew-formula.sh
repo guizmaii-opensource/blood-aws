@@ -3,9 +3,9 @@
 #
 #   scripts/brew-formula.sh VERSION [SHA256SUMS-file]
 #
-#   scripts/brew-formula.sh v2.1.0 > Formula/baws.rb      # in a clone of the tap
+#   scripts/brew-formula.sh v2.2.0 > Formula/baws.rb      # in a clone of the tap
 #
-# VERSION is the tag of a release that carries baws (1.1.0 and later), as v2.1.0. The
+# VERSION is the tag of a release that carries baws (1.1.0 and later), as v2.2.0. The
 # formula is for the tap guizmaii-opensource/homebrew-tap, where it is Formula/baws.rb, so
 # that `brew install guizmaii-opensource/tap/baws` installs the program the release carries
 # for the system: baws-VERSION-macos-arm64, -linux-x86_64 or -linux-arm64. Nothing is built
@@ -43,7 +43,7 @@ set -eu
 
 me=brew-formula.sh
 usage() {
-  echo "usage: $me VERSION [SHA256SUMS-file]      (VERSION as v2.1.0)" >&2
+  echo "usage: $me VERSION [SHA256SUMS-file]      (VERSION as v2.2.0)" >&2
   exit 2
 }
 refuse() {
@@ -60,7 +60,7 @@ repository=${BAWS_REPOSITORY:-guizmaii-opensource/blood-aws}
 # As scripts/install-baws.sh reads a version: it becomes part of an address and of Ruby text.
 if [ "$(printf '%s\n' "$tag" | wc -l)" -ne 1 ] ||
   ! printf '%s\n' "$tag" | grep -E -q -x 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
-  echo "$me: VERSION takes the tag of a release, as v2.1.0: what it was given is none" >&2
+  echo "$me: VERSION takes the tag of a release, as v2.2.0: what it was given is none" >&2
   exit 2
 fi
 if [ "$(printf '%s\n' "$repository" | wc -l)" -ne 1 ] ||

@@ -2,7 +2,7 @@
 /// directory up, which `baws` depends on too.
 Package {
     name: "aws.codegen.program"
-    version: "2.1.0"
+    version: "2.2.0"
     entry: "aws.codegen.main"
     deps: [
         Dep { name: "aws", caps: [.Clock, .Env, .Random] }

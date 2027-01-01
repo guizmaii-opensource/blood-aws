@@ -359,7 +359,8 @@ EventBridge Scheduler. No service of AWS has sent one of the others.
 - **A change of Amazon DocumentDB keeps its documents as they came.** `full_document`,
   `document_key` and the resume token `id` are `std.json.Value`, in MongoDB's Extended JSON
   (`{"$oid":"63eeb6e7d418cd98afb1c1d7"}`). `change.changed_at()` reads the seconds of
-  `cluster_time`, and fails where that is not a time. [AWS's page](https://docs.aws.amazon.com/lambda/latest/dg/with-documentdb.html) shows an insert; the
+  `cluster_time`, and fails where that is not a time. *From 2.2.0* an `update` without its
+  `update_description` fails as `InvalidEvent`. [AWS's page](https://docs.aws.amazon.com/lambda/latest/dg/with-documentdb.html) shows an insert; the
   other kinds of change are read after the declarations and the samples of
   aws-lambda-rust-runtime.
 - **AWS IoT has two events with a shape**: the request of a
@@ -399,6 +400,12 @@ service of AWS has sent one to a function written with it.
 These were held against the examples of AWS's pages and the samples of Powertools for AWS Lambda, which
 are the tests of the package. No service of AWS has sent one to a function written with it.
 
+### What 2.2.0 adds to an event {#events-2-2-0}
+
+*New in 2.2.0.* **The payload format of an HTTP API.** `ApiGatewayProxyRequest.version` is an `Option`. It is
+`.Some("1.0")` for an HTTP API with payload format 1.0, and `.None` for a REST API, which does not send
+the member.
+
 ### Tumbling windows {#windows}
 
 *New in 2.1.0.* An event source mapping of
@@ -432,7 +439,9 @@ this package:
   says `null`: a REST API sends `"queryStringParameters": null`, and Amazon SNS `"Subject": null`;
 - **any other member has to be there.** An event that leaves it out, says `null` or has another type
   there fails its invocation as `InvalidEvent`, and the message names the structure and the member:
-  `KinesisRecord.data, which is missing`. That holds for an `Option` of another type too;
+  `KinesisRecord.data, which is missing`. That holds for an `Option` of another type too.
+  *From 2.2.0* one `Option` is required in one case: the `updateDescription` of a DocumentDB change whose
+  `operationType` is `update`;
 - **a value is read as the type it has.** No number is made of a text and no text of a number, and
   no blanks are cut off. A whole number is written in digits: `1.0` and `1.58E12` are refused where
   the structure has an integer, and an `f64` takes any number;

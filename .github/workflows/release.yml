@@ -3,7 +3,7 @@ name: Release
 # Publishes a release from the head of the default branch: Actions, "Release", "Run
 # workflow", on `main`, with the version. Or:
 #
-#   gh workflow run release.yml --ref main -f version=2.1.0
+#   gh workflow run release.yml --ref main -f version=2.2.0
 #
 # What it does not do: set the version. That is a commit a person makes first, with
 # `scripts/prepare-release.sh X.Y.Z`, which changes what follows from the number and says
@@ -67,7 +67,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The version to release, as 2.1.0. It is the version the commit already carries.
+        description: The version to release, as 2.2.0. It is the version the commit already carries.
         required: true
         type: string
       commit:
@@ -115,7 +115,7 @@ jobs:
             exit 1
           fi
           if ! printf '%s\n' "$VERSION" | grep -E -q -x '(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})'; then
-            echo "::error::the version that was given is no version: three numbers with dots between them, as 2.1.0. No v, and no pre-release: a rehearsal on a pre-release is made by hand (docs/project/contributing.md, \"The rehearsal\")."
+            echo "::error::the version that was given is no version: three numbers with dots between them, as 2.2.0. No v, and no pre-release: a rehearsal on a pre-release is made by hand (docs/project/contributing.md, \"The rehearsal\")."
             exit 1
           fi
           if [ -n "$COMMIT" ] && ! printf '%s\n' "$COMMIT" | grep -E -q -x '[0-9a-f]{40}'; then

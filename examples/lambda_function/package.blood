@@ -11,7 +11,7 @@
 /// for the SIGTERM Lambda ends a function with (`RuntimeApi.Graceful`).
 Package {
     name: "examples.lambda_function"
-    version: "2.1.0"
+    version: "2.2.0"
     entry: "examples.lambda_function.main"
     caps: [.Clock, .Env, .Random, .Net, .Process, .Stdio]
     deps: [

@@ -9,8 +9,8 @@
 # macos-arm64, or windows-x86_64 with `.exe` after it. The one line it prints is the line
 # of SHA256SUMS for that file: the SHA-256, two blanks, the name.
 #
-# VERSION is the tag of the release, in the form the two installers take (v2.1.0,
-# v2.1.0-rc.1): a program under another name is one nobody could install. OUT is made when
+# VERSION is the tag of the release, in the form the two installers take (v2.2.0,
+# v2.2.0-rc.1): a program under another name is one nobody could install. OUT is made when
 # it is not there, and a file of that name in it is not written over.
 #
 # The file is the program, byte for byte: nothing is packed, stripped or signed here. The
@@ -31,7 +31,7 @@ out=$3
 
 if [ "$(printf '%s\n' "$version" | wc -l)" -ne 1 ] ||
   ! printf '%s\n' "$version" | grep -E -q -x 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
-  echo "package-baws.sh: VERSION takes the tag of a release as scripts/install-baws.sh takes it, v2.1.0 or v2.1.0-rc.1: what it was given is none" >&2
+  echo "package-baws.sh: VERSION takes the tag of a release as scripts/install-baws.sh takes it, v2.2.0 or v2.2.0-rc.1: what it was given is none" >&2
   exit 2
 fi
 [ -f "$program" ] || { echo "package-baws.sh: no such program: $program" >&2; exit 2; }

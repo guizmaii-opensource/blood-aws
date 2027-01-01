@@ -10,7 +10,7 @@ name: Verify a release
 # dry run of that workflow, which is for a branch, is not a release, and nothing is looked
 # at. Also by hand, for any tag that has a release:
 #
-#   gh workflow run verify-release.yml -f tag=v2.1.0
+#   gh workflow run verify-release.yml -f tag=v2.2.0
 #
 # All of the looking is scripts/verify-release.sh, which runs the same way on a clone and
 # whose text says what each part holds:
@@ -54,7 +54,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The tag of the release to look at, as v2.1.0.
+        description: The tag of the release to look at, as v2.2.0.
         required: true
         type: string
 
@@ -93,7 +93,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then name=$GIVEN; else name=$ENDED_FOR; fi
           if ! printf '%s\n' "$name" | grep -E -q -x 'v[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-[0-9A-Za-z.]{1,40})?'; then
             if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-              echo "::error::what was given is no tag of a release: v2.1.0, or v2.1.0-rc.1"
+              echo "::error::what was given is no tag of a release: v2.2.0, or v2.2.0-rc.1"
               exit 1
             fi
             echo "::notice title=No release::The run that ended was not for a tag (a dry run is for a branch): there is nothing to look at."

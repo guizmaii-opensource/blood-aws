@@ -3,7 +3,7 @@
 /// answers are the ones the test scripts, and nothing is sent.
 Package {
     name: "aws.eventbridgev2test"
-    version: "2.1.0"
+    version: "2.2.0"
     caps: [.Clock, .Env, .Random]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }, Dep { name: "aws.eventbridgev2", caps: [.Clock, .Env, .Random] }]
 }

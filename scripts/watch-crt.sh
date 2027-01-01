@@ -572,7 +572,7 @@ self_test() {
 
     # Moves that are not what the table has, or not versions, write nothing.
     cp "$out/moves" "$dir/moves.good"
-    for bad in "$first|x|v0.0.1|v98.0.1|$c1" "$first|x|$(sed -n 1p "$dir/table" | cut -d '|' -f 3)|v98.0.1;id|$c1" "nothing|x|v1.0.0|v2.1.0|$c1"; do
+    for bad in "$first|x|v0.0.1|v98.0.1|$c1" "$first|x|$(sed -n 1p "$dir/table" | cut -d '|' -f 3)|v98.0.1;id|$c1" "nothing|x|v1.0.0|v2.2.0|$c1"; do
         echo "$bad" > "$out/moves"
         asked --pr '7
 ' ''

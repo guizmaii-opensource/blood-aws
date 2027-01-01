@@ -156,6 +156,9 @@ This run does not test:
 - [what 2.1.0 adds](/guide/upgrading#new-2-1-0). No program of the proof uses the new event fields, a
   tumbling window, or the new functions for retries and dates. They are tested offline only.
 
+**Nothing of 2.2.0 has run on AWS yet.** 2.2.0 is written for Blood 0.0.30, and changes how two events are
+read: [From 2.1.0 to 2.2.0](/guide/upgrading#to-2-2-0).
+
 ### What "passed" says {#passed}
 
 A part passes when none of its checks failed. A check that is `skipped` fails nothing, and

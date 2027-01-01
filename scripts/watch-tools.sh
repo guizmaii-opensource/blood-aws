@@ -563,7 +563,7 @@ self_test() {
 
     # Moves that are not what the checkout pins, or not versions and sums, write nothing.
     for bad in "otelcol|v0.0.1|v98.0.1|$a|" "otelcol|$otelcol|v98.0.1;id|$a|" "otelcol|$otelcol|v0.0.1|$a|" "otelcol|$otelcol|v98.0.1|$a|$b" \
-        "aws-lambda-rie|$rie|v99.2|$b|" "aws-lambda-rie|$rie|v99.2|$b|x" "nothing|v1.0.0|v2.1.0|$a|" "otelcol|$otelcol|v98.0.1|\$(id)|" \
+        "aws-lambda-rie|$rie|v99.2|$b|" "aws-lambda-rie|$rie|v99.2|$b|x" "nothing|v1.0.0|v2.2.0|$a|" "otelcol|$otelcol|v98.0.1|\$(id)|" \
         "otelcol|$otelcol|v98.0.1|$a||scripts/watch-tools.sh"; do
         echo "$bad" > "$out/moves"
         asked --pr '7

@@ -12,7 +12,7 @@ priv fn resource() -> otel.Resource {
 }
 
 priv fn made_by() -> otel.Scope {
-    otel.Scope.new("blood-aws", "2.1.0")
+    otel.Scope.new("blood-aws", "2.2.0")
 }
 
 /// A registry as `aws.metrics.Instruments.register` leaves one after two calls, one of which
@@ -314,7 +314,7 @@ test "a registry becomes one OTLP request in protobuf: sums, a histogram, the la
     let lines = read_back(bytes.view_of())?
     assert std.text.join(lines, "\n") == std.text.join([
         "resource service.name=orders",
-        "scope blood-aws 2.1.0",
+        "scope blood-aws 2.2.0",
         "metric aws_call_attempts_total (The tries of the calls.)",
         "sum temporality=2 monotonic=true",
         "point start=1700000000000000000 time=1700000060000000000 value=4.0 {service=SQS,operation=ListQueues}",
@@ -341,9 +341,9 @@ test "a registry becomes one OTLP request in JSON, by the JSON mapping of the pr
     defer open.close()
     open.set(2)
     let families = registry.gather()
-    let json = encode_json(resource(), otel.Scope.new("blood-aws", "2.1.0", "https://opentelemetry.io/schemas/1.46.0"), families.view_of(), START, NOW)?
+    let json = encode_json(resource(), otel.Scope.new("blood-aws", "2.2.0", "https://opentelemetry.io/schemas/1.46.0"), families.view_of(), START, NOW)?
     let times = ",\"startTimeUnixNano\":\"1700000000000000000\",\"timeUnixNano\":\"1700000060000000000\""
-    let expected = "{\"resourceMetrics\":[{\"resource\":{\"attributes\":[{\"key\":\"service.name\",\"value\":{\"stringValue\":\"orders\"}}]},\"scopeMetrics\":[{\"scope\":{\"name\":\"blood-aws\",\"version\":\"2.1.0\"},\"metrics\":["
+    let expected = "{\"resourceMetrics\":[{\"resource\":{\"attributes\":[{\"key\":\"service.name\",\"value\":{\"stringValue\":\"orders\"}}]},\"scopeMetrics\":[{\"scope\":{\"name\":\"blood-aws\",\"version\":\"2.2.0\"},\"metrics\":["
     expected.push("{\"name\":\"aws_call_attempts_total\",\"description\":\"The tries.\",\"sum\":{\"dataPoints\":[{\"attributes\":[{\"key\":\"service\",\"value\":{\"stringValue\":\"SQS\"}},{\"key\":\"operation\",\"value\":{\"stringValue\":\"ListQueues\"}}]${times},\"asDouble\":4.0}],\"aggregationTemporality\":2,\"isMonotonic\":true}},")
     expected.push("{\"name\":\"aws_call_duration_seconds\",\"histogram\":{\"dataPoints\":[{\"attributes\":[{\"key\":\"service\",\"value\":{\"stringValue\":\"SQS\"}}]${times},\"count\":\"2\",\"sum\":1.75,\"bucketCounts\":[\"1\",\"1\"],\"explicitBounds\":[0.5]}],\"aggregationTemporality\":2}},")
     expected.push("{\"name\":\"open_calls\",\"description\":\"Calls in flight.\",\"gauge\":{\"dataPoints\":[{\"attributes\":[]${times},\"asDouble\":2.0}]}}")
@@ -713,7 +713,7 @@ test "an export of deltas says so, and counts from the export before it" {
         assert requests.len() == 3
         assert std.text.join(read_back(body_of(requests[0]).view_of())?, "\n") == std.text.join([
             "resource service.name=orders",
-            "scope blood-aws 2.1.0",
+            "scope blood-aws 2.2.0",
             "metric aws_call_attempts_total (The tries.)",
             "sum temporality=1 monotonic=true",
             "point start=1700000000000000000 time=1700000060000000000 value=4.0 {operation=Get}",
@@ -726,7 +726,7 @@ test "an export of deltas says so, and counts from the export before it" {
         ], "\n")
         assert std.text.join(read_back(body_of(requests[1]).view_of())?, "\n") == std.text.join([
             "resource service.name=orders",
-            "scope blood-aws 2.1.0",
+            "scope blood-aws 2.2.0",
             "metric aws_call_attempts_total (The tries.)",
             "sum temporality=1 monotonic=true",
             "point start=1700000060000000000 time=1700000120000000000 value=2.0 {operation=Get}",
@@ -740,7 +740,7 @@ test "an export of deltas says so, and counts from the export before it" {
         ], "\n")
         assert std.text.join(read_back(body_of(requests[2]).view_of())?, "\n") == std.text.join([
             "resource service.name=orders",
-            "scope blood-aws 2.1.0",
+            "scope blood-aws 2.2.0",
             "metric open_calls",
             "gauge",
             "point start=1700000000000000000 time=1700000180000000000 value=1.0 {}",

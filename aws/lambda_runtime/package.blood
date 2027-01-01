@@ -14,7 +14,7 @@
 /// Lambda refused, and what this passed over, is written there (`run`, `RuntimeApi.Live`).
 Package {
     name: "aws.lambda_runtime"
-    version: "2.1.0"
+    version: "2.2.0"
     caps: [.Clock, .Env, .Random, .Net, .Process, .Stdio]
     test_caps: [.Scheduler]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }]

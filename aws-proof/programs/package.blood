@@ -6,7 +6,7 @@
 /// answered as it had to: `blood run proof.signing.main -- identity`.
 Package {
     name: "proof"
-    version: "2.1.0"
+    version: "2.2.0"
     deps: [
         Dep { name: "aws", caps: [.Clock, .Env, .Random] }
         Dep { name: "aws.crt", allow_ffi: true, caps: [.Clock, .Env, .Random] }

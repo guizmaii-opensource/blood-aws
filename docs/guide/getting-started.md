@@ -15,8 +15,9 @@ To build the library from source, run its tests or change it, see
 ## What you need
 
 - Linux on x86-64 or arm64 with glibc, or macOS 15 or newer on arm64.
-- `curl`, and Clang 16 or newer: Blood builds a program with it, and compiles the one C file of
-  the binding on your machine.
+- `curl`, and Clang: Blood builds a program with it, and compiles the one C file of the binding on
+  your machine. On x86-64 you need Clang 16 or newer. On arm64, Blood 0.0.30 needs Clang 18 or newer, or
+  Apple Clang 17 or newer.
 - Not Windows, for this page: a program outside a clone of this repository
   [does not link there yet](/project/limits#platform). On Windows a program is built
   [in a clone](/project/contributing#in-a-package-of-your-own).
@@ -37,7 +38,7 @@ There are three ways, and each gives the same program:
 
 ```sh
 # The bootstrap of the release: needs no Blood and no clone
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.1.0/scripts/install-baws.sh | sh -s -- --version v2.1.0
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.2.0/scripts/install-baws.sh | sh -s -- --version v2.2.0
 
 # Or Homebrew, on macOS (arm64) and Linux (x86-64 and arm64)
 brew install guizmaii-opensource/tap/baws
@@ -72,7 +73,7 @@ and [Compatibility](/project/compatibility#crt-releases) lists them for every re
 carries them built, as an archive for each system:
 
 ```sh
-baws crt install --version v2.1.0
+baws crt install --version v2.2.0
 ```
 
 Write no `sudo` in front. `baws` fetches the archive of your system, checks it as you, and then
@@ -183,7 +184,7 @@ under `/usr/local` and whether it is the one the project's binding is built on, 
 `finding` ends with the command that mends it, and the exit status is 1 when there is one:
 
 ```text
-finding: the project does not depend on the runtime: it has no `package.lock`: blood pkg add github:guizmaii-opensource/blood-aws@v2.1.0 --path aws --caps Clock,Env,Random
+finding: the project does not depend on the runtime: it has no `package.lock`: blood pkg add github:guizmaii-opensource/blood-aws@v2.2.0 --path aws --caps Clock,Env,Random
 ```
 
 With nothing to mend, the last line is `ok: nothing to mend`. [`baws doctor`](/reference/baws#doctor)

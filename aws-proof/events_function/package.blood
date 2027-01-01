@@ -9,7 +9,7 @@
 /// `examples.lambda_function` is.
 Package {
     name: "proof.events_function"
-    version: "2.1.0"
+    version: "2.2.0"
     entry: "proof.events_function.main"
     caps: [.Clock, .Env, .Random, .Net, .Process, .Stdio]
     deps: [

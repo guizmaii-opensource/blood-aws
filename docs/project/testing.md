@@ -53,7 +53,7 @@ project that still has the grants of Blood 0.0.26, and one that the end of the b
 is 1.8.0 on Blood 0.0.28, has the same 1,764. 2.0.0 has 1,820: the tests of what 1.x made up and 2.0.0
 tells or refuses, and of the runtime, the retries and the events as it has them, many of them in the place
 of a test that held the old behaviour. 2.1.0 has 1,838: the tests of the events it adds, and of the
-values it reads otherwise.
+values it reads otherwise. 2.2.0 has 1,839: one more, of a DocumentDB update without its description.
 
 With the other checks:
 

@@ -16,7 +16,7 @@
 /// nothing there.
 Package {
     name: "aws.otlp"
-    version: "2.1.0"
+    version: "2.2.0"
     caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
     deps: [
         Dep { name: "otel", source: .Blood, caps: [.Clock, .Env, .Random] }

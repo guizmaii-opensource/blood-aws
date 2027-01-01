@@ -48,8 +48,8 @@ priv fn header(p: Plan) -> str {
 /// What the line that records the generator starts with. One file of a client has it,
 /// `service.blood`, as its third line, after the line of the model and the namespace:
 ///
-///     // Generator: aws.codegen 2.1.0. Models: aws/api-models-aws at <commit>.
-///     // Generator: aws.codegen 2.1.0. Models: a model that was not checked.
+///     // Generator: aws.codegen 2.2.0. Models: aws/api-models-aws at <commit>.
+///     // Generator: aws.codegen 2.2.0. Models: a model that was not checked.
 ///
 /// The namespace stays the second line: the generator of 1.0.0 reads there, as this one does, which
 /// client a file is of (`owner_of`, cli.blood), and would not write over a file that had

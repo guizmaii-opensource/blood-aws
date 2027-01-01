@@ -17,7 +17,7 @@
   <a href="https://github.com/guizmaii-opensource/blood-aws/actions/workflows/ci.yml"><img src="https://github.com/guizmaii-opensource/blood-aws/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/guizmaii-opensource/blood-aws/actions/workflows/website.yml"><img src="https://github.com/guizmaii-opensource/blood-aws/actions/workflows/website.yml/badge.svg?branch=main" alt="Website"></a>
   <a href="https://github.com/guizmaii-opensource/blood-aws/releases/latest"><img src="https://img.shields.io/github/v/release/guizmaii-opensource/blood-aws?color=dc1f3a" alt="Latest release"></a>
-  <a href="https://github.com/anomalyco/blood"><img src="https://img.shields.io/badge/Blood-0.0.29-dc1f3a" alt="Blood 0.0.29"></a>
+  <a href="https://github.com/anomalyco/blood"><img src="https://img.shields.io/badge/Blood-0.0.30-dc1f3a" alt="Blood 0.0.30"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-blue" alt="License: Apache 2.0"></a>
 </p>
 
@@ -33,12 +33,12 @@
 
 > [!WARNING]
 > **On a pre-alpha language, and run against AWS itself in part.** Blood makes no compatibility
-> promise, and this is written against 0.0.29. Since 1.7.0 the library has been run against AWS
+> promise, and this is written against 0.0.30. Since 1.7.0 the library has been run against AWS
 > itself, by [a workflow that makes real things in a real account][site-aws-proof]: each of its
 > seventeen parts has passed there, over three runs of 29 December 2026, in one account and one
 > region, with the code of 1.7.0, and all but one, `refresh`, over three runs of 31 December 2026
 > with the code of 2.0.0. The same sixteen passed in one run of that day with the code of 2.1.0,
-> built with Blood 0.0.28, before 2.1.0 moved to 0.0.29.
+> built with Blood 0.0.28, before 2.1.0 moved to 0.0.29. Nothing of 2.2.0 has run against AWS yet.
 > What no part covers has met AWS Emulator, AWS's own local emulator, or scripted peers alone,
 > and the emulator still stands in for AWS on every push.
 > Linux and macOS, and Windows inside a clone only. [Limits](#limits) has the rest, and
@@ -52,8 +52,9 @@ a review of the code found after 1.7.0. 1.8.0 is such a minor release: it follow
 0.0.27 and adds no feature. 1.8.1 is a patch release that follows Blood to 0.0.28, which asks
 nothing of a program. 2.0.0 is a major release: it takes back every value the library made up, and
 [a program on 1.x changes for it][site-upgrading-2-0-0]. 2.1.0 is a minor release that follows
-Blood to 0.0.29, adds what four issues asked for and [updates the models of AWS][site-upgrading-2-1-0]. What has run against AWS is the code of
-1.7.0, 2.0.0 and 2.1.0, and nothing of the three releases between 1.7.0 and 2.0.0.
+Blood to 0.0.29, adds what four issues asked for and [updates the models of AWS][site-upgrading-2-1-0]. 2.2.0 is a minor release that follows Blood to
+0.0.30, [adds one event field and makes one decoding rule stricter][site-upgrading-2-2-0]. What has run
+against AWS is the code of 1.7.0, 2.0.0 and 2.1.0, and nothing of the other releases since 1.7.0.
 
 ## What it looks like
 
@@ -163,7 +164,7 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
 
 - **Every AWS service.** A generator written in Blood turns
   [AWS's Smithy models](https://github.com/aws/api-models-aws) into Blood packages: 458 of 458
-  services and 20,866 of 20,866 operations. Clients for S3, EC2, IAM,
+  services and 20,867 of 20,867 operations. Clients for S3, EC2, IAM,
   STS, SQS, SNS, DynamoDB, Lambda, Bedrock Runtime, EventBridge Scheduler, EventBridgeV2,
   X-Ray and S3 Control are checked in, and the others are [one command away](#every-service).
 - **All seven protocols, in pure Blood.** awsJson 1.0 and 1.1, restJson1, restXml, awsQuery,
@@ -182,7 +183,7 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
   `StartStreamTranscription` among them, which Amazon Transcribe
   answered in the proof on AWS; the nine others have met no service: see [Limits](#limits).
 - **Pagination and waiters, generated.** A function that gives the next page for each of the
-  4,062 paginated operations of AWS's models, and one for each of their 434 waiters.
+  4,063 paginated operations of AWS's models, and one for each of their 434 waiters.
 - **Typed errors.** Every operation fails with one `aws.Error`, and `error.of(e)` of each
   generated package tells which error of the model it is, with its members: 6,049 errors in
   456 services. A union of a model is an `enum`.
@@ -224,7 +225,7 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
   `blood run aws.codegen.main -- add <service>` in a clone, `baws add <service>` in a project
   of your own. The model is fetched at a pinned commit and checked by size and SHA-256 against
   a catalog. The AWS Common Runtime built with each release, for Linux x86-64 and arm64, macOS
-  arm64 and Windows x86-64: `scripts/install-crt.sh --prebuilt --version v2.1.0` checks an
+  arm64 and Windows x86-64: `scripts/install-crt.sh --prebuilt --version v2.2.0` checks an
   archive and installs it. One rule for versions.
 - **New in 1.0.0: a promise, and what stands behind it.** [Compatibility][site-compatibility] says
   what a patch, a minor and a major version may change, and three checks hold the library to
@@ -355,7 +356,12 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
   Sixteen of the seventeen parts of [the proof on AWS][site-aws-proof] passed with its code, built with
   Blood 0.0.28, but none of them tests what it adds:
   [From 2.0.0 to 2.1.0][site-upgrading-2-1-0].
-- **Tested.** 1,838 tests, AWS's SigV4 test vectors, Smithy's protocol tests, the 14,889 endpoint
+- **New in 2.2.0: the payload format of API Gateway events, and Blood 0.0.30.**
+  `ApiGatewayProxyRequest.version` contains the payload format of an HTTP API. A DocumentDB update without
+  `updateDescription` now fails to decode. The models of AWS are those of 30 December 2026. A program
+  changes the pin of Blood and its tag, `blood toolchain use 0.0.30`, then `blood pkg update`. Nothing of
+  2.2.0 has run against AWS yet: [From 2.1.0 to 2.2.0][site-upgrading-2-2-0].
+- **Tested.** 1,839 tests, AWS's SigV4 test vectors, Smithy's protocol tests, the 14,889 endpoint
   tests of AWS's models, 28 fuzz targets for everything that reads what a service sends, the C
   code under sanitizers, and seventeen example programs against AWS Emulator on every push, one of
   them a run under load. And, since 1.7.0, against AWS itself: each of the seventeen parts of
@@ -365,26 +371,27 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
 ## Quick start
 
 In a project of your own, with no clone of this repository. You need Linux (x86-64 or arm64,
-glibc) or macOS 15 (arm64), `curl`, and Clang 16 or newer. [`baws`][site-baws] is the project's
+glibc) or macOS 15 (arm64), `curl`, and Clang 16 or newer, or on arm64 Clang 18 or Apple Clang 17 or
+newer. [`baws`][site-baws] is the project's
 command-line tool, written in Blood.
 
 ```sh
-# 1. Blood 0.0.29
+# 1. Blood 0.0.30
 curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
-sh install.sh --version 0.0.29
+sh install.sh --version 0.0.30
 export PATH="$HOME/.blood/bin:$PATH"
 
 # 2. baws: the bootstrap of the release, into ~/.local/bin
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.1.0/scripts/install-baws.sh | sh -s -- --version v2.1.0
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.2.0/scripts/install-baws.sh | sh -s -- --version v2.2.0
 #    or: brew install guizmaii-opensource/tap/baws
 
 # 3. The AWS Common Runtime, from the archive of the release, checked, into
 #    /usr/local/{include,lib}/blood-aws-crt. No sudo in front: it asks for it once, for the copy.
-baws crt install --version v2.1.0
+baws crt install --version v2.2.0
 
 # 4. A project: the runtime, the binding to the CRT, and one line for each service
-blood new app && cd app && blood toolchain use 0.0.29
-REPO=github:guizmaii-opensource/blood-aws@v2.1.0
+blood new app && cd app && blood toolchain use 0.0.30
+REPO=github:guizmaii-opensource/blood-aws@v2.2.0
 blood pkg add $REPO --path aws     --caps Clock,Env,Random
 blood pkg add $REPO --path aws/crt --name aws.crt --caps Clock,Env,Random --allow-ffi
 blood pkg add $REPO --path aws/sqs --name aws.sqs --caps Clock,Env,Random
@@ -411,7 +418,7 @@ processor: Blood has no toolchain for that system.
 ### In a clone
 
 To build the library from source, run its tests and its examples. You need Blood as above, `git`,
-`cmake`, `ninja` or `make`, and Clang 16 or newer.
+`cmake`, `ninja` or `make`, and Clang as above.
 
 ```sh
 git clone https://github.com/guizmaii-opensource/blood-aws.git
@@ -501,13 +508,13 @@ install it, with no CMake and no C build, and take the same options:
 
 ```sh
 # Linux, macOS. No sudo in front: baws asks for it once, for the copy, and so does the script.
-baws crt install --version v2.1.0
-scripts/install-crt.sh --prebuilt --version v2.1.0
-scripts/install-crt.sh --prebuilt --version v2.1.0 --attestation require   # stop if the provenance cannot be checked
+baws crt install --version v2.2.0
+scripts/install-crt.sh --prebuilt --version v2.2.0
+scripts/install-crt.sh --prebuilt --version v2.2.0 --attestation require   # stop if the provenance cannot be checked
 sudo scripts/install-crt.sh --remove
 
 # Linux, macOS, Windows (Git Bash): into aws/crt/vendor of a clone, in place of scripts/build-crt.sh
-scripts/install-crt.sh --prebuilt --version v2.1.0 --vendor
+scripts/install-crt.sh --prebuilt --version v2.2.0 --vendor
 ```
 
 The archive's SHA-256 has to be the one in the release's `SHA256SUMS`, and every file inside has
@@ -521,7 +528,7 @@ processor, macOS on x86-64) the script installs nothing and exits with status 3.
 source stays the default of the script and trusts only the pinned sources:
 
 ```sh
-git clone --depth 1 --branch v2.1.0 https://github.com/guizmaii-opensource/blood-aws.git
+git clone --depth 1 --branch v2.2.0 https://github.com/guizmaii-opensource/blood-aws.git
 (cd blood-aws && scripts/build-crt.sh && sudo scripts/install-crt.sh)
 ```
 
@@ -535,7 +542,7 @@ has the details.
 Then the packages, in your project:
 
 ```sh
-REPO=github:guizmaii-opensource/blood-aws@v2.1.0
+REPO=github:guizmaii-opensource/blood-aws@v2.2.0
 blood pkg add $REPO --path aws     --caps Clock,Env,Random
 blood pkg add $REPO --path aws/crt --name aws.crt --caps Clock,Env,Random --allow-ffi
 blood pkg add $REPO --path aws/sqs --name aws.sqs --caps Clock,Env,Random
@@ -557,7 +564,7 @@ There are three ways to get it:
 
 ```sh
 # The bootstrap of the release: no Blood, no clone (Linux x86-64 and arm64, macOS arm64)
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.1.0/scripts/install-baws.sh | sh -s -- --version v2.1.0
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.2.0/scripts/install-baws.sh | sh -s -- --version v2.2.0
 
 # Homebrew (macOS arm64, Linux x86-64 and arm64)
 brew install guizmaii-opensource/tap/baws
@@ -579,7 +586,8 @@ commit, builds them with one patch to aws-c-http, and is tested with that build 
 <!-- crt-releases:start (written by docs/scripts/crt-history.mjs --write, from docs/data/crt-history.json) -->
 | blood-aws | Blood | AWS Common Runtime |
 |---|---|---|
-| 2.1.0 | 0.0.29 | [aws-lc v5.19.0](https://github.com/aws/aws-lc/releases/tag/v5.19.0), [s2n-tls v1.7.17](https://github.com/aws/s2n-tls/releases/tag/v1.7.17), [aws-c-common v1.0.8](https://github.com/awslabs/aws-c-common/releases/tag/v1.0.8), [aws-c-cal v1.0.0](https://github.com/awslabs/aws-c-cal/releases/tag/v1.0.0), [aws-c-io v1.1.5](https://github.com/awslabs/aws-c-io/releases/tag/v1.1.5), [aws-c-compression v1.0.0](https://github.com/awslabs/aws-c-compression/releases/tag/v1.0.0), [aws-c-http v1.3.3](https://github.com/awslabs/aws-c-http/releases/tag/v1.3.3) + [one patch](aws/crt/patches/aws-c-http/shutdown-without-a-stream.patch), [aws-c-sdkutils v1.0.1](https://github.com/awslabs/aws-c-sdkutils/releases/tag/v1.0.1), [aws-c-auth v1.2.1](https://github.com/awslabs/aws-c-auth/releases/tag/v1.2.1). |
+| 2.2.0 | 0.0.30 | [aws-lc v5.19.0](https://github.com/aws/aws-lc/releases/tag/v5.19.0), [s2n-tls v1.7.17](https://github.com/aws/s2n-tls/releases/tag/v1.7.17), [aws-c-common v1.0.8](https://github.com/awslabs/aws-c-common/releases/tag/v1.0.8), [aws-c-cal v1.0.0](https://github.com/awslabs/aws-c-cal/releases/tag/v1.0.0), [aws-c-io v1.1.5](https://github.com/awslabs/aws-c-io/releases/tag/v1.1.5), [aws-c-compression v1.0.0](https://github.com/awslabs/aws-c-compression/releases/tag/v1.0.0), [aws-c-http v1.3.3](https://github.com/awslabs/aws-c-http/releases/tag/v1.3.3) + [one patch](aws/crt/patches/aws-c-http/shutdown-without-a-stream.patch), [aws-c-sdkutils v1.0.1](https://github.com/awslabs/aws-c-sdkutils/releases/tag/v1.0.1), [aws-c-auth v1.2.1](https://github.com/awslabs/aws-c-auth/releases/tag/v1.2.1). |
+| 2.1.0 | 0.0.29 | The same CRT. |
 | 2.0.0, 1.8.1 | 0.0.28 | The same CRT. |
 | 1.8.0 | 0.0.27 | The same CRT. |
 | 1.7.1, 1.7.0 | 0.0.26 | The same CRT. |
@@ -589,10 +597,10 @@ commit, builds them with one patch to aws-c-http, and is tested with that build 
 | 0.3.0, 0.2.0 | 0.0.22 | The same CRT. |
 | 0.1.0 | 0.0.19 | The same nine tags. Built from source only. Each library was pinned by its tag alone, with no commit, and aws-c-http was built without the patch. |
 
-The nine tags of 2.1.0 are those of every release since 1.7.0, and its CRT, with the commits, the patch and the script that builds it, is that of every release since 1.7.0.
+The nine tags of 2.2.0 are those of every release since 1.7.0, and its CRT, with the commits, the patch and the script that builds it, is that of every release since 1.7.0.
 <!-- crt-releases:end -->
 
-- **The archive of a release is that CRT.** What `baws crt install --version v2.1.0` and
+- **The archive of a release is that CRT.** What `baws crt install --version v2.2.0` and
   `scripts/install-crt.sh --prebuilt` install was built by the release workflow from exactly
   these tags, at the pinned commits, with the patch. On Windows the archive holds seven of the
   nine: the CRT uses Windows's own TLS and cryptography there, so s2n-tls and AWS-LC are left out.
@@ -616,18 +624,18 @@ The nine tags of 2.1.0 are those of every release since 1.7.0, and its CRT, with
 ## Every service
 
 The runtime speaks all the protocols of AWS's models, so every service can be generated. On
-the models of 2026-12-29:
+the models of 2026-12-30:
 
 | Protocol | Services | Operations | Among them |
 |---|---:|---:|---|
-| restJson1 | 274 | 10,755 | Lambda, API Gateway, EKS, Bedrock, IoT, EventBridge Scheduler |
+| restJson1 | 274 | 10,756 | Lambda, API Gateway, EKS, Bedrock, IoT, EventBridge Scheduler |
 | awsJson1_1 | 102 | 5,663 | KMS, ECS, Kinesis, Secrets Manager, SSM, CloudWatch Logs |
 | awsJson1_0 | 54 | 1,600 | DynamoDB, SQS, Step Functions |
 | awsQuery | 15 | 1,197 | IAM, STS, SNS, RDS, CloudFormation, Auto Scaling, ELB, SES, Redshift, ElastiCache |
 | ec2Query | 1 | 869 | EC2 |
 | restXml | 4 | 462 | S3, S3 Control, CloudFront, Route 53 |
 | rpcv2Cbor | 8 | 320 | EventBridgeV2, CloudWatch Omni, AWS Context, AWS Assurance |
-| **Generated** | **458 of 458** | **20,866 of 20,866** | 2.05 million lines of Blood |
+| **Generated** | **458 of 458** | **20,867 of 20,867** | 2.05 million lines of Blood |
 
 No operation is left out. The 23 operations that only receive a stream of events are
 generated, Kinesis `SubscribeToShard` over HTTP/2 among them, and so are the 10 that send
@@ -853,7 +861,7 @@ discovery among them, has met the emulator or scripted peers alone.
   refuses them needs `request_checksums: .WhenRequired` and
   `response_checksums: .WhenRequired` in `aws.Config`. An operation that requires a checksum
   is sent a CRC32 either way.
-- **Pagination and waiters are generated, and mostly only type-checked.** 4,062 page
+- **Pagination and waiters are generated, and mostly only type-checked.** 4,063 page
   functions and 434 waiters on today's models. Ten waiters and the pages of seven operations
   are called by tests, against a fake. Fourteen waiters and the pages of ten operations are
   called by the examples against AWS Emulator, at least one in each protocol. On AWS, in the
@@ -998,5 +1006,6 @@ Made with 🩸 by <a href="https://github.com/guizmaii">Jules Ivanic</a>
 [site-upgrading-1-8-1]: https://guizmaii-opensource.github.io/blood-aws/guide/upgrading#to-1-8-1
 [site-upgrading-2-0-0]: https://guizmaii-opensource.github.io/blood-aws/guide/upgrading#to-2-0-0
 [site-upgrading-2-1-0]: https://guizmaii-opensource.github.io/blood-aws/guide/upgrading#to-2-1-0
+[site-upgrading-2-2-0]: https://guizmaii-opensource.github.io/blood-aws/guide/upgrading#to-2-2-0
 [site-aws-proof]: https://guizmaii-opensource.github.io/blood-aws/project/aws-proof
 [site-baws]: https://guizmaii-opensource.github.io/blood-aws/reference/baws

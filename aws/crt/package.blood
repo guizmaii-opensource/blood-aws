@@ -10,7 +10,7 @@
 /// OpenSSL's, stay out of every other build on the machine.
 Package {
     name: "aws.crt"
-    version: "2.1.0"
+    version: "2.2.0"
     caps: [.Clock, .Env, .Random]
     test_caps: [.Fs, .Net, .Scheduler]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }]

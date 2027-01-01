@@ -3,7 +3,7 @@
 /// OpenMetrics. Written by hand. New in 1.4.0.
 Package {
     name: "aws.metrics"
-    version: "2.1.0"
+    version: "2.2.0"
     caps: [.Clock, .Env, .Random]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }, Dep { name: "metrics", source: .Blood }]
 }

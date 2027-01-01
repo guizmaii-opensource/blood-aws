@@ -29,3 +29,4 @@
 # "Release" runs, refuses a checkout whose list lacks an earlier minor of its major. At 3.0.0,
 # start again: remove the 2.x tags.
 v2.0.0
+v2.1.0

@@ -11,7 +11,7 @@ name: Release the CRT archives
 # scripts and the pins it uses are the ones of the tag, never those of a branch. It can be
 # run again by hand for a tag that has a release, should the first run fail:
 #
-#   gh workflow run release-crt.yml --ref v2.1.0
+#   gh workflow run release-crt.yml --ref v2.2.0
 #
 # The ref has to be the tag: what is built is signed as built from the ref of the run, and
 # the installers ask for the tag. A run started by hand on a BRANCH is therefore no release
@@ -29,16 +29,16 @@ name: Release the CRT archives
 # decides: delete the file from the release, and SHA256SUMS with it, and run again.
 #
 # What cannot be mended after a tag. The file that runs is this file as the tag has it, and
-# so are the scripts: a mistake in them found after v2.1.0 was tagged cannot be corrected
-# for v2.1.0, whatever is pushed to a branch afterwards. The signature names the tag
-# (refs/tags/v2.1.0), this file's path and the commit, and the installer of that tag asks
-# for exactly those, so archives built any other way are not taken as v2.1.0's, and moving
+# so are the scripts: a mistake in them found after v2.2.0 was tagged cannot be corrected
+# for v2.2.0, whatever is pushed to a branch afterwards. The signature names the tag
+# (refs/tags/v2.2.0), this file's path and the commit, and the installer of that tag asks
+# for exactly those, so archives built any other way are not taken as v2.2.0's, and moving
 # the tag would break every `--source-digest` and every project that pinned it. The way out
-# is the next version. So try it first, and only then tag v2.1.0: with a dry run of the
-# commit that is to become v2.1.0, and, when what a dry run leaves out has changed, on a tag
-# that is allowed to fail as well: publish a pre-release v2.1.0-rc.1 from that commit, see
-# this workflow attach and `scripts/install-crt.sh --prebuilt --version v2.1.0-rc.1
-# --attestation require` and `scripts/install-baws.sh --version v2.1.0-rc.1` install
+# is the next version. So try it first, and only then tag v2.2.0: with a dry run of the
+# commit that is to become v2.2.0, and, when what a dry run leaves out has changed, on a tag
+# that is allowed to fail as well: publish a pre-release v2.2.0-rc.1 from that commit, see
+# this workflow attach and `scripts/install-crt.sh --prebuilt --version v2.2.0-rc.1
+# --attestation require` and `scripts/install-baws.sh --version v2.2.0-rc.1` install
 # (docs/project/contributing.md, "The rehearsal", has the commands). Attestations cannot be
 # deleted by this workflow either: those of such a pre-release stay, under the name of its
 # tag.
@@ -49,8 +49,8 @@ name: Release the CRT archives
 #
 #   - the four archives and the four programs are built by the same jobs, from an empty
 #     cache, under a version no release has: `v`, aws.VERSION of the commit and
-#     `-dryrun.N`, N being the number of the run (v2.1.0-dryrun.7). It is a version in the
-#     form the installers take, so each baws has to say `baws 2.1.0` as for the tag;
+#     `-dryrun.N`, N being the number of the run (v2.2.0-dryrun.7). It is a version in the
+#     form the installers take, so each baws has to say `baws 2.2.0` as for the tag;
 #   - the files are held against the SHA-256 their build jobs gave, SHA256SUMS is written
 #     as a release publishes it, and the archive and the baws of the runner's system are
 #     installed from those files by the scripts of the branch (`dry_sums`, `dry_installs`);
@@ -81,8 +81,8 @@ name: Release the CRT archives
 #
 # The tag and the version. A release is tagged `v` and the version `aws.VERSION` carries, and
 # `baws version` prints that version. The first job holds the tag against it, and every baws
-# is run and has to say it, before anything is signed: v2.1.0 and the rehearsal v2.1.0-rc.1
-# both take `baws 2.1.0`. A tag in a form the installers of baws do not take (build metadata
+# is run and has to say it, before anything is signed: v2.2.0 and the rehearsal v2.2.0-rc.1
+# both take `baws 2.2.0`. A tag in a form the installers of baws do not take (build metadata
 # after a `+`) is refused at the first job as well.
 #
 # Nothing is best effort. From 1.3.0 baws.exe is a required file of a release, as the three
@@ -180,25 +180,25 @@ jobs:
             echo "::error::this run is for $GITHUB_REF ($GITHUB_REF_TYPE), by $GITHUB_EVENT_NAME: a release is for a tag, and a dry run is started by hand on a branch"
             exit 1
           fi
-          echo "::notice title=A dry run::This run is for the branch $GITHUB_REF_NAME, not for a tag: it builds and checks what a release builds, signs nothing and publishes nothing. For a release: gh workflow run release-crt.yml --ref v2.1.0"
+          echo "::notice title=A dry run::This run is for the branch $GITHUB_REF_NAME, not for a tag: it builds and checks what a release builds, signs nothing and publishes nothing. For a release: gh workflow run release-crt.yml --ref v2.2.0"
       - name: The ref is a version tag
         if: github.ref_type == 'tag'
         run: |
           if [ "$GITHUB_REF_TYPE" != tag ]; then
-            echo "::error::this run is for $GITHUB_REF, which is no tag. Start it for the tag of a release: gh workflow run release-crt.yml --ref v2.1.0"
+            echo "::error::this run is for $GITHUB_REF, which is no tag. Start it for the tag of a release: gh workflow run release-crt.yml --ref v2.2.0"
             exit 1
           fi
           # As scripts/install-crt.sh and scripts/package-crt.sh read a version.
           if ! printf '%s\n' "$GITHUB_REF_NAME" |
             grep -E -q -x 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?'; then
-            echo "::error::the tag $GITHUB_REF_NAME is not a version: v2.1.0, or v2.1.0-rc.1"
+            echo "::error::the tag $GITHUB_REF_NAME is not a version: v2.2.0, or v2.2.0-rc.1"
             exit 1
           fi
           # As scripts/install-baws.sh, scripts/install-baws.ps1 and scripts/package-baws.sh
           # read one, which is narrower: a baws under another name could not be installed.
           if ! printf '%s\n' "$GITHUB_REF_NAME" |
             grep -E -q -x 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
-            echo "::error::the tag $GITHUB_REF_NAME is not a version the installers of baws take: v2.1.0, or v2.1.0-rc.1, with nothing after a + and no second hyphen"
+            echo "::error::the tag $GITHUB_REF_NAME is not a version the installers of baws take: v2.2.0, or v2.2.0-rc.1, with nothing after a + and no second hyphen"
             exit 1
           fi
           # The installers ask GitHub for a file signed by this workflow, by this path, at
@@ -818,7 +818,7 @@ jobs:
   # a dry run it starts once dry_sums has written the sums, and reads those: the formula
   # then names files nobody can download, which its style does not depend on.
   #
-  # Not for a pre-release: its tag has a hyphen (v2.1.0-rc.1), and the job does not start.
+  # Not for a pre-release: its tag has a hyphen (v2.2.0-rc.1), and the job does not start.
   # A release that GitHub calls a pre-release under a tag without one is told apart by a
   # step, and the formula is then written and checked but not pushed.
   #

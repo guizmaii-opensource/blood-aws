@@ -12,7 +12,7 @@
 /// watches for no signal.
 Package {
     name: "examples.lambda_extension"
-    version: "2.1.0"
+    version: "2.2.0"
     entry: "examples.lambda_extension.main"
     caps: [.Clock, .Env, .Random, .Net, .Process, .Stdio]
     deps: [

@@ -3,7 +3,7 @@
 /// ones the test scripts, and nothing is sent.
 Package {
     name: "aws.s3test"
-    version: "2.1.0"
+    version: "2.2.0"
     caps: [.Clock, .Env, .Random]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }, Dep { name: "aws.s3", caps: [.Clock, .Env, .Random] }]
 }

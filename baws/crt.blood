@@ -127,7 +127,7 @@ priv fn is_identifiers(text: str) -> bool {
     true
 }
 
-/// Whether `version` is the tag of a release: `v2.1.0`, `v2.1.0-rc.1`, `v2.1.0+build.2`.
+/// Whether `version` is the tag of a release: `v2.2.0`, `v2.2.0-rc.1`, `v2.2.0+build.2`.
 /// Each of its three numbers is written without a zero in front, as a release is tagged.
 priv fn is_release_tag(version: str) -> bool {
     if !version.starts_with("v") { return false }
@@ -154,7 +154,7 @@ priv fn is_release_tag(version: str) -> bool {
 /// The version has to be the tag of a release, and the commit, when one is given, forty
 /// hexadecimal digits. Gives the commit in lower case.
 priv fn check_version(version: str, source_digest: str) -> str fails { Halt } {
-    if version.is_empty() { fail halt(EXIT_USAGE, "--version is needed: the tag your project depends on, as in --version v2.1.0") }
+    if version.is_empty() { fail halt(EXIT_USAGE, "--version is needed: the tag your project depends on, as in --version v2.2.0") }
     let i: u64 = 0
     while i < version.len() {
         let c = version.byte(i)
@@ -163,7 +163,7 @@ priv fn check_version(version: str, source_digest: str) -> str fails { Halt } {
         }
         i += 1
     }
-    if !is_release_tag(version) { fail halt(EXIT_USAGE, "'${version}' is not a version: write it as the tag is, v2.1.0 or v2.1.0-rc.1") }
+    if !is_release_tag(version) { fail halt(EXIT_USAGE, "'${version}' is not a version: write it as the tag is, v2.2.0 or v2.2.0-rc.1") }
     if source_digest.is_empty() { return "" }
     let commit = lower_hex(source_digest)
     if !is_lower_hex(commit) || commit.len() != 40 { fail halt(EXIT_USAGE, "--source-digest takes the 40 hexadecimal digits of a commit") }

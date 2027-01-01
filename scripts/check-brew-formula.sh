@@ -12,8 +12,8 @@
 #     with the SHA-256 the sums give it and no other: not the one of baws for Windows, and
 #     not that of an archive of the CRT;
 #   - it is the class Baws, with the description, the home page, the licence and the version;
-#   - a pre-release (v2.1.0-rc.1) is written too, and its test asks for the version the
-#     program names, 2.1.0;
+#   - a pre-release (v2.2.0-rc.1) is written too, and its test asks for the version the
+#     program names, 2.2.0;
 #   - what it has to refuse, and that it then prints nothing: sums without the line of one
 #     of the three programs (each in turn), with two lines for one, with a line that is no
 #     SHA-256; a version that is none; a file of sums that is not there; a repository
@@ -71,8 +71,8 @@ refused() {
 }
 
 # 1. A release, and its formula.
-sums v2.1.0 "$work/SHA256SUMS"
-"$script" v2.1.0 "$work/SHA256SUMS" >"$work/baws.rb" 2>"$work/err" || fail "a release with all of it: refused:" "$(cat "$work/err")"
+sums v2.2.0 "$work/SHA256SUMS"
+"$script" v2.2.0 "$work/SHA256SUMS" >"$work/baws.rb" 2>"$work/err" || fail "a release with all of it: refused:" "$(cat "$work/err")"
 [ ! -s "$work/err" ] || fail "a release with all of it: something was said:" "$(cat "$work/err")"
 formula=$work/baws.rb
 has() {
@@ -80,26 +80,26 @@ has() {
 }
 has 'class Baws < Formula'
 has '  homepage "https://guizmaii-opensource.github.io/blood-aws/"'
-has '  version "2.1.0"'
+has '  version "2.2.0"'
 has '  license "Apache-2.0"'
 has '    bin.install program => "baws"'
 has '    assert_match version.to_s, shell_output("#{bin}/baws version")'
 has '        There is no baws for a Mac with an Intel processor:'
 if grep -q -F -e 'blood build' "$formula"; then fail "the formula names a build from source, which no Mac with an Intel processor can do"; fi
 grep -q '^  desc "[A-Z][^"]*[^".]"$' "$formula" || fail "the formula has no description as Homebrew takes one"
-base=https://github.com/guizmaii-opensource/blood-aws/releases/download/v2.1.0
+base=https://github.com/guizmaii-opensource/blood-aws/releases/download/v2.2.0
 for platform in macos-arm64 linux-x86_64 linux-arm64; do
   # The address, and on the line after it the SHA-256 of that very program.
-  after=$(grep -A 1 -F -e "url \"$base/baws-v2.1.0-$platform\"" "$formula" | sed -n 2p | tr -d ' ')
+  after=$(grep -A 1 -F -e "url \"$base/baws-v2.2.0-$platform\"" "$formula" | sed -n 2p | tr -d ' ')
   [ "$after" = "sha256\"$(sum_of "baws $platform")\"" ] ||
-    fail "the formula does not give baws-v2.1.0-$platform its SHA-256 after its address: '$after'"
+    fail "the formula does not give baws-v2.2.0-$platform its SHA-256 after its address: '$after'"
 done
 # Four of each for three programs: the one for macOS stands twice, once for each processor
 # (Homebrew's style takes no address in on_macos itself), and a Mac with an Intel processor
 # is told at the install that no release carries a baws for it.
 [ "$(grep -c 'url "' "$formula")" -eq 4 ] || fail "the formula has not four addresses"
 [ "$(grep -c 'sha256 "' "$formula")" -eq 4 ] || fail "the formula has not four sums"
-[ "$(grep -c "url \"$base/baws-v2.1.0-macos-arm64\"" "$formula")" -eq 2 ] ||
+[ "$(grep -c "url \"$base/baws-v2.2.0-macos-arm64\"" "$formula")" -eq 2 ] ||
   fail "the formula does not give the program for macOS to both processors"
 [ "$(grep 'url "' "$formula" | sort -u | wc -l | tr -d ' ')" -eq 3 ] || fail "the formula has not three programs"
 if grep -B 1 'url "' "$formula" | grep -q -e 'on_macos do' -e 'on_linux do'; then
@@ -111,41 +111,41 @@ fi
 say "a release: three programs, each with its SHA-256, and nothing of Windows or of the CRT"
 
 # 2. A pre-release, and another repository.
-sums v2.1.0-rc.1 "$work/rc"
-BAWS_REPOSITORY=someone/somewhere "$script" v2.1.0-rc.1 "$work/rc" >"$work/rc.rb" 2>"$work/err" ||
+sums v2.2.0-rc.1 "$work/rc"
+BAWS_REPOSITORY=someone/somewhere "$script" v2.2.0-rc.1 "$work/rc" >"$work/rc.rb" 2>"$work/err" ||
   fail "a pre-release: refused:" "$(cat "$work/err")"
-grep -q -x '  version "2.1.0-rc.1"' "$work/rc.rb" || fail "a pre-release: the version is not the tag's"
-grep -q -x -F '    assert_match "2.1.0", shell_output("#{bin}/baws version")' "$work/rc.rb" ||
+grep -q -x '  version "2.2.0-rc.1"' "$work/rc.rb" || fail "a pre-release: the version is not the tag's"
+grep -q -x -F '    assert_match "2.2.0", shell_output("#{bin}/baws version")' "$work/rc.rb" ||
   fail "a pre-release: the test does not ask for the version the program names"
-[ "$(grep -c -F 'url "https://github.com/someone/somewhere/releases/download/v2.1.0-rc.1/baws-v2.1.0-rc.1-' "$work/rc.rb")" -eq 4 ] ||
+[ "$(grep -c -F 'url "https://github.com/someone/somewhere/releases/download/v2.2.0-rc.1/baws-v2.2.0-rc.1-' "$work/rc.rb")" -eq 4 ] ||
   fail "another repository is not in every address"
-say "a pre-release of another repository: its tag in every address, and the test asks for 2.1.0"
+say "a pre-release of another repository: its tag in every address, and the test asks for 2.2.0"
 
 # 3. What is refused.
 for platform in macos-arm64 linux-x86_64 linux-arm64; do
-  grep -v -e "baws-v2.1.0-$platform\$" "$work/SHA256SUMS" >"$work/without"
-  refused "sums without baws-v2.1.0-$platform" "has no line for baws-v2.1.0-$platform" v2.1.0 "$work/without"
+  grep -v -e "baws-v2.2.0-$platform\$" "$work/SHA256SUMS" >"$work/without"
+  refused "sums without baws-v2.2.0-$platform" "has no line for baws-v2.2.0-$platform" v2.2.0 "$work/without"
 done
 # A name that only contains the program's is not its line.
 {
-  grep -v -e 'baws-v2.1.0-linux-arm64$' "$work/SHA256SUMS"
-  echo "$(sum_of x)  baws-v2.1.0-linux-arm64.sig"
-  echo "$(sum_of x)  old-baws-v2.1.0-linux-arm64"
+  grep -v -e 'baws-v2.2.0-linux-arm64$' "$work/SHA256SUMS"
+  echo "$(sum_of x)  baws-v2.2.0-linux-arm64.sig"
+  echo "$(sum_of x)  old-baws-v2.2.0-linux-arm64"
 } >"$work/near"
-refused "sums with names that only contain the program's" "has no line for baws-v2.1.0-linux-arm64" v2.1.0 "$work/near"
+refused "sums with names that only contain the program's" "has no line for baws-v2.2.0-linux-arm64" v2.2.0 "$work/near"
 {
   cat "$work/SHA256SUMS"
-  echo "$(sum_of other) *baws-v2.1.0-macos-arm64"
+  echo "$(sum_of other) *baws-v2.2.0-macos-arm64"
 } >"$work/twice"
-refused "sums with two lines for one program" "more than one line for baws-v2.1.0-macos-arm64" v2.1.0 "$work/twice"
-sed 's/^[0-9a-f]*\(  baws-v2.1.0-linux-x86_64\)$/ABCDEF\1/' "$work/SHA256SUMS" >"$work/nosum"
-refused "a line that is no SHA-256" "is no SHA-256" v2.1.0 "$work/nosum"
+refused "sums with two lines for one program" "more than one line for baws-v2.2.0-macos-arm64" v2.2.0 "$work/twice"
+sed 's/^[0-9a-f]*\(  baws-v2.2.0-linux-x86_64\)$/ABCDEF\1/' "$work/SHA256SUMS" >"$work/nosum"
+refused "a line that is no SHA-256" "is no SHA-256" v2.2.0 "$work/nosum"
 : >"$work/empty"
-refused "sums that are empty" "has no line for baws-v2.1.0-macos-arm64" v2.1.0 "$work/empty"
+refused "sums that are empty" "has no line for baws-v2.2.0-macos-arm64" v2.2.0 "$work/empty"
 # The sums of another release name none of this one's programs.
 refused "the sums of another release" "has no line for baws-v1.9.0-macos-arm64" v1.9.0 "$work/SHA256SUMS"
 
-for version in latest 2.1.0 v2.1 'v2.1.0"; system("id"); "' 'v2.1.0 x' v2.1.0+build ''; do
+for version in latest 2.2.0 v2.2 'v2.2.0"; system("id"); "' 'v2.2.0 x' v2.2.0+build ''; do
   status=0
   "$script" "$version" "$work/SHA256SUMS" >"$work/out" 2>"$work/err" || status=$?
   [ "$status" -eq 2 ] || fail "the version '$version': status $status, not 2"
@@ -153,11 +153,11 @@ for version in latest 2.1.0 v2.1 'v2.1.0"; system("id"); "' 'v2.1.0 x' v2.1.0+bu
 done
 say "versions that are none: status 2"
 status=0
-"$script" v2.1.0 "$work/not-there" >"$work/out" 2>"$work/err" || status=$?
+"$script" v2.2.0 "$work/not-there" >"$work/out" 2>"$work/err" || status=$?
 if [ "$status" -ne 2 ] || [ -s "$work/out" ]; then fail "a file of sums that is not there: status $status"; fi
 for repository in 'a/b"c' 'a/..' 'a/.' 'nobody'; do
   status=0
-  BAWS_REPOSITORY=$repository "$script" v2.1.0 "$work/SHA256SUMS" >"$work/out" 2>"$work/err" || status=$?
+  BAWS_REPOSITORY=$repository "$script" v2.2.0 "$work/SHA256SUMS" >"$work/out" 2>"$work/err" || status=$?
   if [ "$status" -ne 2 ] || [ -s "$work/out" ]; then fail "the repository '$repository', which is none: status $status"; fi
 done
 say "a file that is not there, a repository that is none: status 2"
@@ -265,13 +265,13 @@ played() {
 for system in "macos arm macos-arm64" "linux intel linux-x86_64" "linux arm linux-arm64"; do
   # shellcheck disable=SC2086
   set -- $system
-  played "$1" "$2" "$formula" 2.1.0
-  [ "$(sed -n 1p "$work/played")" = "url $base/baws-v2.1.0-$3" ] || fail "on $1 with $2 the address is not that of $3:" "$(cat "$work/played")"
+  played "$1" "$2" "$formula" 2.2.0
+  [ "$(sed -n 1p "$work/played")" = "url $base/baws-v2.2.0-$3" ] || fail "on $1 with $2 the address is not that of $3:" "$(cat "$work/played")"
   [ "$(sed -n 2p "$work/played")" = "sha256 $(sum_of "baws $3")" ] || fail "on $1 with $2 the SHA-256 is not that of $3:" "$(cat "$work/played")"
   [ "$(sed -n 3p "$work/played")" = "installed and tested" ] || fail "on $1 with $2 it was not installed and tested:" "$(cat "$work/played")"
-  say "on $1 with $2: baws-v2.1.0-$3 and its SHA-256, installed as bin/baws, and the test passes"
+  say "on $1 with $2: baws-v2.2.0-$3 and its SHA-256, installed as bin/baws, and the test passes"
 done
-played macos intel "$formula" 2.1.0
+played macos intel "$formula" 2.2.0
 case $(sed -n 3p "$work/played") in
   "died There is no baws for a Mac with an Intel processor: | Blood has no toolchain for that system.") ;;
   *) fail "on a Mac with an Intel processor the formula does not end with the line that says there is no baws for it:" "$(cat "$work/played")" ;;
@@ -282,7 +282,7 @@ if FAKE_OS=linux FAKE_CPU=arm ruby "$work/stand-in.rb" "$formula" 1.0.9 >"$work/
   fail "the test of the formula passes with a baws of another version"
 fi
 grep -q 'the test does not find' "$work/err" || fail "the formula failed for another reason:" "$(cat "$work/err")"
-played linux intel "$work/rc.rb" 2.1.0
+played linux intel "$work/rc.rb" 2.2.0
 [ "$(sed -n 3p "$work/played")" = "installed and tested" ] || fail "the formula of a pre-release was not installed and tested"
-say "a baws of another version does not pass the formula's test; the formula of a pre-release passes with 2.1.0"
+say "a baws of another version does not pass the formula's test; the formula of a pre-release passes with 2.2.0"
 echo "check-brew-formula.sh: ok"

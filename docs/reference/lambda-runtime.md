@@ -389,7 +389,9 @@ gives the name.
 A REST API of Amazon API Gateway (the Lambda proxy integration, payload format 1.0), and an HTTP
 API set to that format. API Gateway says `null` for the headers, parameters, variables and body a
 request has none of, which are `Option`s. *New in 2.1.0*: `identity.client_cert`, the same
-`ApiGatewayClientCert` as in format 2.0:
+`ApiGatewayClientCert` as in format 2.0. *New in 2.2.0*: `version`, the payload format. An HTTP API sends
+`"1.0"`, and a REST API does not send the member, so it is `.None`. A `version` that is not a string is
+refused:
 
 <<< @/.vitepress/excerpts/lambda-events-rest.blood
 
@@ -535,7 +537,9 @@ A change stream of [Amazon DocumentDB](https://docs.aws.amazon.com/lambda/latest
 key and a resume token are `std.json.Value`, in MongoDB's Extended JSON. AWS documents one
 sample, an insert; the members beyond it are those aws-lambda-rust-runtime declares, whose
 fixtures are the other samples (update, replace, delete, drop, rename, dropDatabase,
-invalidate). aws-lambda-go has no structure for this source:
+invalidate). aws-lambda-go has no structure for this source. *From 2.2.0* a change whose `operation_type`
+is `update` has to have its `update_description`: a missing or `null` `updateDescription` is refused, by
+its name. For any other operation it stays an `Option`:
 
 <<< @/.vitepress/excerpts/lambda-events-documentdb.blood
 

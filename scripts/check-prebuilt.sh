@@ -2,11 +2,11 @@
 # Checks the archive of the CRT that scripts/package-crt.sh made for this machine, and the
 # installer that takes it: `scripts/install-crt.sh --prebuilt`.
 #
-#   scripts/package-crt.sh v2.1.0 OUT
-#   scripts/check-prebuilt.sh OUT v2.1.0                # the installer, into scratch directories
-#   scripts/check-prebuilt.sh --install OUT v2.1.0      # and the archive under /usr/local, for real
-#   scripts/check-prebuilt.sh --install OUT v2.1.0 github:OWNER/NAME COMMIT
-#   scripts/check-prebuilt.sh --baws PROGRAM [--install] OUT v2.1.0 [...]
+#   scripts/package-crt.sh v2.2.0 OUT
+#   scripts/check-prebuilt.sh OUT v2.2.0                # the installer, into scratch directories
+#   scripts/check-prebuilt.sh --install OUT v2.2.0      # and the archive under /usr/local, for real
+#   scripts/check-prebuilt.sh --install OUT v2.2.0 github:OWNER/NAME COMMIT
+#   scripts/check-prebuilt.sh --baws PROGRAM [--install] OUT v2.2.0 [...]
 #
 # With --baws PROGRAM the same is asked of `baws crt install`, `baws crt verify` and `baws crt
 # remove` (baws/crt.blood), which are this installer's --prebuilt, --provenance and --remove
@@ -522,7 +522,7 @@ mv "$work/renamed.tree/$base" "$work/renamed.tree/blood-aws-crt-v999.0.0-$platfo
 ) | gzip >"$work/renamed/blood-aws-crt-v999.0.0-$platform.tar.gz"
 sums "$work/renamed"
 attempt 1 "says it is of $version, not of v999.0.0" "an archive that is of another version" -- --version v999.0.0 --from "$work/renamed" --attestation skip
-for bad in v9.. v9 9.0.0 v1.2.3.4 v1.2.x v2.1.0-; do
+for bad in v9.. v9 9.0.0 v1.2.3.4 v1.2.x v2.2.0-; do
   attempt 2 "is not a version" "the version $bad" -- --version "$bad" --from "$dir" --attestation skip
 done
 attempt 2 "holds more than letters" "the version v1.2.3/.." -- --version "v1.2.3/.." --from "$dir" --attestation skip

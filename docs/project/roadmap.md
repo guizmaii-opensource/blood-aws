@@ -1,11 +1,11 @@
 ---
 title: Roadmap
-description: What 1.0.0 is and what it is not, what 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0 and 1.6.0 add, what 1.7.0 brings, the last planned feature release, with the proof on AWS itself, what the patch release 1.7.1 fixes, 1.8.0 for Blood 0.0.27 and 1.8.1 for Blood 0.0.28, what 2.0.0 breaks and why, what 2.1.0 adds, on Blood 0.0.29, what follows them, what each release before held, and what remains - what no run on AWS has covered, and what waits on Blood and on aws-c-http.
+description: What 1.0.0 is and what it is not, what 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0 and 1.6.0 add, what 1.7.0 brings, the last planned feature release, with the proof on AWS itself, what the patch release 1.7.1 fixes, 1.8.0 for Blood 0.0.27 and 1.8.1 for Blood 0.0.28, what 2.0.0 breaks and why, what 2.1.0 adds, on Blood 0.0.29, what 2.2.0 changes, on Blood 0.0.30, what follows them, what each release before held, and what remains - what no run on AWS has covered, and what waits on Blood and on aws-c-http.
 ---
 
 # Roadmap
 
-2.1.0 is the version these pages describe. 1.0.0 was the first that
+2.2.0 is the version these pages describe. 1.0.0 was the first that
 [promises to keep programs compiling](/project/compatibility), 1.1.0 was the first minor
 release under that promise, 1.2.0 is the one that follows Blood to 0.0.25, 1.3.0 adds a
 runtime for AWS Lambda and a test layer for each client, 1.4.0 adds telemetry, more of
@@ -21,7 +21,8 @@ follows Blood to 0.0.27, and adds nothing either. [1.8.1](#released-1-8-1) is th
 patch release that follows Blood to 0.0.28, which asks nothing of a program.
 [2.0.0](#released-2-0-0) is a major release: it takes back every value the library made up, and breaks
 programs for it. [2.1.0](#released-2-1-0) is a minor release: it adds what four
-issues asked for, updates the models of AWS, and follows Blood to 0.0.29.
+issues asked for, updates the models of AWS, and follows Blood to 0.0.29. [2.2.0](#released-2-2-0) is a
+minor release: it adds one event field, makes one decoding rule stricter, and follows Blood to 0.0.30.
 [What remains](#what-remains) says what separates blood-aws from an SDK you would run in production
 without a second thought. Nothing to come has a date.
 
@@ -44,7 +45,8 @@ without a second thought. Nothing to come has a date.
 | 1.8.0 | Blood 0.0.27, and nothing else: no feature. A minor release, since a new Blood asks something of a program's source or manifest | Released. No public declaration added, changed or removed. Most programs change the pin of Blood and the tag; one with telemetry changes its manifest and one line. Nothing of it was run against AWS: [below](#released-1-8-0) |
 | 1.8.1 | Blood 0.0.28, and nothing else. A patch release, since this Blood asks nothing of a program's source or manifest | Released. No line of code changed, comments aside, and no public declaration added, changed or removed. A program changes the pin of Blood and the tag. Nothing of it was run against AWS: [below](#released-1-8-1) |
 | 2.0.0 | Nothing made up: a value that is missing or wrong is told to the program or fails by name. A major release | Released. Programs change, and generate their own clients again: [From 1.x to 2.0.0](/guide/upgrading#to-2-0-0), and [below](#released-2-0-0) |
-| 2.1.0 | More of what AWS sends a Lambda function, tumbling windows, retry settings from the environment, the models of AWS of 29 December 2026, and Blood 0.0.29. A minor release | This release. A program changes the pin of Blood and the tag, and [its code if it uses what Blood 0.0.29 changes](/guide/upgrading#blood-2-1-0). An update of the models [changed two declarations of the generated client of Amazon Connect](/guide/upgrading#models-2-1-0). [Sixteen of the seventeen parts of the proof](/project/aws-proof#ran-2-1-0) passed on AWS with its code, built with Blood 0.0.28: [From 2.0.0 to 2.1.0](/guide/upgrading#to-2-1-0), and [below](#released-2-1-0) |
+| 2.1.0 | More of what AWS sends a Lambda function, tumbling windows, retry settings from the environment, the models of AWS of 29 December 2026, and Blood 0.0.29. A minor release | Released. A program changes the pin of Blood and the tag, and [its code if it uses what Blood 0.0.29 changes](/guide/upgrading#blood-2-1-0). An update of the models [changed two declarations of the generated client of Amazon Connect](/guide/upgrading#models-2-1-0). [Sixteen of the seventeen parts of the proof](/project/aws-proof#ran-2-1-0) passed on AWS with its code, built with Blood 0.0.28: [From 2.0.0 to 2.1.0](/guide/upgrading#to-2-1-0), and [below](#released-2-1-0) |
+| 2.2.0 | The payload format of API Gateway events, a DocumentDB update that has to have its description, the models of AWS of 30 December 2026, and Blood 0.0.30. A minor release | This release. A program changes the pin of Blood and the tag. Nothing of it has run on AWS yet: [From 2.1.0 to 2.2.0](/guide/upgrading#to-2-2-0), and [below](#released-2-2-0) |
 
 The plan has fewer releases than it had. The issues were written when this work was planned as more
 versions, and what was left moved up twice: 0.5.0 was released as one version where four were
@@ -130,6 +132,22 @@ Not in the plan either, because it is done: **ECDSA keys for Amazon CloudFront**
 looked at "if CloudFront's documentation has them". It has them, and
 [1.5.0 signs with a key of ECDSA on P-256](#released-1-5-0), beside RSA:
 [The key](/guide/cloudfront#key).
+
+## 2.2.0 {#released-2-2-0}
+
+A minor release. It adds one field and makes one decoding rule stricter, both asked for in issues, and
+follows Blood to 0.0.30. A correct program on 2.1.0 compiles without changes to its code.
+
+- **Blood 0.0.30.** A program changes the pin of Blood with the tag. On arm64, Blood now needs a newer Clang:
+  [What Blood 0.0.30 changes](/guide/upgrading#blood-2-2-0).
+- **API Gateway events**: `ApiGatewayProxyRequest.version`
+  (<a :href="$facts.repository + '/issues/44'" target="_blank" rel="noreferrer">#44</a>).
+- **DocumentDB events**: an update without `updateDescription` fails to decode
+  (<a :href="$facts.repository + '/issues/45'" target="_blank" rel="noreferrer">#45</a>).
+- **The models of AWS of 30 December 2026.** Four models changed, none of a checked-in client, and the
+  update only adds.
+- **Two things behave differently**: [the list](/guide/upgrading#behaviour-2-2-0).
+- **Nothing of it has run on AWS yet.**
 
 ## 2.1.0 {#released-2-1-0}
 
@@ -1040,7 +1058,7 @@ the transfer manager does not do.
 
 ## The main risk
 
-Blood itself: pre-alpha, with an FFI and a capability model that may change. 2.1.0 is written for
+Blood itself: pre-alpha, with an FFI and a capability model that may change. 2.2.0 is written for
 Blood {{ $facts.blood_version }}, and [a minor version follows Blood](/project/compatibility#blood)
 when it refuses code it took, with what a program has to change. The split used here
 limits the exposure. The FFI surface is {{ $facts.native_functions }} C functions, the generated

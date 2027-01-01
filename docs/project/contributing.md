@@ -14,7 +14,8 @@ and changing it. After it, everything is a command from the root of the reposito
 You need Linux on x86-64 or arm64, or macOS on arm64: CI runs on all three. On Windows, CI takes
 these steps in Git Bash, with Blood's installer for Windows, and
 [Limits](/project/limits#platform) says what is different there. You also need `git`, `cmake`,
-`ninja` or `make`, and Clang 16 or newer.
+`ninja` or `make`, and Clang 16 or newer. On Linux and macOS on arm64, Blood 0.0.30 needs Clang 18 or
+newer, or Apple Clang 17 or newer.
 
 ### 1. Blood and the repository {#clone-repository}
 
@@ -47,11 +48,11 @@ A clone at the tag of a release can take the same libraries from the release's a
 this build, with no CMake and no C build. On Windows it is run in Git Bash:
 
 ```sh
-scripts/install-crt.sh --prebuilt --version v2.1.0 --vendor
+scripts/install-crt.sh --prebuilt --version v2.2.0 --vendor
 ```
 
 It checks the archive and unpacks it into `aws/crt/vendor`;
-[`baws crt install --version v2.1.0 --vendor`](/reference/baws#crt) does the same. The archive has
+[`baws crt install --version v2.2.0 --vendor`](/reference/baws#crt) does the same. The archive has
 to be of the libraries the checkout pins, so a clone of the `main` branch that has moved its pins
 builds from source. [In a project of your own](/guide/your-project#crt-archive) says what is
 checked and for which systems there is an archive.
@@ -280,7 +281,7 @@ Before, such a run stopped at its first job.
 
 | Job | For a tag | In a dry run | What it does |
 |---|---|---|---|
-| The run is for a tag, or is a dry run | runs | runs | For a tag: the ref is a version tag in the form the installers of `baws` take, the version it names is `aws.VERSION` of its commit, that commit is part of the default branch, and the tag has a release. In a dry run: the run was started by hand on a branch, and the version it builds under is `v`, `aws.VERSION` and `-dryrun.N`, as `v2.1.0-dryrun.7` |
+| The run is for a tag, or is a dry run | runs | runs | For a tag: the ref is a version tag in the form the installers of `baws` take, the version it names is `aws.VERSION` of its commit, that commit is part of the default branch, and the tag has a release. In a dry run: the run was started by hand on a branch, and the version it builds under is `v`, `aws.VERSION` and `-dryrun.N`, as `v2.2.0-dryrun.7` |
 | Archives | runs | runs | The four jobs of <SourceLink path=".github/workflows/crt-archives.yml" /> above, for the four systems, macOS included, without any cache: the Blood that builds `baws` is installed afresh. Each `baws` has to say the version of the tag, and in a dry run the version its tag would name |
 | Nothing that is published would be replaced | runs | skipped | Before anything is signed: where the release already carries one of the files, or `SHA256SUMS`, this run has to have built that very file, and the release may carry no archive or `baws` this run did not build. It runs no code of the repository |
 | Sign where the archives and baws were built | runs | skipped | Compares each file with the SHA-256 its build job gave, writes one `SHA256SUMS` for the archives and the programs, and stores a GitHub artifact attestation for each file. It runs no code of the repository |
@@ -334,7 +335,7 @@ and the four programs from an empty cache, as a release does, runs every check o
 1.4.0 it also writes the Homebrew formula from those sums and holds it against `brew style`;
 the formula is an artifact of the run, `brew-formula`, and is pushed nowhere. The
 summary of the job that installs has the sums. The files are artifacts of the run for seven days, under
-the version `v2.1.0-dryrun.N`:
+the version `v2.2.0-dryrun.N`:
 
 ```sh
 gh run download RUN --repo guizmaii-opensource/blood-aws --dir dry-run
@@ -357,11 +358,11 @@ rehearse on a pre-release as well, as every release before 1.3.0 was rehearsed.
 
 **The fallback: a pre-release.** Publish a pre-release from the commit that is to be released.
 The commit has to be on the default branch already: the first job refuses a tag, a rehearsal's
-too, whose commit is not part of it. For 2.1.0:
+too, whose commit is not part of it. For 2.2.0:
 
 ```sh
-gh release create v2.1.0-rc.1 --repo guizmaii-opensource/blood-aws --target COMMIT --prerelease \
-  --title "blood-aws 2.1.0-rc.1 (rehearsal)" --notes "A rehearsal of the release workflow. Not a release."
+gh release create v2.2.0-rc.1 --repo guizmaii-opensource/blood-aws --target COMMIT --prerelease \
+  --title "blood-aws 2.2.0-rc.1 (rehearsal)" --notes "A rehearsal of the release workflow. Not a release."
 gh run watch --repo guizmaii-opensource/blood-aws \
   "$(gh run list --repo guizmaii-opensource/blood-aws --workflow release-crt.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
@@ -369,23 +370,23 @@ gh run watch --repo guizmaii-opensource/blood-aws \
 Then check, on a machine with `gh` logged in:
 
 ```sh
-gh release view v2.1.0-rc.1 --repo guizmaii-opensource/blood-aws --json assets --jq '.assets[].name'
-scripts/install-crt.sh --prebuilt --version v2.1.0-rc.1 --attestation require
-BAWS_INSTALL_DIR="$PWD/rc-bin" scripts/install-baws.sh --version v2.1.0-rc.1
-rc-bin/baws version        # baws 2.1.0
-scripts/brew-formula.sh v2.1.0-rc.1 > /tmp/baws.rb && ruby -c /tmp/baws.rb
+gh release view v2.2.0-rc.1 --repo guizmaii-opensource/blood-aws --json assets --jq '.assets[].name'
+scripts/install-crt.sh --prebuilt --version v2.2.0-rc.1 --attestation require
+BAWS_INSTALL_DIR="$PWD/rc-bin" scripts/install-baws.sh --version v2.2.0-rc.1
+rc-bin/baws version        # baws 2.2.0
+scripts/brew-formula.sh v2.2.0-rc.1 > /tmp/baws.rb && ruby -c /tmp/baws.rb
 ```
 
 and run the `gh attestation verify` line the installer printed. The list has nine names: four
 archives, four programs and `SHA256SUMS`; eight when the run warned that there is no `baws` for
-Windows. On Windows, [the line for PowerShell](/reference/baws#install) with `v2.1.0-rc.1` in the
+Windows. On Windows, [the line for PowerShell](/reference/baws#install) with `v2.2.0-rc.1` in the
 three places it names the version.
 
 Afterwards delete the pre-release and its tag. The attestations stay, under the name of the
 pre-release's tag, and cannot be deleted by the workflow:
 
 ```sh
-gh release delete v2.1.0-rc.1 --repo guizmaii-opensource/blood-aws --cleanup-tag --yes
+gh release delete v2.2.0-rc.1 --repo guizmaii-opensource/blood-aws --cleanup-tag --yes
 ```
 
 How it is put together:

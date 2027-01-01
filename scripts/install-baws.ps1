@@ -2,7 +2,7 @@
 # release carries: no Blood toolchain, no clone and no build. It is scripts/install-baws.sh
 # for Windows, and does the same checks in the same order.
 #
-#   $f = Join-Path $env:TEMP 'install-baws-v2.1.0.ps1'; try { irm https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.1.0/scripts/install-baws.ps1 -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f -Version v2.1.0 } catch { throw }
+#   $f = Join-Path $env:TEMP 'install-baws-v2.2.0.ps1'; try { irm https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.2.0/scripts/install-baws.ps1 -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f -Version v2.2.0 } catch { throw }
 #
 # That is one line, for Windows PowerShell 5.1 and for PowerShell 7. It fetches this script
 # into a file of your temporary directory and runs it from there with
@@ -63,7 +63,7 @@ $ProgressPreference = 'SilentlyContinue'
 # $args, and is not PowerShell's own error with its own status.
 if (-not $Version -or $args.Count -gt 0) {
     if (-not $Version) {
-        [Console]::Error.WriteLine('install-baws.ps1: -Version is required: the tag of the release to install, as v2.1.0. There is no "latest".')
+        [Console]::Error.WriteLine('install-baws.ps1: -Version is required: the tag of the release to install, as v2.2.0. There is no "latest".')
     } else {
         [Console]::Error.WriteLine("install-baws.ps1: it takes -Version vX.Y.Z and nothing else: '$($args -join ' ')' was given too")
     }
@@ -91,7 +91,7 @@ function Install-Baws {
 
     # The tag of a release and nothing else: it becomes part of an address and of a file name.
     if ($Version -cnotmatch '\Av[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\z') {
-        [Console]::Error.WriteLine("${me}: -Version takes the tag of a release, as v2.1.0: what it was given is none")
+        [Console]::Error.WriteLine("${me}: -Version takes the tag of a release, as v2.2.0: what it was given is none")
         exit 2
     }
     $repository = if ($env:BAWS_REPOSITORY) { $env:BAWS_REPOSITORY } else { 'guizmaii-opensource/blood-aws' }

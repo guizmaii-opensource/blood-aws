@@ -111,7 +111,7 @@ priv const NEW_MANIFEST: str = "Package {
     version: \"0.1.0\"
     entry: \"app.main\"
     toolchain: \"0.0.25\"
-    deps: [Dep { name: \"aws\", source: .Git { url: \"https://github.com/guizmaii-opensource/blood-aws.git\", tag: \"v2.1.0\", path: \"aws\" }, caps: [.Clock, .Env, .Random] }]
+    deps: [Dep { name: \"aws\", source: .Git { url: \"https://github.com/guizmaii-opensource/blood-aws.git\", tag: \"v2.2.0\", path: \"aws\" }, caps: [.Clock, .Env, .Random] }]
 }
 "
 
@@ -132,7 +132,7 @@ priv const LOCK: str = "Lock {
       name: \"aws.crt\"
       url: \"https://github.com/guizmaii-opensource/blood-aws.git\"
       version: \"1.1.1\"
-      ref: \"refs/tags/v2.1.0\"
+      ref: \"refs/tags/v2.2.0\"
       commit: \"85dbec34b7a5b6dae474a131cae3ff406459f467\"
       hash: \"blake3:7423a22d1ff829815c2a3f18a368f2bf81dd74dff46a00b5fc1884e2a6c50f21\"
       path: \"aws/crt\"
@@ -141,8 +141,8 @@ priv const LOCK: str = "Lock {
     LockedDep {
       name: \"aws\"
       url: \"https://github.com/guizmaii-opensource/blood-aws.git\"
-      version: \"2.1.0\"
-      ref: \"refs/tags/v2.1.0\"
+      version: \"2.2.0\"
+      ref: \"refs/tags/v2.2.0\"
       commit: \"85dbec34b7a5b6dae474a131cae3ff406459f467\"
       hash: \"blake3:7423a22d1ff829815c2a3f18a368f2bf81dd74dff46a00b5fc1884e2a6c50f21\"
       path: \"aws\"
@@ -153,7 +153,7 @@ priv const LOCK: str = "Lock {
 "
 
 test "the version a lock file records for a package is that of its own entry" {
-    assert locked_version(LOCK, "aws") == .Some("2.1.0")
+    assert locked_version(LOCK, "aws") == .Some("2.2.0")
     assert locked_version(LOCK, "aws.crt") == .Some("1.1.1")
     assert locked_version(LOCK, "aws.sqs") == .None
     assert locked_version("", "aws") == .None
@@ -180,7 +180,7 @@ priv fn target_text(facts: ProjectFacts, runtime_checked: bool) -> str {
 }
 
 test "a workspace that holds the runtime gets the client as a package" {
-    let facts = ProjectFacts { workspace: true, runtime_manifest: "Package {\n    name: \"aws\"\n    version: \"2.1.0\"\n}\n", manifest: "", lock: "" }
+    let facts = ProjectFacts { workspace: true, runtime_manifest: "Package {\n    name: \"aws\"\n    version: \"2.2.0\"\n}\n", manifest: "", lock: "" }
     assert target_text(facts, true) == "member"
 }
 
@@ -295,13 +295,13 @@ priv fn note_text(args: Vec<str>, origin: str) -> str {
 }
 
 test "a model that is not checked against the catalog is said to be unchecked" {
-    let said = "was not checked against the catalog: the size and the SHA-256 it has are those of the models at commit 001b8a0b7536dd0d3d64bc9c0eb0197d04968dec"
+    let said = "was not checked against the catalog: the size and the SHA-256 it has are those of the models at commit 88ab1a994561feb7bb5b19a15c159646b392e552"
     assert note_text(["kinesis", "--model", "k.json"], "k.json") == "k.json ${said}"
     assert note_text(["kinesis", "--models", "checkout/models"], "checkout/models/kinesis/service/2013-12-02/kinesis-2013-12-02.json") == "checkout/models/kinesis/service/2013-12-02/kinesis-2013-12-02.json ${said}"
     assert note_text(["kinesis", "--models-commit", "0123456789abcdef0123456789abcdef01234567"], "https://example.com/k.json") == "https://example.com/k.json ${said}"
     // At the pinned commit the size and the SHA-256 are checked, wherever it is fetched from.
     assert note_text(["kinesis"], "https://example.com/k.json") == ""
-    assert note_text(["kinesis", "--models-commit", "001b8a0b7536dd0d3d64bc9c0eb0197d04968dec"], "https://example.com/k.json") == ""
+    assert note_text(["kinesis", "--models-commit", "88ab1a994561feb7bb5b19a15c159646b392e552"], "https://example.com/k.json") == ""
     assert note_text(["kinesis", "--models-url", "https://mirror.example.com/models"], "https://example.com/k.json") == ""
 }
 

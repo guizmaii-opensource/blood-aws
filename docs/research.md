@@ -24,10 +24,11 @@ Short answers:
 
 Everything below was checked against Blood 0.0.19, which the first release was written against,
 and the sources named in [Sources](#sources). The project moved to Blood 0.0.22 after that, and
-then to 0.0.23, to 0.0.25, to 0.0.26, to 0.0.27, to 0.0.28 and to 0.0.29: what [the first move](#what-blood-0-0-22-changed),
+then to 0.0.23, to 0.0.25, to 0.0.26, to 0.0.27, to 0.0.28, to 0.0.29 and to 0.0.30: what [the first move](#what-blood-0-0-22-changed),
 [the second](#what-blood-0-0-23-changed), [the third](#what-blood-0-0-25-changed),
 [the fourth](#what-blood-0-0-26-changed), [the fifth](#what-blood-0-0-27-changed),
-[the sixth](#what-blood-0-0-28-changed) and [the seventh](#what-blood-0-0-29-changed) changed is one short section each.
+[the sixth](#what-blood-0-0-28-changed), [the seventh](#what-blood-0-0-29-changed) and
+[the eighth](#what-blood-0-0-30-changed) changed is one short section each.
 
 ## Blood, as far as this project needs it
 
@@ -136,10 +137,10 @@ libraries give a runtime, not clients.
 
 AWS publishes the model of every service as Smithy JSON in
 [`aws/api-models-aws`](https://github.com/aws/api-models-aws). The snapshot used here (commit
-`001b8a0`, 2026-12-29) holds:
+`88ab1a9`, 2026-12-30) holds:
 
-- 458 services, 20,866 operations, 153,609 shapes
-- 4,062 paginated operations, 257 operations with waiters, 1,335 unions, 71 document shapes,
+- 458 services, 20,867 operations, 153,623 shapes
+- 4,063 paginated operations, 257 operations with waiters, 1,335 unions, 71 document shapes,
   41 event stream unions, 26 streaming blobs, 36 operations with HTTP checksums
 - authentication: SigV4 for 456 services, SigV4A for 6, bearer tokens for 5
 
@@ -149,14 +150,14 @@ else:
 
 | Protocol | Services | Operations | Generated here |
 |---|---:|---:|---|
-| restJson1 | 274 (59.8%) | 10,755 (51.5%) | **274 services, 10,755 operations** |
+| restJson1 | 274 (59.8%) | 10,756 (51.5%) | **274 services, 10,756 operations** |
 | awsJson1_1 | 102 (22.3%) | 5,663 (27.1%) | **102 services, 5,663 operations** |
 | awsJson1_0 | 54 (11.8%) | 1,600 (7.7%) | **54 services, 1,600 operations** |
 | restXml | 4 (0.9%) | 462 (2.2%) | **4 services, 462 operations** |
 | awsQuery | 15 (3.3%) | 1,197 (5.7%) | **15 services, 1,197 operations** |
 | ec2Query | 1 (0.2%) | 869 (4.2%) | **1 service, 869 operations** |
 | rpcv2Cbor only | 8 (1.7%) | 320 (1.5%) | **8 services, 320 operations** |
-| **All** | **458** | **20,866** | **458 services, 20,866 operations (all of them)** |
+| **All** | **458** | **20,867** | **458 services, 20,867 operations (all of them)** |
 
 The two awsJson protocols are one protocol with two content types: every operation is a
 `POST /` with an `X-Amz-Target` header and a JSON body. The two REST protocols share everything
@@ -532,7 +533,7 @@ SigV4 test vectors and the signed examples of the Amazon S3 API reference.
 
 [What is tested](/project/testing) lists the commands. In summary:
 
-- 1,838 unit tests in 2.1.0, where 2.0.0 had 1,820, 1.8.1 and 1.8.0 had 1,764, 1.7.1 had 1,762, 1.7.0 had 1,740, 1.6.0 had 1,697, 1.5.0 had 1,614, 1.4.0 had 1,490, 1.3.0 had 1,427, 1.2.0 and 1.1.0 had 1,344, 1.0.0 had 1,220, 0.7.0 had 1,133, 0.6.0 had 1,062 and 0.5.0 had 856: the runtime against a scripted transport, the binding against an in-test
+- 1,839 unit tests in 2.2.0, where 2.1.0 had 1,838, 2.0.0 had 1,820, 1.8.1 and 1.8.0 had 1,764, 1.7.1 had 1,762, 1.7.0 had 1,740, 1.6.0 had 1,697, 1.5.0 had 1,614, 1.4.0 had 1,490, 1.3.0 had 1,427, 1.2.0 and 1.1.0 had 1,344, 1.0.0 had 1,220, 0.7.0 had 1,133, 0.6.0 had 1,062 and 0.5.0 had 856: the runtime against a scripted transport, the binding against an in-test
   server, the transfer manager against a fake of the S3 client, the generator, the snippets of the website, and the twelve generated clients against a
   fake `aws.Call` with the requests and responses of the API references, with answers of STS,
   SNS and EC2 recorded in botocore's test suite, and for EventBridgeV2 with answers written
@@ -621,7 +622,7 @@ Thirteen clients are checked in. `scripts/generate.sh --all` generates every ser
 scratch workspace, and `scripts/check-clients.sh` type-checks them. On the model snapshot
 above:
 
-- **All 458 services generate**: 20,866 operations, 75,771 structures and unions, 12,951
+- **All 458 services generate**: 20,867 operations, 75,780 structures and unions, 12,952
   enums and 6,049 error codes, in 2.05 million lines of Blood. Going through all 458 models,
   186 MB of JSON, takes a few seconds.
 - **All 458 type-check**, together with the runtime, split over four jobs in CI. One package
@@ -1064,6 +1065,21 @@ version `baws` names, and two files of `telemetry/`.
 What the pages say Blood 0.0.28 does, in [Limits](/project/limits) and elsewhere, was not tried again on
 0.0.29.
 
+### What Blood 0.0.30 changed {#what-blood-0-0-30-changed}
+
+The move from 0.0.29 to 0.0.30 changed no source of the runtime, of the binding, of a generated client or
+of the telemetry packages. It changed the pin, the sums CI holds Blood's archives against,
+`telemetry/package.lock` and the version `baws` names. `blood check`, the linter and the tests pass on
+code written for 0.0.29. Blood's own list of API changes is empty.
+
+- **A newer Clang on arm64.** By Blood's notes, a build for Linux or macOS on arm64 needs Clang 18 or newer, or
+  Apple Clang 17 or newer. It was Clang 16. This was not tried here: the move was made on Linux x86-64.
+- **Two borrows are refused.** By Blood's notes, a borrowed variable can no longer be assigned while an inline
+  borrow of it is in use, and a `view` of one cannot be returned or stored. No code here did either.
+- **An older pin is refused.** Blood 0.0.30 does not run in a project that is pinned to an earlier Blood.
+
+What the pages say Blood 0.0.28 does was not tried again on 0.0.30.
+
 ## What is left
 
 Done since the first version of this document: restJson1, restXml with S3, awsQuery and
@@ -1115,7 +1131,7 @@ arrive. What remains, in rough order of value:
    The operations still fail with one `aws.Error`. A `fails { }` row for each operation is
    not what Blood 0.0.28 takes: `try` wraps one failure, a function cannot fail with a type
    it is given as a parameter, and `?` converts nothing between error types.
-5. **Pagination and waiters**, generated from the `paginated` and `waitable` traits: 4,062
+5. **Pagination and waiters**, generated from the `paginated` and `waitable` traits: 4,063
    and 257 operations. Done in 0.5.0: each
    generated package has a function that gives the next page for each paginated operation, and
    one for each of the 434 waiters those 257 operations have, whose JMESPath is read by an

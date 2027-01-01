@@ -9,7 +9,7 @@
 /// writes the client: hence the capabilities.
 Package {
     name: "baws"
-    version: "2.1.0"
+    version: "2.2.0"
     entry: "baws.main"
     caps: [.Fs, .Stdio, .Process, .Env, .Clock, .Random]
     deps: [

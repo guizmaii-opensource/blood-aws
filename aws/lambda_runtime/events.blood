@@ -866,7 +866,7 @@ pub struct ApiGatewayProxyRequestContext {
 /// an HTTP API set to the payload format 1.0.
 @derive(Default)
 pub struct ApiGatewayProxyRequest {
-    /// The HTTP API payload format (`1.0`); absent on REST API requests.
+    /// New in 2.2.0. The HTTP API payload format (`1.0`); absent on REST API requests.
     pub version: Option<str> = .None
     /// The resource that matched, with its variables: `/{proxy+}`.
     pub resource: str

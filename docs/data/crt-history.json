@@ -19,6 +19,7 @@
       ],
       "build_script": "9ca5daa1064a6783635d02f857d43379dc8c05966246ec8938eeca1dfd0b24d6",
       "releases": [
+        { "version": "2.2.0", "blood": "0.0.30" },
         { "version": "2.1.0", "blood": "0.0.29" },
         { "version": "2.0.0", "blood": "0.0.28" },
         { "version": "1.8.1", "blood": "0.0.28" },

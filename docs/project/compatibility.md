@@ -64,7 +64,8 @@ them the [events of four more sources](/guide/lambda#events-1-6-0), 107 the
 25, [`aws.UploadScript`](/guide/testing#scripted-uploads) and what it keeps 22, and
 `aws.otel.start_decided` one, and changes none of the 1,369 of 1.5.0. 1.7.0 has 1,870, and the
 releases after it in 1.x the same. 2.0.0 is a major, and changes them: 340 lines of the 1,870 are gone or
-written otherwise, and the file has 1,965. 2.1.0 adds 102 and changes none of them. That file is the list. A declaration that is
+written otherwise, and the file has 1,965. 2.1.0 adds 102 and changes none of them, and
+2.2.0 adds one. That file is the list. A declaration that is
 not in it is not covered, whatever its `pub` says.
 
 ## The three kinds of release {#releases}
@@ -293,7 +294,7 @@ These may change in any release:
 ## When Blood moves {#blood}
 
 Each release names one version of Blood, in <SourceLink path="workspace.blood" />, and is built
-and tested with that one. 2.1.0 is written for Blood {{ $facts.blood_version }}. A release is
+and tested with that one. 2.2.0 is written for Blood {{ $facts.blood_version }}. A release is
 promised for the Blood it names and for no other.
 
 <table>
@@ -331,6 +332,10 @@ changed for it, comments aside, and a program changes its pin and its tag.
 Blood 0.0.29 is the fifth, in 2.1.0. No declaration of the library changed for it. Blood changed some of its
 own packages, so a program that uses `metrics` or `otel` directly can need a change:
 [What Blood 0.0.29 changes](/guide/upgrading#blood-2-1-0).
+
+Blood 0.0.30 is the sixth, in 2.2.0. No declaration of the library or of Blood's packages changed for it. On
+arm64 it needs a newer Clang: [What Blood 0.0.30 changes](/guide/upgrading#blood-2-2-0). 2.2.0 is a minor
+because it adds a field.
 
 Blood is pre-alpha. A new version of it can refuse code the last one took.
 
@@ -535,6 +540,8 @@ it follows Blood to 0.0.28, which breaks nothing. 2.0.0 is a major and no featur
 what the library made up, and [breaks programs for it](/guide/upgrading#to-2-0-0). 1.x gets nothing more.
 2.1.0 is a minor release. It follows Blood to 0.0.29, adds what four issues asked for and a few settings of the retries, and updates AWS's models, which
 [changes two declarations of the generated client of Amazon Connect](/guide/upgrading#models-2-1-0).
+2.2.0 is a minor release. It follows Blood to 0.0.30, adds a field to the API Gateway events, requires
+`updateDescription` in a DocumentDB update, and updates AWS's models, which only adds.
 
 - A fix goes into a new release on top of the latest one. No earlier release gets one, a security
   fix included, and there is no window during which an older line is kept.

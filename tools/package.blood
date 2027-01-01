@@ -2,7 +2,7 @@
 /// repository. No program depends on it.
 Package {
     name: "aws.tools"
-    version: "2.1.0"
+    version: "2.2.0"
     entry: "aws.tools.main"
     caps: [.Fs, .Stdio, .Process, .Env]
 }

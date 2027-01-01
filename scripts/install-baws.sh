@@ -3,10 +3,10 @@
 # for this system: no Blood toolchain, no clone and no build.
 #
 #   curl --proto '=https' --tlsv1.2 -fsSL \
-#     https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.1.0/scripts/install-baws.sh |
-#     sh -s -- --version v2.1.0
+#     https://raw.githubusercontent.com/guizmaii-opensource/blood-aws/v2.2.0/scripts/install-baws.sh |
+#     sh -s -- --version v2.2.0
 #
-#   scripts/install-baws.sh --version v2.1.0          # the same, from a clone
+#   scripts/install-baws.sh --version v2.2.0          # the same, from a clone
 #
 # --version vX.Y.Z is required, and is the tag of a release: there is no "latest". What is
 # installed is what you named, today and in a year, and `baws version` prints this very line
@@ -108,14 +108,14 @@ install_baws() {
     shift
   done
   if [ -z "$version" ]; then
-    echo "$me: --version is required: the tag of the release to install, as v2.1.0. There is no \"latest\"." >&2
+    echo "$me: --version is required: the tag of the release to install, as v2.2.0. There is no \"latest\"." >&2
     usage
   fi
   # The tag of a release and nothing else: it becomes part of an address and of a file name.
   # -x holds the whole of it to the pattern, and wc holds it to one line.
   if [ "$(printf '%s\n' "$version" | wc -l)" -ne 1 ] ||
     ! printf '%s\n' "$version" | grep -E -q -x 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; then
-    echo "$me: --version takes the tag of a release, as v2.1.0: what it was given is none" >&2
+    echo "$me: --version takes the tag of a release, as v2.2.0: what it was given is none" >&2
     exit 2
   fi
   if [ "$(printf '%s\n' "$repository" | wc -l)" -ne 1 ] ||
