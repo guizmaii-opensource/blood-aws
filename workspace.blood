@@ -1,1 +1,1 @@
-Workspace { members: ["aws", "aws/*", "codegen", "codegen/program", "conformance", "examples", "examples/lambda_function", "examples/lambda_extension", "aws-proof/programs", "aws-proof/events_function", "aws-proof/app", "baws", "tools"], toolchain: "0.0.29" }
+Workspace { members: ["aws", "aws/*", "codegen", "codegen/program", "conformance", "examples", "examples/lambda_function", "examples/lambda_extension", "aws-proof/programs", "aws-proof/events_function", "aws-proof/app", "baws", "tools"], toolchain: "0.0.30" }
