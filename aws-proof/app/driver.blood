@@ -40,8 +40,10 @@ priv const WORKER_TIMEOUT_S: i32 = 15
 /// dead-letter queue.
 priv const MAX_RECEIVES: u64 = 2
 
-/// The messages of the check `batch`: four that are done and one that fails every time.
-priv const BATCH_GOOD: u64 = 4
+/// The messages of the check `batch`: nine that are done and one that fails every time.
+/// Ten is the most one SendMessageBatch takes and the most the mapping hands over at once.
+/// With four, Lambda handed the message that fails over alone in three runs in a row.
+priv const BATCH_GOOD: u64 = 9
 priv const POISON_KEY: str = "direct/poison"
 priv const CRASH_KEY: str = "direct/crash"
 
@@ -450,7 +452,7 @@ priv fn functions(n: Names, zip_path: str, arch: str) needs { aws.s3.S3, aws.dyn
         function_name: n.worker.clone(),
         event_source_arn: .Some(n.arn("sqs", n.work)),
         batch_size: .Some(10),
-        // Lambda gathers messages for this long before it invokes: the five of the check
+        // Lambda gathers messages for this long before it invokes: the ten of the check
         // `batch` are sent in one request, and are to come in one batch.
         maximum_batching_window_in_seconds: .Some(3),
         function_response_types: .Some([aws.lambda.FunctionResponseType.REPORT_BATCH_ITEM_FAILURES]),
@@ -714,7 +716,7 @@ priv fn batch(n: Names) needs { aws.dynamodb.DynamoDb, aws.sqs.Sqs, std.sys.Cloc
     let taken = proof.app.need(sent.successful, "Successful")?
     let refused = proof.app.entries(sent.failed)
     proof.app.say("SendMessageBatch: ${taken.len()} messages sent, ${refused.len()} refused")
-    if !refused.is_empty() || taken.len() != BATCH_GOOD + 1 { fail proof.app.unexpected("SendMessageBatch did not take the five messages") }
+    if !refused.is_empty() || taken.len() != BATCH_GOOD + 1 { fail proof.app.unexpected("SendMessageBatch did not take the ten messages") }
 
     let done = wait_for_items(n.app, proof.app.PK_DONE, goods, 90)?
 
@@ -741,7 +743,7 @@ priv fn batch(n: Names) needs { aws.dynamodb.DynamoDb, aws.sqs.Sqs, std.sys.Cloc
         if !dead.is_empty() { break }
     }
     if dead.is_empty() { fail proof.app.unexpected("no message reached the dead-letter queue in two and a half minutes") }
-    // Once more, for a message that should not be there: one of the four that were done.
+    // Once more, for a message that should not be there: one of the nine that were done.
     let more = aws.sqs.Sqs.receive_message(aws.sqs.ReceiveMessageRequest { queue_url: dead_url.clone(), max_number_of_messages: .Some(10), wait_time_seconds: .Some(5) })?
     for message in more.messages ?? [] {
         dead.push((message.body ?? "").clone())
@@ -770,9 +772,9 @@ priv fn batch(n: Names) needs { aws.dynamodb.DynamoDb, aws.sqs.Sqs, std.sys.Cloc
         }
     }
     if beside == 0 {
-        fail proof.app.unexpected("Lambda handed the message that fails over alone, every time: this run shows nothing of a partial batch response. The five were sent in one request and the mapping gathers for three seconds, so run the part again")
+        fail proof.app.unexpected("Lambda handed the message that fails over alone, every time: this run shows nothing of a partial batch response. The ten were sent in one request and the mapping gathers for three seconds, so run the part again")
     }
-    proof.app.say("${beside} of the four came in a batch beside the message that fails, and none of those was handed over again")
+    proof.app.say("${beside} of the nine came in a batch beside the message that fails, and none of those was handed over again")
     wait_until_empty(work_url)?
 }
 
