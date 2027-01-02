@@ -46,7 +46,7 @@ without a second thought. Nothing to come has a date.
 | 1.8.1 | Blood 0.0.28, and nothing else. A patch release, since this Blood asks nothing of a program's source or manifest | Released. No line of code changed, comments aside, and no public declaration added, changed or removed. A program changes the pin of Blood and the tag. Nothing of it was run against AWS: [below](#released-1-8-1) |
 | 2.0.0 | Nothing made up: a value that is missing or wrong is told to the program or fails by name. A major release | Released. Programs change, and generate their own clients again: [From 1.x to 2.0.0](/guide/upgrading#to-2-0-0), and [below](#released-2-0-0) |
 | 2.1.0 | More of what AWS sends a Lambda function, tumbling windows, retry settings from the environment, the models of AWS of 29 December 2026, and Blood 0.0.29. A minor release | Released. A program changes the pin of Blood and the tag, and [its code if it uses what Blood 0.0.29 changes](/guide/upgrading#blood-2-1-0). An update of the models [changed two declarations of the generated client of Amazon Connect](/guide/upgrading#models-2-1-0). [Sixteen of the seventeen parts of the proof](/project/aws-proof#ran-2-1-0) passed on AWS with its code, built with Blood 0.0.28: [From 2.0.0 to 2.1.0](/guide/upgrading#to-2-1-0), and [below](#released-2-1-0) |
-| 2.2.0 | The payload format of API Gateway events, a DocumentDB update that has to have its description, the models of AWS of 30 December 2026, and Blood 0.0.30. A minor release | This release. A program changes the pin of Blood and the tag. Nothing of it has run on AWS yet: [From 2.1.0 to 2.2.0](/guide/upgrading#to-2-2-0), and [below](#released-2-2-0) |
+| 2.2.0 | The payload format of API Gateway events, a DocumentDB update that has to have its description, the models of AWS of 30 December 2026, and Blood 0.0.30. A minor release | This release. A program changes the pin of Blood and the tag. Sixteen of the seventeen parts of [the proof on AWS](/project/aws-proof#ran-2-2-0) passed with its code: [From 2.1.0 to 2.2.0](/guide/upgrading#to-2-2-0), and [below](#released-2-2-0) |
 
 The plan has fewer releases than it had. The issues were written when this work was planned as more
 versions, and what was left moved up twice: 0.5.0 was released as one version where four were
@@ -147,7 +147,8 @@ follows Blood to 0.0.30. A correct program on 2.1.0 compiles without changes to 
 - **The models of AWS of 30 December 2026.** Four models changed, none of a checked-in client, and the
   update only adds.
 - **Two things behave differently**: [the list](/guide/upgrading#behaviour-2-2-0).
-- **Nothing of it has run on AWS yet.**
+- **The proof on AWS**: [sixteen of its seventeen parts passed](/project/aws-proof#ran-2-2-0), one of them
+  after a check was changed. `refresh` was not run, and no part tests the two event changes.
 
 ## 2.1.0 {#released-2-1-0}
 

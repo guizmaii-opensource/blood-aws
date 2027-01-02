@@ -28,7 +28,11 @@ and not in one: every part but `refresh`, so the renewal of credentials was seen
 run of 31 December 2026, built with Blood 0.0.28. They ran again with Blood 0.0.29 on 1 January 2027:
 fifteen passed at once, and `telemetry` failed once, for a cause that is not known, and then passed in five runs in a row.
 No part uses what 2.1.0 adds, so that is tested offline only.
-Nothing of 2.2.0 has run on AWS yet.
+The same sixteen parts [passed with the code of 2.2.0](/project/aws-proof#ran-2-2-0), built with Blood 0.0.30,
+on 2 January 2027. Fifteen passed in one run. `app` failed in three runs, because Lambda delivered the
+failing message of one check alone, and passed once that check sent ten messages instead of five. The check
+can miss again. No part tests the two event changes of 2.2.0: `ApiGatewayProxyRequest.version` was not
+tested with an event from a real HTTP API, and no event sent by Amazon DocumentDB was tested.
 
 So this page says of each thing one of two: that a part of the proof passed with it on AWS,
 which is named; or that it has met an emulator or a scripted peer alone, and nothing of AWS.

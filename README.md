@@ -38,7 +38,8 @@
 > seventeen parts has passed there, over three runs of 29 December 2026, in one account and one
 > region, with the code of 1.7.0, and all but one, `refresh`, over three runs of 31 December 2026
 > with the code of 2.0.0. The same sixteen passed in one run of that day with the code of 2.1.0,
-> built with Blood 0.0.28, before 2.1.0 moved to 0.0.29. Nothing of 2.2.0 has run against AWS yet.
+> built with Blood 0.0.28, before 2.1.0 moved to 0.0.29. The same sixteen passed
+> with the code of 2.2.0 on 2 January 2027, one of them after a check of the proof was changed.
 > What no part covers has met AWS Emulator, AWS's own local emulator, or scripted peers alone,
 > and the emulator still stands in for AWS on every push.
 > Linux and macOS, and Windows inside a clone only. [Limits](#limits) has the rest, and
@@ -359,8 +360,9 @@ fn copy(from: str, to: str, key: str) needs { aws.s3.S3, aws.Call } fails { aws.
 - **New in 2.2.0: the payload format of API Gateway events, and Blood 0.0.30.**
   `ApiGatewayProxyRequest.version` contains the payload format of an HTTP API. A DocumentDB update without
   `updateDescription` now fails to decode. The models of AWS are those of 30 December 2026. A program
-  changes the pin of Blood and its tag, `blood toolchain use 0.0.30`, then `blood pkg update`. Nothing of
-  2.2.0 has run against AWS yet: [From 2.1.0 to 2.2.0][site-upgrading-2-2-0].
+  changes the pin of Blood and its tag, `blood toolchain use 0.0.30`, then `blood pkg update`. Sixteen of
+  the seventeen parts of [the proof on AWS][site-aws-proof] passed with its code, but none of them tests
+  the two event changes: [From 2.1.0 to 2.2.0][site-upgrading-2-2-0].
 - **Tested.** 1,839 tests, AWS's SigV4 test vectors, Smithy's protocol tests, the 14,889 endpoint
   tests of AWS's models, 28 fuzz targets for everything that reads what a service sends, the C
   code under sanitizers, and seventeen example programs against AWS Emulator on every push, one of

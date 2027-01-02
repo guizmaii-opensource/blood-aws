@@ -48,8 +48,10 @@ blood check
 You do not need to generate your own clients again. You do not need to reinstall the CRT if you have the
 one from 1.7.0 or later: `aws/crt/shim.c` and the pinned versions did not change.
 
-**Nothing of 2.2.0 has run on AWS yet.** [Proof on AWS itself](/project/aws-proof#ran) lists what ran with
-the earlier releases.
+**The code of 2.2.0 has been run on AWS, with Blood 0.0.30.** Sixteen of the seventeen parts of
+[the proof](/project/aws-proof#ran-2-2-0) passed, all but `refresh`, which was not run. The `app` part passed
+only after one of its checks was changed to send more messages. No part tests the two event changes of 2.2.0:
+they are tested offline only.
 
 ### What Blood 0.0.30 changes {#blood-2-2-0}
 

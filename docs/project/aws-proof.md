@@ -15,7 +15,8 @@ says, thing by thing, what that leaves.
 
 The workflow has run in an account of the maintainer, in `us-east-1`, from GitHub Actions,
 with a role assumed through OpenID Connect and no stored key. It ran for 1.7.0, on
-29 December 2026, and for [2.0.0](#ran-2-0-0) and [2.1.0](#ran-2-1-0), on 31 December 2026.
+29 December 2026, for [2.0.0](#ran-2-0-0) and [2.1.0](#ran-2-1-0), on 31 December 2026, and for
+[2.2.0](#ran-2-2-0), on 2 January 2027.
 
 ### The code of 1.7.0 {#ran-1-7-0}
 
@@ -156,8 +157,40 @@ This run does not test:
 - [what 2.1.0 adds](/guide/upgrading#new-2-1-0). No program of the proof uses the new event fields, a
   tumbling window, or the new functions for retries and dates. They are tested offline only.
 
-**Nothing of 2.2.0 has run on AWS yet.** 2.2.0 is written for Blood 0.0.30, and changes how two events are
-read: [From 2.1.0 to 2.2.0](/guide/upgrading#to-2-2-0).
+### The code of 2.2.0 {#ran-2-2-0}
+
+Sixteen of the seventeen parts passed with the code of 2.2.0, built with Blood 0.0.30, on 2 January 2027.
+`refresh` was not run. The parts did not all pass at one commit: `app` passed only after one of its checks
+was changed.
+
+| Part | Passed on AWS |
+|---|---|
+| `signing`, `rds`, `examples`, `credentials`, `elasticache`, `events`, `services`, `cloudfront`, `memorydb`, `transfer`, `mrap`, `load`, `streams`, `lambda`, `telemetry` | In <a :href="$facts.repository + '/actions/runs/53223823997'" target="_blank" rel="noreferrer">run 53223823997</a>, of every part but `refresh`, at commit `4ca9058`. `app` failed in it |
+| `app` | In <a :href="$facts.repository + '/actions/runs/53235279429'" target="_blank" rel="noreferrer">run 53235279429</a>, of that part alone, at commit `2b55e6e` |
+
+`app` failed on one check, the partial batch response. The check sends several messages, one of which
+always fails, and looks at the messages that Lambda delivers in the same batch as that one. Lambda delivered
+the failing message alone, so the check had nothing to look at. Every other check of `app` passed. Two more
+runs of `app` missed in the same way: <a :href="$facts.repository + '/actions/runs/53228504382'" target="_blank" rel="noreferrer">run 53228504382</a>
+and <a :href="$facts.repository + '/actions/runs/53231946347'" target="_blank" rel="noreferrer">run 53231946347</a>.
+
+The check sent five messages. In the last run where it had passed, with the code of 2.1.0, only one of the
+other four came with the failing one. Commit `2b55e6e` makes it send ten: nine that succeed and one that
+fails. In the run that passed, one of the nine came in a batch with the failing message, and Lambda did not
+deliver it again. The check still depends on how Lambda groups messages, so it can miss again.
+
+Between the two commits one file changed, `aws-proof/app/driver.blood`, so the library is the same at
+both. The function and the library code that this check tests did not change in 2.2.0. The last job of
+each of the four runs found nothing left in the account.
+
+These runs do not test:
+
+- the renewal of credentials, which is the part `refresh`;
+- the fifteen other parts at commit `2b55e6e`;
+- [a response that AWS Lambda refuses](/reference/lambda-runtime#refused), which no part tests;
+- [what 2.2.0 changes in two events](/guide/upgrading#behaviour-2-2-0). The part `events` uses a real HTTP
+  API, but with the payload format 2.0, and `ApiGatewayProxyRequest.version` belongs to the format 1.0. No
+  part receives an event from Amazon DocumentDB. Both changes are tested offline only.
 
 ### What "passed" says {#passed}
 
@@ -724,8 +757,9 @@ says so, and what no check touches is still unseen.
   is handed to the function twice (`maxReceiveCount` 2) before Amazon SQS moves it, each
   time after a visibility timeout of 20 seconds, and the check waits three minutes for the
   dead-letter queue. It fails if no batch held the failing message together with another:
-  five messages sent in one `SendMessageBatch` to an idle queue with a batch window of
-  three seconds are expected in one batch, and AWS does not promise it.
+  ten messages sent in one `SendMessageBatch` to an idle queue with a batch window of
+  three seconds are expected to share batches, and AWS does not promise it. With five
+  messages, the check [missed in three runs](#ran-2-2-0).
 - **The part `credentials`.** Read and not seen: that a session of a role under a
   permissions boundary needs the boundary to allow `sts:AssumeRole` on a role that trusts
   it; the condition keys of `ec2:RunInstances` (`ec2:InstanceType`, `aws:RequestTag`,
